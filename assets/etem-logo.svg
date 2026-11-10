@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320" role="img" aria-labelledby="title desc">
   <title id="title">eTem!</title>
   <desc id="desc">Logotipo eTem em verde-escuro e verde, com o slogan Perguntou se tem? eTem!</desc>
-  <rect width="1200" height="320" fill="#FFFFFF"/>
   <!-- Símbolo geométrico eT -->
   <g transform="translate(55 58)">
     <rect x="0" y="0" width="205" height="205" rx="48" fill="#173738"/>
