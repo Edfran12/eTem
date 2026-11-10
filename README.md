@@ -42,6 +42,14 @@ Fortalecer o comércio local por meio da tecnologia, ampliando a presença digit
 - Dart
 - Firebase
 
+## Contribuindo
+
+Consulte o [Guia de Contribuição](CONTRIBUTING.md) para conhecer o fluxo de trabalho e o padrão de commits do projeto.
+
+## Instalação
+
+Consulte o [guia de instalação](INSTALL.md) para preparar o ambiente de desenvolvimento e executar o projeto.
+
 ## Público-alvo
 
 - Consumidores;
