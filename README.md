@@ -42,6 +42,25 @@ Fortalecer o comércio local por meio da tecnologia, ampliando a presença digit
 - Dart
 - Firebase
 
+## Arquitetura do aplicativo
+
+O código Flutter segue uma organização por funcionalidade, com recursos globais compartilhados em `core/`:
+
+```text
+lib/
+├── core/
+│   └── theme/
+│       ├── app_colors.dart
+│       └── app_theme.dart
+├── features/
+│   └── authentication/
+│       └── screens/
+│           └── login_page.dart
+└── main.dart
+```
+
+Novos componentes e regras devem ficar junto à funcionalidade correspondente. Serviços e modelos serão adicionados conforme as integrações e funcionalidades do aplicativo forem implementadas.
+
 ## Contribuindo
 
 Consulte o [Guia de Contribuição](CONTRIBUTING.md) para conhecer o fluxo de trabalho e o padrão de commits do projeto.

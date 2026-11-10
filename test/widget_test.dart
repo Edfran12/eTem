@@ -11,6 +11,8 @@ void main() {
     await tester.pumpWidget(const ETemApp());
 
     expect(find.byType(SvgPicture), findsOneWidget);
+    final theme = Theme.of(tester.element(find.text('Bem-vindo ao eTem!')));
+    expect(theme.textTheme.bodyMedium?.fontFamily, startsWith('Inter'));
     expect(find.text('Bem-vindo ao eTem!'), findsOneWidget);
     final richTextContent = tester
         .widgetList<RichText>(find.byType(RichText))
