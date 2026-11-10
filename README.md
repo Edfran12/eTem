@@ -1,7 +1,5 @@
-# <span style="color:#2AD08B">eTem!</span> — Marketplace do Comércio Local
-
 <p align="center">
-  <strong>Perguntou se tem? eTem!</strong>
+  <img src="assets/etem-logo.svg" width="350" alt="eTem - Perguntou se tem? eTem!">
 </p>
 
 <p align="center">
