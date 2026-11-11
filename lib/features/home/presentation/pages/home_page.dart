@@ -7,9 +7,14 @@ import '../../../product_search/presentation/pages/search_explore_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.initialIndex = 0});
+  const HomePage({
+    super.key,
+    this.initialIndex = 0,
+    this.initialSearchCategory,
+  });
 
   final int initialIndex;
+  final String? initialSearchCategory;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -17,32 +22,27 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late int _currentIndex;
-
-  static const _pages = <Widget>[
-    MainPage(),
-    SearchExplorePage(),
-    FavoritesPage(),
-    ProfilePage(),
-  ];
+  late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _pages = [
+      const MainPage(),
+      SearchExplorePage(initialCategory: widget.initialSearchCategory),
+      const FavoritesPage(),
+      const ProfilePage(),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _pages,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: Color(0xFFE9EFED), width: 1),
-          ),
+          border: Border(top: BorderSide(color: Color(0xFFE9EFED), width: 1)),
         ),
         child: NavigationBar(
           selectedIndex: _currentIndex,
@@ -93,4 +93,3 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
-

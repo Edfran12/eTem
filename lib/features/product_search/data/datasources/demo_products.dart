@@ -24,7 +24,7 @@ const demoProducts = [
     city: 'Feira de Santana',
   ),
   Product(
-    name: 'Fone Bluetooth Noise Cancelling',
+    name: 'Fone Bluetooth',
     store: 'Conecta Eletrônicos',
     category: 'Eletrônicos',
     neighborhood: 'Centro',
@@ -35,7 +35,7 @@ const demoProducts = [
     city: 'Feira de Santana',
   ),
   Product(
-    name: 'Cafeteira elétrica 30 xícaras',
+    name: 'Cafeteira elétrica',
     store: 'Casa & Cia',
     category: 'Casa',
     neighborhood: 'Santa Mônica',

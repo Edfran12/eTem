@@ -1,0 +1,571 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class PromoBannerSettings {
+  PromoBannerSettings._({
+    required Set<String> enabledBannerIds,
+    required Map<String, int> durationsSeconds,
+    required Map<String, int> backgroundColorsArgb,
+    required Map<String, String> imageData,
+    required Set<String> imageOnlyBannerIds,
+    required Map<String, String> titles,
+    required Map<String, String> descriptions,
+    required Map<String, String> badges,
+    required Map<String, String> actionLabels,
+    required Map<String, String> productCategories,
+    required Map<String, String> imageFitModes,
+    required List<CustomPromoBanner> customBanners,
+    required Map<String, String> clientStoreNames,
+    required Map<String, int> prioritySlots,
+    required Map<String, String> startDatesIso,
+    required Map<String, String> endDatesIso,
+    required Map<String, String> targetCities,
+  }) : enabledBannerIds = Set.unmodifiable(enabledBannerIds),
+       durationsSeconds = Map.unmodifiable(durationsSeconds),
+       backgroundColorsArgb = Map.unmodifiable(backgroundColorsArgb),
+       imageData = Map.unmodifiable(imageData),
+       imageOnlyBannerIds = Set.unmodifiable(imageOnlyBannerIds),
+       titles = Map.unmodifiable(titles),
+       descriptions = Map.unmodifiable(descriptions),
+       badges = Map.unmodifiable(badges),
+       actionLabels = Map.unmodifiable(actionLabels),
+       productCategories = Map.unmodifiable(productCategories),
+       imageFitModes = Map.unmodifiable(imageFitModes),
+       customBanners = List.unmodifiable(customBanners),
+       clientStoreNames = Map.unmodifiable(clientStoreNames),
+       prioritySlots = Map.unmodifiable(prioritySlots),
+       startDatesIso = Map.unmodifiable(startDatesIso),
+       endDatesIso = Map.unmodifiable(endDatesIso),
+       targetCities = Map.unmodifiable(targetCities);
+
+  static const bannerIds = {'local', 'offers', 'chat'};
+  static const maximumStoredImageBytes = 700 * 1024;
+  static const maximumTotalImageBytes = 900 * 1024;
+  static const minimumDurationSeconds = 1;
+  static const maximumDurationSeconds = 30;
+
+  final Set<String> enabledBannerIds;
+  final Map<String, int> durationsSeconds;
+  final Map<String, int> backgroundColorsArgb;
+  final Map<String, String> imageData;
+  final Set<String> imageOnlyBannerIds;
+  final Map<String, String> titles;
+  final Map<String, String> descriptions;
+  final Map<String, String> badges;
+  final Map<String, String> actionLabels;
+  final Map<String, String> productCategories;
+  final Map<String, String> imageFitModes;
+  final List<CustomPromoBanner> customBanners;
+  final Map<String, String> clientStoreNames;
+  final Map<String, int> prioritySlots;
+  final Map<String, String> startDatesIso;
+  final Map<String, String> endDatesIso;
+  final Map<String, String> targetCities;
+
+  Set<String> get allBannerIds => {
+    ...bannerIds,
+    ...customBanners.map((banner) => banner.id),
+  };
+
+  factory PromoBannerSettings.defaults() {
+    return PromoBannerSettings._(
+      enabledBannerIds: bannerIds,
+      durationsSeconds: {for (final id in bannerIds) id: 5},
+      backgroundColorsArgb: {
+        'local': 0xFF173738,
+        'offers': 0xFF0F5A47,
+        'chat': 0xFF203A43,
+      },
+      imageData: const {},
+      imageOnlyBannerIds: const {},
+      titles: const {},
+      descriptions: const {},
+      badges: const {},
+      actionLabels: {
+        'local': 'Confira agora',
+        'offers': 'Ver ofertas',
+        'chat': 'Ver produtos',
+      },
+      productCategories: {for (final id in bannerIds) id: 'Todos'},
+      imageFitModes: const {},
+      customBanners: const [],
+      clientStoreNames: const {
+        'local': 'Comércio Local',
+        'offers': 'Lojas do Centro',
+        'chat': 'Parceiros eTem',
+      },
+      prioritySlots: const {
+        'local': 1,
+        'offers': 2,
+        'chat': 3,
+      },
+      startDatesIso: const {},
+      endDatesIso: const {},
+      targetCities: const {
+        'local': 'Todas',
+        'offers': 'Todas',
+        'chat': 'Todas',
+      },
+    );
+  }
+
+  factory PromoBannerSettings.create({
+    required Set<String> enabledBannerIds,
+    required Map<String, int> durationsSeconds,
+    Map<String, int>? backgroundColorsArgb,
+    Map<String, String>? imageData,
+    Set<String>? imageOnlyBannerIds,
+    Map<String, String>? titles,
+    Map<String, String>? descriptions,
+    Map<String, String>? badges,
+    Map<String, String>? actionLabels,
+    Map<String, String>? productCategories,
+    Map<String, String>? imageFitModes,
+    List<CustomPromoBanner> customBanners = const [],
+    Map<String, String>? clientStoreNames,
+    Map<String, int>? prioritySlots,
+    Map<String, String>? startDatesIso,
+    Map<String, String>? endDatesIso,
+    Map<String, String>? targetCities,
+  }) {
+    final customIds = customBanners.map((banner) => banner.id).toSet();
+    final allIds = {...bannerIds, ...customIds};
+    final colors = {
+      'local': 0xFF173738,
+      'offers': 0xFF0F5A47,
+      'chat': 0xFF203A43,
+      for (final id in customIds) id: 0xFF173738,
+      ...?backgroundColorsArgb,
+    };
+    final durations = {for (final id in allIds) id: 5, ...durationsSeconds};
+    final images = imageData ?? const <String, String>{};
+    final imageOnly = imageOnlyBannerIds ?? const <String>{};
+    final actions = {
+      'local': 'Confira agora',
+      'offers': 'Ver ofertas',
+      'chat': 'Ver produtos',
+      for (final id in customIds) id: 'Confira agora',
+      ...?actionLabels,
+    };
+    final categories = {
+      for (final id in allIds) id: 'Todos',
+      ...?productCategories,
+    };
+    final fitModes = imageFitModes ?? const <String, String>{};
+    final clients = {
+      'local': 'Comércio Local',
+      'offers': 'Lojas do Centro',
+      'chat': 'Parceiros eTem',
+      for (final id in customIds) id: '',
+      ...?clientStoreNames,
+    };
+    final slots = {
+      'local': 1,
+      'offers': 2,
+      'chat': 3,
+      for (var i = 0; i < customBanners.length; i++)
+        customBanners[i].id: 4 + i,
+      ...?prioritySlots,
+    };
+    final starts = startDatesIso ?? const <String, String>{};
+    final ends = endDatesIso ?? const <String, String>{};
+    final cities = {
+      for (final id in allIds) id: 'Todas',
+      ...?targetCities,
+    };
+
+    if (customIds.length != customBanners.length ||
+        customIds.any((id) => bannerIds.contains(id)) ||
+        enabledBannerIds.isEmpty ||
+        !allIds.containsAll(enabledBannerIds) ||
+        durations.keys.toSet().difference(allIds).isNotEmpty ||
+        durations.values.any(
+          (seconds) =>
+              seconds < minimumDurationSeconds ||
+              seconds > maximumDurationSeconds,
+        ) ||
+        colors.keys.toSet().difference(allIds).isNotEmpty ||
+        images.keys.toSet().difference(allIds).isNotEmpty ||
+        !images.keys.toSet().containsAll(imageOnly) ||
+        imageOnly.difference(allIds).isNotEmpty ||
+        (titles?.keys.toSet().difference(allIds).isNotEmpty ?? false) ||
+        (descriptions?.keys.toSet().difference(allIds).isNotEmpty ?? false) ||
+        (badges?.keys.toSet().difference(allIds).isNotEmpty ?? false) ||
+        actions.keys.toSet().difference(allIds).isNotEmpty ||
+        actions.values.any((label) => label.trim().isEmpty) ||
+        categories.keys.toSet().difference(allIds).isNotEmpty ||
+        categories.values.any((category) => category.trim().isEmpty) ||
+        fitModes.keys.toSet().difference(allIds).isNotEmpty ||
+        fitModes.values.any((mode) => mode != 'cover' && mode != 'contain') ||
+        images.values.any(
+          (image) => base64Decode(image).length > maximumStoredImageBytes,
+        ) ||
+        images.values.fold<int>(
+              0,
+              (total, image) => total + base64Decode(image).length,
+            ) >
+            maximumTotalImageBytes) {
+      throw const FormatException('Configuração inválida para os cards.');
+    }
+
+    return PromoBannerSettings._(
+      enabledBannerIds: enabledBannerIds,
+      durationsSeconds: durations,
+      backgroundColorsArgb: colors,
+      imageData: images,
+      imageOnlyBannerIds: imageOnly,
+      titles: titles ?? const {},
+      descriptions: descriptions ?? const {},
+      badges: badges ?? const {},
+      actionLabels: actions,
+      productCategories: categories,
+      imageFitModes: fitModes,
+      customBanners: customBanners,
+      clientStoreNames: clients,
+      prioritySlots: slots,
+      startDatesIso: starts,
+      endDatesIso: ends,
+      targetCities: cities,
+    );
+  }
+
+  bool isEnabled(String bannerId) => enabledBannerIds.contains(bannerId);
+
+  int durationFor(String bannerId) => durationsSeconds[bannerId]!;
+
+  int colorFor(String bannerId) => backgroundColorsArgb[bannerId]!;
+
+  String? imageFor(String bannerId) => imageData[bannerId];
+
+  bool isImageOnly(String bannerId) => imageOnlyBannerIds.contains(bannerId);
+
+  String titleFor(String bannerId, String fallback) =>
+      titles[bannerId] ?? fallback;
+
+  String descriptionFor(String bannerId, String fallback) =>
+      descriptions[bannerId] ?? fallback;
+
+  String badgeFor(String bannerId, String fallback) =>
+      badges[bannerId] ?? fallback;
+
+  String actionLabelFor(String bannerId) => actionLabels[bannerId]!;
+
+  String productCategoryFor(String bannerId) => productCategories[bannerId]!;
+
+  String imageFitFor(String bannerId) => imageFitModes[bannerId] ?? 'contain';
+
+  String clientStoreNameFor(String bannerId, [String fallback = '']) {
+    final client = clientStoreNames[bannerId];
+    return (client != null && client.trim().isNotEmpty) ? client : fallback;
+  }
+
+  int prioritySlotFor(String bannerId, [int fallback = 99]) =>
+      prioritySlots[bannerId] ?? fallback;
+
+  DateTime? startDateTimeFor(String bannerId) {
+    final iso = startDatesIso[bannerId];
+    if (iso == null || iso.trim().isEmpty) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  DateTime? endDateTimeFor(String bannerId) {
+    final iso = endDatesIso[bannerId];
+    if (iso == null || iso.trim().isEmpty) return null;
+    return DateTime.tryParse(iso);
+  }
+
+  String targetCityFor(String bannerId, [String fallback = 'Todas']) =>
+      targetCities[bannerId] ?? fallback;
+
+  bool isScheduledActive(String bannerId, {DateTime? now, String? city}) {
+    if (!isEnabled(bannerId)) return false;
+    final currentTime = now ?? DateTime.now();
+
+    final targetCity = targetCityFor(bannerId);
+    if (city != null && city.trim().isNotEmpty && targetCity != 'Todas') {
+      if (targetCity.trim().toLowerCase() != city.trim().toLowerCase()) {
+        return false;
+      }
+    }
+
+    final start = startDateTimeFor(bannerId);
+    if (start != null && currentTime.isBefore(start)) {
+      return false;
+    }
+
+    final end = endDateTimeFor(bannerId);
+    if (end != null && currentTime.isAfter(end)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  PromoBannerSettings copyWith({
+    Set<String>? enabledBannerIds,
+    Map<String, int>? durationsSeconds,
+    Map<String, int>? backgroundColorsArgb,
+    Map<String, String>? imageData,
+    Set<String>? imageOnlyBannerIds,
+    Map<String, String>? titles,
+    Map<String, String>? descriptions,
+    Map<String, String>? badges,
+    Map<String, String>? actionLabels,
+    Map<String, String>? productCategories,
+    Map<String, String>? imageFitModes,
+    List<CustomPromoBanner>? customBanners,
+    Map<String, String>? clientStoreNames,
+    Map<String, int>? prioritySlots,
+    Map<String, String>? startDatesIso,
+    Map<String, String>? endDatesIso,
+    Map<String, String>? targetCities,
+  }) {
+    return PromoBannerSettings.create(
+      enabledBannerIds: enabledBannerIds ?? this.enabledBannerIds,
+      durationsSeconds: durationsSeconds ?? this.durationsSeconds,
+      backgroundColorsArgb: backgroundColorsArgb ?? this.backgroundColorsArgb,
+      imageData: imageData ?? this.imageData,
+      imageOnlyBannerIds: imageOnlyBannerIds ?? this.imageOnlyBannerIds,
+      titles: titles ?? this.titles,
+      descriptions: descriptions ?? this.descriptions,
+      badges: badges ?? this.badges,
+      actionLabels: actionLabels ?? this.actionLabels,
+      productCategories: productCategories ?? this.productCategories,
+      imageFitModes: imageFitModes ?? this.imageFitModes,
+      customBanners: customBanners ?? this.customBanners,
+      clientStoreNames: clientStoreNames ?? this.clientStoreNames,
+      prioritySlots: prioritySlots ?? this.prioritySlots,
+      startDatesIso: startDatesIso ?? this.startDatesIso,
+      endDatesIso: endDatesIso ?? this.endDatesIso,
+      targetCities: targetCities ?? this.targetCities,
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    'enabledBannerIds': enabledBannerIds.toList(),
+    'durationsSeconds': durationsSeconds,
+    'backgroundColorsArgb': backgroundColorsArgb,
+    'imageData': imageData,
+    'imageOnlyBannerIds': imageOnlyBannerIds.toList(),
+    'titles': titles,
+    'descriptions': descriptions,
+    'badges': badges,
+    'actionLabels': actionLabels,
+    'productCategories': productCategories,
+    'imageFitModes': imageFitModes,
+    'customBanners': customBanners.map((banner) => banner.toJson()).toList(),
+    'clientStoreNames': clientStoreNames,
+    'prioritySlots': prioritySlots,
+    'startDatesIso': startDatesIso,
+    'endDatesIso': endDatesIso,
+    'targetCities': targetCities,
+  };
+
+  factory PromoBannerSettings.fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) {
+      throw const FormatException('Dados dos cards têm formato inválido.');
+    }
+
+    final enabled = value['enabledBannerIds'];
+    final durations = value['durationsSeconds'];
+    final colors = value['backgroundColorsArgb'];
+    final images = value['imageData'];
+    final imageOnly = value['imageOnlyBannerIds'];
+    final titles = value['titles'];
+    final descriptions = value['descriptions'];
+    final badges = value['badges'];
+    final actionLabels = value['actionLabels'];
+    final productCategories = value['productCategories'];
+    final imageFitModes = value['imageFitModes'];
+    final custom = value['customBanners'];
+    final customInvalid =
+        custom != null &&
+        (custom is! List ||
+            custom.any((item) => item is! Map<String, dynamic>));
+    if (enabled is! List || durations is! Map<String, dynamic>) {
+      throw const FormatException('Dados dos cards estão incompletos.');
+    }
+
+    final clientStoreNames = value['clientStoreNames'];
+    final prioritySlots = value['prioritySlots'];
+    final startDatesIso = value['startDatesIso'];
+    final endDatesIso = value['endDatesIso'];
+    final targetCities = value['targetCities'];
+
+    if (enabled.any((id) => id is! String) ||
+        durations.values.any((seconds) => seconds is! int) ||
+        (colors != null &&
+            (colors is! Map<String, dynamic> ||
+                colors.values.any((color) => color is! int))) ||
+        (images != null &&
+            (images is! Map<String, dynamic> ||
+                images.values.any((image) => image is! String))) ||
+        (imageOnly != null &&
+            (imageOnly is! List || imageOnly.any((id) => id is! String))) ||
+        (titles != null &&
+            (titles is! Map<String, dynamic> ||
+                titles.values.any((text) => text is! String))) ||
+        (descriptions != null &&
+            (descriptions is! Map<String, dynamic> ||
+                descriptions.values.any((text) => text is! String))) ||
+        (badges != null &&
+            (badges is! Map<String, dynamic> ||
+                badges.values.any((text) => text is! String))) ||
+        (actionLabels != null &&
+            (actionLabels is! Map<String, dynamic> ||
+                actionLabels.values.any((text) => text is! String))) ||
+        (productCategories != null &&
+            (productCategories is! Map<String, dynamic> ||
+                productCategories.values.any((text) => text is! String))) ||
+        (imageFitModes != null &&
+            (imageFitModes is! Map<String, dynamic> ||
+                imageFitModes.values.any((text) => text is! String))) ||
+        customInvalid) {
+      throw const FormatException('Dados dos cards têm valores inválidos.');
+    }
+
+    return PromoBannerSettings.create(
+      enabledBannerIds: enabled.cast<String>().toSet(),
+      durationsSeconds: durations.cast<String, int>(),
+      backgroundColorsArgb: colors == null
+          ? null
+          : (colors as Map<String, dynamic>).cast<String, int>(),
+      imageData: images == null
+          ? null
+          : (images as Map<String, dynamic>).cast<String, String>(),
+      imageOnlyBannerIds: imageOnly == null
+          ? null
+          : (imageOnly as List).cast<String>().toSet(),
+      titles: titles == null
+          ? null
+          : (titles as Map<String, dynamic>).cast<String, String>(),
+      descriptions: descriptions == null
+          ? null
+          : (descriptions as Map<String, dynamic>).cast<String, String>(),
+      badges: badges == null
+          ? null
+          : (badges as Map<String, dynamic>).cast<String, String>(),
+      actionLabels: actionLabels == null
+          ? null
+          : (actionLabels as Map<String, dynamic>).cast<String, String>(),
+      productCategories: productCategories == null
+          ? null
+          : (productCategories as Map<String, dynamic>).cast<String, String>(),
+      imageFitModes: imageFitModes == null
+          ? null
+          : (imageFitModes as Map<String, dynamic>).cast<String, String>(),
+      customBanners: custom == null
+          ? const []
+          : (custom as List)
+                .cast<Map<String, dynamic>>()
+                .map(CustomPromoBanner.fromJson)
+                .toList(),
+      clientStoreNames: clientStoreNames is Map<String, dynamic>
+          ? clientStoreNames.cast<String, String>()
+          : null,
+      prioritySlots: prioritySlots is Map<String, dynamic>
+          ? prioritySlots.cast<String, int>()
+          : null,
+      startDatesIso: startDatesIso is Map<String, dynamic>
+          ? startDatesIso.cast<String, String>()
+          : null,
+      endDatesIso: endDatesIso is Map<String, dynamic>
+          ? endDatesIso.cast<String, String>()
+          : null,
+      targetCities: targetCities is Map<String, dynamic>
+          ? targetCities.cast<String, String>()
+          : null,
+    );
+  }
+}
+
+class CustomPromoBanner {
+  const CustomPromoBanner({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.badge,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String badge;
+
+  Map<String, String> toJson() => {
+    'id': id,
+    'title': title,
+    'description': description,
+    'badge': badge,
+  };
+
+  factory CustomPromoBanner.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final title = json['title'];
+    final description = json['description'];
+    final badge = json['badge'];
+    if (id is! String ||
+        title is! String ||
+        description is! String ||
+        badge is! String) {
+      throw const FormatException('Propaganda personalizada inválida.');
+    }
+    return CustomPromoBanner(
+      id: id,
+      title: title,
+      description: description,
+      badge: badge,
+    );
+  }
+}
+
+class PromoBannerSettingsStore {
+  PromoBannerSettingsStore._();
+
+  static const _storageKey = 'promo_banner_settings_v1';
+  static final settings = ValueNotifier(PromoBannerSettings.defaults());
+  static Future<void>? _loading;
+  static bool _loaded = false;
+
+  static Future<void> load() async {
+    if (_loaded) return;
+    final activeLoad = _loading;
+    if (activeLoad != null) return activeLoad;
+
+    final loading = _readFromStorage();
+    _loading = loading;
+    try {
+      await loading;
+      _loaded = true;
+    } on Object {
+      _loading = null;
+      rethrow;
+    }
+  }
+
+  static Future<void> _readFromStorage() async {
+    final preferences = await SharedPreferences.getInstance();
+    final json = preferences.getString(_storageKey);
+    if (json == null) {
+      settings.value = PromoBannerSettings.defaults();
+      return;
+    }
+
+    settings.value = PromoBannerSettings.fromJson(jsonDecode(json));
+  }
+
+  static Future<void> save(PromoBannerSettings value) async {
+    await load();
+    final preferences = await SharedPreferences.getInstance();
+    final saved = await preferences.setString(
+      _storageKey,
+      jsonEncode(value.toJson()),
+    );
+    if (!saved) {
+      throw StateError('Não foi possível salvar as configurações dos cards.');
+    }
+    settings.value = value;
+  }
+}

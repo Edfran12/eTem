@@ -4,7 +4,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/demo_products.dart';
 import '../../domain/entities/product.dart';
 import '../product_search_styles.dart';
-import '../widgets/category_selector.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/nearby_products_section.dart';
 import '../widgets/product_search_header.dart';
@@ -18,35 +17,25 @@ class MainPage extends StatefulWidget {
 }
 
 class _MainPageState extends State<MainPage> {
-  final _productController = TextEditingController();
   final _cityController = TextEditingController(text: 'Feira de Santana');
   final _postalCodeController = TextEditingController();
 
-  String _selectedCategory = 'Todos';
   bool _nearbyOnly = false;
 
   List<Product> get _visibleProducts {
-    final query = _productController.text.trim().toLowerCase();
     final city = _cityController.text.trim().toLowerCase();
 
     return demoProducts.where((product) {
-      final matchesQuery =
-          query.isEmpty ||
-          product.name.toLowerCase().contains(query) ||
-          product.store.toLowerCase().contains(query);
       final matchesCity =
           city.isEmpty || product.city.toLowerCase().contains(city);
-      final matchesCategory =
-          _selectedCategory == 'Todos' || product.category == _selectedCategory;
       final matchesDistance = !_nearbyOnly || product.distanceInKm <= 2;
 
-      return matchesQuery && matchesCity && matchesCategory && matchesDistance;
+      return matchesCity && matchesDistance;
     }).toList();
   }
 
   @override
   void dispose() {
-    _productController.dispose();
     _cityController.dispose();
     _postalCodeController.dispose();
     super.dispose();
@@ -77,40 +66,68 @@ class _MainPageState extends State<MainPage> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        titleSpacing: 20,
+        toolbarHeight: 76,
+        titleSpacing: 18,
         title: const _GreetingTitle(),
         actions: [
-          IconButton(
-            tooltip: 'Notificações',
-            icon: const Icon(
-              Icons.notifications_outlined,
-              color: AppColors.darkPetrol,
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF4F8F6),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE7EFEB)),
             ),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Notificações serão conectadas futuramente.'),
-                ),
-              );
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: GestureDetector(
-              onTap: () {
+            child: IconButton(
+              tooltip: 'Notificações',
+              icon: const Icon(
+                Icons.notifications_none_rounded,
+                color: AppColors.darkPetrol,
+                size: 21,
+              ),
+              onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Perfil disponível na aba Perfil.'),
+                    content: Text('Notificações serão conectadas futuramente.'),
                   ),
                 );
               },
-              child: const CircleAvatar(
-                radius: 18,
-                backgroundColor: Color(0xFFD6F5E8),
-                child: Icon(
-                  Icons.person_rounded,
-                  size: 20,
-                  color: AppColors.primaryGreen,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 16, 0),
+            child: Tooltip(
+              message: 'Abrir perfil',
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Perfil disponível na aba Perfil.'),
+                      ),
+                    );
+                  },
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [AppColors.primaryGreen, Color(0xFFB5EED6)],
+                      ),
+                    ),
+                    child: const CircleAvatar(
+                      backgroundColor: Color(0xFFEAF8F1),
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: 22,
+                        color: AppColors.darkPetrol,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -128,19 +145,10 @@ class _MainPageState extends State<MainPage> {
                 children: [
                   ProductSearchHeader(
                     city: city,
-                    productController: _productController,
                     onLocationTap: _openLocationFilters,
-                    onProductChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 18),
                   const PromoBannersSection(),
-                  const SizedBox(height: 18),
-                  CategorySelector(
-                    selected: _selectedCategory,
-                    onSelected: (category) {
-                      setState(() => _selectedCategory = category);
-                    },
-                  ),
                   const SizedBox(height: 24),
                   NearbyProductsSection(
                     products: _visibleProducts,
@@ -150,18 +158,6 @@ class _MainPageState extends State<MainPage> {
                     },
                     onFiltersTap: _openLocationFilters,
                     onMapTap: _showMapNotice,
-                  ),
-                  const SizedBox(height: 14),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Produtos, preços e distâncias são ilustrativos. A integração com lojas e consulta de CEP será adicionada depois.',
-                      style: TextStyle(
-                        color: productSearchMuted,
-                        fontSize: 11,
-                        height: 1.4,
-                      ),
-                    ),
                   ),
                   const SizedBox(height: 24),
                 ],

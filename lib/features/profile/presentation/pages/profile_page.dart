@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/screens/login_page.dart';
+import 'admin_carousel_settings_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -125,7 +126,8 @@ class ProfilePage extends StatelessWidget {
                 icon: Icons.notifications_outlined,
                 label: 'Notificações e alertas',
                 subtitle: 'Novidades de ofertas locais',
-                onTap: () => _showComingSoon(context, 'Configuração de alertas'),
+                onTap: () =>
+                    _showComingSoon(context, 'Configuração de alertas'),
               ),
             ],
           ),
@@ -150,14 +152,30 @@ class ProfilePage extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 20),
+          const _SectionLabel('ADMINISTRAÇÃO (PROTÓTIPO)'),
+          const SizedBox(height: 8),
+          _MenuCard(
+            children: [
+              _ProfileTile(
+                icon: Icons.view_carousel_outlined,
+                label: 'Configurar cards do carrossel',
+                subtitle: 'Escolha cards e tempo de exibição',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AdminCarouselSettingsPage(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
           const SizedBox(height: 26),
           const Center(
             child: Text(
               'eTem v1.0.0 — Feito para o comércio local',
-              style: TextStyle(
-                color: Color(0xFF9AA5A3),
-                fontSize: 11,
-              ),
+              style: TextStyle(color: Color(0xFF9AA5A3), fontSize: 11),
             ),
           ),
           const SizedBox(height: 16),
@@ -177,7 +195,9 @@ class ProfilePage extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Deseja sair?'),
-        content: const Text('Você precisará fazer login novamente para acessar seus dados.'),
+        content: const Text(
+          'Você precisará fazer login novamente para acessar seus dados.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
@@ -230,12 +250,13 @@ class _MenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE9EFED)),
+        side: const BorderSide(color: Color(0xFFE9EFED)),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
   }
@@ -287,10 +308,7 @@ class _ProfileTile extends StatelessWidget {
       subtitle: subtitle != null
           ? Text(
               subtitle!,
-              style: const TextStyle(
-                color: Color(0xFF788685),
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: Color(0xFF788685), fontSize: 12),
             )
           : null,
       trailing: hideTrailing
@@ -304,4 +322,3 @@ class _ProfileTile extends StatelessWidget {
     );
   }
 }
-

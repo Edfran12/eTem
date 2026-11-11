@@ -8,7 +8,9 @@ import '../widgets/location_filter_sheet.dart';
 import '../widgets/product_card.dart';
 
 class SearchExplorePage extends StatefulWidget {
-  const SearchExplorePage({super.key});
+  const SearchExplorePage({super.key, this.initialCategory});
+
+  final String? initialCategory;
 
   @override
   State<SearchExplorePage> createState() => _SearchExplorePageState();
@@ -19,16 +21,24 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
   final _cityController = TextEditingController(text: 'Feira de Santana');
   final _postalCodeController = TextEditingController();
 
-  String _selectedCategory = 'Todos';
+  late String _selectedCategory;
   bool _nearbyOnly = false;
-  String _sortBy = 'distance'; // 'distance' | 'price'
+  static const _sortBy = 'distance';
 
-  static const _categories = [
-    'Todos',
-    'Moda',
-    'Casa',
-    'Eletrônicos',
-  ];
+  static List<String> get _categories {
+    final productCategories =
+        demoProducts.map((product) => product.category).toSet().toList()
+          ..sort();
+    return ['Todos', ...productCategories];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategory = _categories.contains(widget.initialCategory)
+        ? widget.initialCategory!
+        : 'Todos';
+  }
 
   @override
   void dispose() {
@@ -43,7 +53,8 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
     final city = _cityController.text.trim().toLowerCase();
 
     final list = demoProducts.where((product) {
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           product.name.toLowerCase().contains(query) ||
           product.store.toLowerCase().contains(query) ||
           product.category.toLowerCase().contains(query);
@@ -156,7 +167,10 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                             isDense: true,
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
-                                    icon: const Icon(Icons.clear_rounded, size: 18),
+                                    icon: const Icon(
+                                      Icons.clear_rounded,
+                                      size: 18,
+                                    ),
                                     onPressed: () {
                                       _searchController.clear();
                                       setState(() {});
@@ -264,33 +278,34 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
-                            children: [
-                              'Tênis',
-                              'Fone',
-                              'Cafeteira',
-                              'Smartwatch',
-                              'Panelas',
-                              'Camisa',
-                            ].map((term) {
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ActionChip(
-                                  label: Text(term),
-                                  labelStyle: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.darkPetrol,
-                                  ),
-                                  backgroundColor: const Color(0xFFF2F5F4),
-                                  side: BorderSide.none,
-                                  padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () {
-                                    _searchController.text = term;
-                                    setState(() {});
-                                  },
-                                ),
-                              );
-                            }).toList(),
+                            children:
+                                [
+                                  'Tênis',
+                                  'Fone',
+                                  'Cafeteira',
+                                  'Smartwatch',
+                                  'Panelas',
+                                  'Camisa',
+                                ].map((term) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ActionChip(
+                                      label: Text(term),
+                                      labelStyle: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.darkPetrol,
+                                      ),
+                                      backgroundColor: const Color(0xFFF2F5F4),
+                                      side: BorderSide.none,
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () {
+                                        _searchController.text = term;
+                                        setState(() {});
+                                      },
+                                    ),
+                                  );
+                                }).toList(),
                           ),
                         ),
                       ),
@@ -314,7 +329,9 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                   ),
                 ),
                 Text(
-                  _nearbyOnly ? 'Apenas lojas próximas' : 'Mais próximos primeiro',
+                  _nearbyOnly
+                      ? 'Apenas lojas próximas'
+                      : 'Mais próximos primeiro',
                   style: const TextStyle(
                     color: Color(0xFF138B69),
                     fontSize: 11,
@@ -374,11 +391,11 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                     padding: const EdgeInsets.all(16),
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 220,
-                      mainAxisExtent: 310,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
+                          maxCrossAxisExtent: 220,
+                          mainAxisExtent: 310,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
                     itemCount: products.length,
                     itemBuilder: (context, index) {
                       return ProductCard(product: products[index]);
@@ -390,4 +407,3 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
     );
   }
 }
-

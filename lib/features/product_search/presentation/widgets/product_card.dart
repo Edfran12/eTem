@@ -93,14 +93,19 @@ class ProductCard extends StatelessWidget {
                       child: ListenableBuilder(
                         listenable: FavoritesManager.instance,
                         builder: (context, _) {
-                          final isFav = FavoritesManager.instance.isFavorite(product);
+                          final isFav = FavoritesManager.instance.isFavorite(
+                            product,
+                          );
                           return Material(
                             color: Colors.white,
                             shape: const CircleBorder(),
                             child: InkWell(
                               onTap: () {
-                                final added = FavoritesManager.instance.toggle(product);
-                                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                final added = FavoritesManager.instance.toggle(
+                                  product,
+                                );
+                                ScaffoldMessenger.of(context)
+                                    .hideCurrentSnackBar();
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
@@ -160,12 +165,16 @@ class ProductCard extends StatelessWidget {
                     size: 12,
                   ),
                   const SizedBox(width: 3),
-                  Text(
-                    '${product.neighborhood} · ${product.distanceInKm.toStringAsFixed(1)} km',
-                    style: const TextStyle(
-                      color: Color(0xFF2FAE83),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      '${product.neighborhood} · ${product.distanceInKm.toStringAsFixed(1)} km',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF2FAE83),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],

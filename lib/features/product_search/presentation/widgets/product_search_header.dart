@@ -7,16 +7,12 @@ import 'section_eyebrow.dart';
 class ProductSearchHeader extends StatelessWidget {
   const ProductSearchHeader({
     required this.city,
-    required this.productController,
     required this.onLocationTap,
-    required this.onProductChanged,
     super.key,
   });
 
   final String city;
-  final TextEditingController productController;
   final VoidCallback onLocationTap;
-  final ValueChanged<String> onProductChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +29,7 @@ class ProductSearchHeader extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _LocationHeader(city: locationLabel, onTap: onLocationTap),
         ),
-        const SizedBox(height: 30),
+        const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
@@ -56,12 +52,6 @@ class ProductSearchHeader extends StatelessWidget {
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 18),
-              _ProductSearchField(
-                controller: productController,
-                onChanged: onProductChanged,
-                onFilterTap: onLocationTap,
-              ),
             ],
           ),
         ),
@@ -80,9 +70,14 @@ class _LocationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF8F1),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFD6EFE3)),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -131,70 +126,6 @@ class _Headline extends StatelessWidget {
             text: 'eTem!',
             style: TextStyle(color: AppColors.primaryGreen),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProductSearchField extends StatelessWidget {
-  const _ProductSearchField({
-    required this.controller,
-    required this.onChanged,
-    required this.onFilterTap,
-  });
-
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onFilterTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 54,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: productSearchBorder),
-        borderRadius: BorderRadius.circular(17),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x07173738),
-            blurRadius: 14,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 15),
-          const Icon(Icons.search_rounded, color: productSearchMuted, size: 20),
-          const SizedBox(width: 9),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                hintText: 'Qual item você procura?',
-                hintStyle: TextStyle(color: productSearchMuted, fontSize: 13),
-                isDense: true,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Filtros de cidade e CEP',
-            onPressed: onFilterTap,
-            icon: const Icon(Icons.tune_rounded, size: 19),
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFFE9F8F1),
-              foregroundColor: const Color(0xFF138B69),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(13),
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
         ],
       ),
     );
