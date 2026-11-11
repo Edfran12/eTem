@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../product_search/presentation/pages/main_page.dart';
 
 const _green = AppColors.primaryGreen;
 const _darkGreen = AppColors.darkPetrol;
@@ -36,7 +37,9 @@ class _LoginPageState extends State<LoginPage> {
 
   void _submitLogin() {
     if (_formKey.currentState!.validate()) {
-      _showComingSoon('A autenticação');
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const MainPage()),
+      );
     }
   }
 

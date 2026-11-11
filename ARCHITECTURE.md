@@ -37,6 +37,40 @@ lib/
 
 Esta é uma estrutura de referência para novos recursos e será criada gradualmente, conforme as funcionalidades forem implementadas. A organização atual ainda é inicial; por exemplo, a autenticação está em `features/authentication/screens/`. Não é necessário migrar todo o código existente antes de haver necessidade.
 
+### Organização atual da busca de produtos
+
+A tela principal da busca já está dividida por responsabilidade:
+
+```text
+lib/features/product_search/
+├── data/
+│   └── datasources/
+│       └── demo_products.dart
+├── domain/
+│   └── entities/
+│       └── product.dart
+└── presentation/
+    ├── pages/
+    │   └── main_page.dart
+    ├── product_search_styles.dart
+    └── widgets/
+        ├── category_selector.dart
+        ├── location_filter_sheet.dart
+        ├── nearby_products_section.dart
+        ├── product_card.dart
+        ├── product_search_header.dart
+        ├── section_eyebrow.dart
+        └── sneaker_illustration.dart
+```
+
+- `main_page.dart` compõe a página, mantém os filtros selecionados e coordena as ações.
+- `domain/entities/product.dart` define os dados de produto usados pela funcionalidade.
+- `data/datasources/demo_products.dart` fornece o catálogo temporário usado no protótipo; quando houver integração, essa fonte poderá ser substituída sem colocar dados de demonstração na interface.
+- `presentation/widgets/` contém partes visuais coesas, como campo de busca, categorias, filtro de localização e cards.
+- `product_search_styles.dart` reúne cores compartilhadas apenas pela interface da busca.
+
+`lib/main.dart` continua sendo o ponto de entrada do aplicativo: configura o `MaterialApp` e abre a tela inicial de autenticação. `features/product_search/presentation/pages/main_page.dart` é somente uma página da funcionalidade de busca, exibida após o fluxo de login. Portanto, os dois arquivos têm funções diferentes e ambos são necessários.
+
 ## Camadas
 
 ### Presentation

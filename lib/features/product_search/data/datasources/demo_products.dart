@@ -1,0 +1,48 @@
+import '../../domain/entities/product.dart';
+
+const demoProducts = [
+  Product(
+    name: 'Tênis casual branco',
+    store: 'Vitrine Calçados',
+    category: 'Moda',
+    neighborhood: 'Centro',
+    distanceInKm: 1.2,
+    oldPrice: 'R\$ 259,90',
+    price: 'R\$ 219,90',
+    discount: 27,
+    city: 'Feira de Santana',
+  ),
+  Product(
+    name: 'Tênis urbano branco',
+    store: 'Vitrine Calçados',
+    category: 'Moda',
+    neighborhood: 'Kalilândia',
+    distanceInKm: 1.8,
+    oldPrice: 'R\$ 259,90',
+    price: 'R\$ 189,90',
+    discount: 27,
+    city: 'Feira de Santana',
+  ),
+  Product(
+    name: 'Fone Bluetooth',
+    store: 'Conecta Eletrônicos',
+    category: 'Eletrônicos',
+    neighborhood: 'Centro',
+    distanceInKm: 2.4,
+    oldPrice: 'R\$ 169,90',
+    price: 'R\$ 129,90',
+    discount: 24,
+    city: 'Feira de Santana',
+  ),
+  Product(
+    name: 'Cafeteira elétrica',
+    store: 'Casa & Cia',
+    category: 'Casa',
+    neighborhood: 'Santa Mônica',
+    distanceInKm: 3.1,
+    oldPrice: 'R\$ 279,00',
+    price: 'R\$ 219,00',
+    discount: 21,
+    city: 'Feira de Santana',
+  ),
+];

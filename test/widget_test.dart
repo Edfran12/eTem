@@ -63,6 +63,49 @@ void main() {
     expect(find.text('Informe sua senha.'), findsOneWidget);
   });
 
+  testWidgets('valid login opens the main product search screen', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ETemApp());
+    await tester.tap(find.text('Começar agora'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'pessoa@exemplo.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'senha123');
+    await tester.tap(find.text('Entrar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tem perto? eTem!'), findsOneWidget);
+    expect(find.text('EXPLORE POR CATEGORIA'), findsOneWidget);
+    expect(find.text('Produtos perto de você'), findsOneWidget);
+    expect(find.text('Tênis casual branco'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Tênis');
+    expect(find.text('Tênis casual branco'), findsOneWidget);
+    expect(find.text('Fone Bluetooth'), findsNothing);
+
+    await tester.tap(find.byTooltip('Filtros de cidade e CEP').first);
+    await tester.pumpAndSettle();
+    expect(find.text('CEP (opcional)'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), 'São Paulo');
+    await tester.tap(find.text('Aplicar filtros'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Nenhum produto encontrado. Tente outra busca ou cidade.'),
+      findsOneWidget,
+    );
+    expect(find.text('Fone Bluetooth'), findsNothing);
+  });
+
   testWidgets('welcome content is vertically centered on taller screens', (
     WidgetTester tester,
   ) async {
