@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../product_search_styles.dart';
@@ -37,34 +38,33 @@ class CategorySelector extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 38,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              scrollDirection: Axis.horizontal,
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _CategoryChip(
+                _CategoryItem(
                   label: 'Todos',
-                  icon: Icons.grid_view_rounded,
+                  asset: 'assets/categories/all.svg',
                   selected: selected == 'Todos',
                   onTap: () => onSelected('Todos'),
                 ),
-                _CategoryChip(
+                _CategoryItem(
                   label: 'Moda',
-                  icon: Icons.checkroom_outlined,
+                  asset: 'assets/categories/fashion.svg',
                   selected: selected == 'Moda',
                   onTap: () => onSelected('Moda'),
                 ),
-                _CategoryChip(
+                _CategoryItem(
                   label: 'Casa',
-                  icon: Icons.home_outlined,
+                  asset: 'assets/categories/home.svg',
                   selected: selected == 'Casa',
                   onTap: () => onSelected('Casa'),
                 ),
-                _CategoryChip(
+                _CategoryItem(
                   label: 'Eletrônicos',
-                  icon: Icons.headphones_outlined,
+                  asset: 'assets/categories/electronics.svg',
                   selected: selected == 'Eletrônicos',
                   onTap: () => onSelected('Eletrônicos'),
                 ),
@@ -77,46 +77,77 @@ class CategorySelector extends StatelessWidget {
   }
 }
 
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
+class _CategoryItem extends StatelessWidget {
+  const _CategoryItem({
     required this.label,
-    required this.icon,
+    required this.asset,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final IconData icon;
+  final String asset;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
+    final color = switch (label) {
+      'Todos' => const Color(0xFF25A879),
+      'Moda' => const Color(0xFFE58B4B),
+      'Casa' => const Color(0xFFE0B34D),
+      _ => const Color(0xFF7771C8),
+    };
+
+    return Expanded(
+      child: Semantics(
+        button: true,
         selected: selected,
-        showCheckmark: false,
-        onSelected: (_) => onTap(),
-        avatar: Icon(
-          icon,
-          size: 15,
-          color: selected ? const Color(0xFF138B69) : productSearchMuted,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? color.withValues(alpha: 0.08)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(
+                      color: selected ? color : productSearchBorder,
+                    ),
+                  ),
+                  child: SvgPicture.asset(
+                    asset,
+                    width: 27,
+                    height: 27,
+                    semanticsLabel: '$label, categoria',
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? color : AppColors.darkPetrol,
+                    fontSize: 10,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        label: Text(label),
-        labelStyle: TextStyle(
-          color: selected ? const Color(0xFF138B69) : AppColors.darkPetrol,
-          fontSize: 12,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        ),
-        backgroundColor: Colors.white,
-        selectedColor: const Color(0xFFE5F8F0),
-        side: BorderSide(
-          color: selected ? const Color(0xFFBDEBD6) : productSearchBorder,
-        ),
-        shape: const StadiumBorder(),
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 5),
       ),
     );
   }

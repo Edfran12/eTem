@@ -88,6 +88,30 @@ void main() {
     expect(find.text('Produtos perto de você'), findsOneWidget);
     expect(find.text('Tênis casual branco'), findsOneWidget);
 
+    final categoryIcons = find.byType(SvgPicture);
+    expect(categoryIcons, findsNWidgets(4));
+    final firstIconRect = tester.getRect(categoryIcons.first);
+    final lastIconRect = tester.getRect(categoryIcons.last);
+    expect(firstIconRect.left, greaterThanOrEqualTo(16));
+    expect(lastIconRect.right, lessThanOrEqualTo(344));
+
+    final categoryLabels = [
+      'Todos',
+      'Moda',
+      'Casa',
+      'Eletrônicos',
+    ].map((label) => tester.getRect(find.text(label))).toList();
+    for (final labelRect in categoryLabels) {
+      expect(labelRect.top, closeTo(categoryLabels.first.top, 1));
+    }
+    expect(categoryLabels.first.top, greaterThan(firstIconRect.bottom));
+
+    await tester.tap(find.text('Moda'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tênis casual branco'), findsOneWidget);
+    expect(find.text('Fone Bluetooth'), findsNothing);
+    await tester.tap(find.text('Todos'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Tênis');
     expect(find.text('Tênis casual branco'), findsOneWidget);
     expect(find.text('Fone Bluetooth'), findsNothing);
