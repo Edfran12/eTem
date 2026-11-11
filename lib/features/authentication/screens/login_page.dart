@@ -52,10 +52,20 @@ class _LoginPageState extends State<LoginPage> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
+                  constraints: BoxConstraints(
+                    maxWidth: 460,
+                    minHeight:
+                        (MediaQuery.sizeOf(context).height -
+                                MediaQuery.paddingOf(context).vertical -
+                                MediaQuery.viewInsetsOf(context).bottom -
+                                40)
+                            .clamp(0.0, double.infinity)
+                            .toDouble(),
+                  ),
                   child: Form(
                     key: _formKey,
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: _showLoginForm
                           ? [
@@ -251,7 +261,12 @@ class _LoginPageState extends State<LoginPage> {
                                     OutlinedButton.icon(
                                       onPressed: () =>
                                           _showComingSoon('O login com Google'),
-                                      icon: const _GoogleMark(),
+                                      icon: SvgPicture.asset(
+                                        'assets/google.svg',
+                                        width: 20,
+                                        height: 20,
+                                        semanticsLabel: 'Google',
+                                      ),
                                       label: const Text('Entrar com Google'),
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor: _darkGreen,
@@ -521,22 +536,6 @@ class _IllustrationBadge extends StatelessWidget {
   }
 }
 
-class _GoogleMark extends StatelessWidget {
-  const _GoogleMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Text(
-      'G',
-      style: TextStyle(
-        fontSize: 23,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFF4285F4),
-      ),
-    );
-  }
-}
-
 class _LoginBackgroundPainter extends CustomPainter {
   const _LoginBackgroundPainter();
 
@@ -559,19 +558,19 @@ class _LoginBackgroundPainter extends CustomPainter {
       ..lineTo(size.width * 0.62, 0)
       ..cubicTo(
         size.width * 0.52,
-        size.height * 0.075,
+        size.height * 0.055,
         size.width * 0.35,
-        size.height * 0.07,
+        size.height * 0.06,
         size.width * 0.22,
-        size.height * 0.105,
+        size.height * 0.085,
       )
       ..cubicTo(
         size.width * 0.11,
-        size.height * 0.13,
+        size.height * 0.105,
         size.width * 0.06,
-        size.height * 0.18,
+        size.height * 0.13,
         0,
-        size.height * 0.22,
+        size.height * 0.17,
       )
       ..close();
     canvas.drawPath(topWave, Paint()..color = const Color(0x552AD08B));
@@ -581,32 +580,32 @@ class _LoginBackgroundPainter extends CustomPainter {
       ..lineTo(size.width * 0.43, 0)
       ..cubicTo(
         size.width * 0.37,
-        size.height * 0.045,
+        size.height * 0.035,
         size.width * 0.20,
-        size.height * 0.065,
+        size.height * 0.05,
         0,
-        size.height * 0.14,
+        size.height * 0.105,
       )
       ..close();
     canvas.drawPath(topHighlight, Paint()..color = const Color(0x332AD08B));
 
     final lowerWave = Path()
-      ..moveTo(0, size.height * 0.86)
+      ..moveTo(0, size.height * 0.92)
       ..cubicTo(
         size.width * 0.22,
-        size.height * 0.78,
+        size.height * 0.85,
         size.width * 0.45,
-        size.height * 0.90,
+        size.height * 0.94,
         size.width * 0.67,
-        size.height * 0.84,
+        size.height * 0.89,
       )
       ..cubicTo(
         size.width * 0.82,
-        size.height * 0.81,
+        size.height * 0.87,
         size.width * 0.91,
-        size.height * 0.73,
+        size.height * 0.81,
         size.width,
-        size.height * 0.70,
+        size.height * 0.78,
       )
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
@@ -622,14 +621,14 @@ class _LoginBackgroundPainter extends CustomPainter {
     );
 
     final lowerHighlight = Path()
-      ..moveTo(0, size.height * 0.92)
+      ..moveTo(0, size.height * 0.96)
       ..cubicTo(
         size.width * 0.23,
-        size.height * 0.83,
+        size.height * 0.90,
         size.width * 0.43,
-        size.height * 0.91,
+        size.height * 0.96,
         size.width * 0.61,
-        size.height * 0.92,
+        size.height * 0.96,
       )
       ..cubicTo(
         size.width * 0.38,

@@ -26,7 +26,11 @@ void main() {
     await tester.tap(find.text('Começar agora'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SvgPicture), findsNothing);
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(
+      tester.widget<SvgPicture>(find.byType(SvgPicture)).semanticsLabel,
+      'Google',
+    );
     expect(find.text('Acesse sua conta'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
     final loginButton = tester.widget<FilledButton>(
@@ -57,5 +61,49 @@ void main() {
 
     expect(find.text('Informe seu e-mail.'), findsOneWidget);
     expect(find.text('Informe sua senha.'), findsOneWidget);
+  });
+
+  testWidgets('welcome content is vertically centered on taller screens', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ETemApp());
+
+    final contentTop = tester.getTopLeft(find.byType(SvgPicture)).dy;
+    final contentBottom = tester.getBottomRight(find.text('Faça seu login')).dy;
+    expect(
+      (contentTop + contentBottom) / 2,
+      closeTo(tester.view.physicalSize.height / 2, 20),
+    );
+  });
+
+  testWidgets('login form is vertically centered on taller screens', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ETemApp());
+    await tester.tap(find.text('Começar agora'));
+    await tester.pumpAndSettle();
+
+    final card = find
+        .ancestor(
+          of: find.text('Acesse sua conta'),
+          matching: find.byType(Container),
+        )
+        .first;
+    final contentTop = tester.getTopLeft(find.byTooltip('Voltar')).dy;
+    final contentBottom = tester.getBottomRight(card).dy;
+    expect(
+      (contentTop + contentBottom) / 2,
+      closeTo(tester.view.physicalSize.height / 2, 25),
+    );
   });
 }
