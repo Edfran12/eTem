@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/demo_products.dart';
 import '../../domain/entities/product.dart';
 import '../product_search_styles.dart';
@@ -7,6 +8,7 @@ import '../widgets/category_selector.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/nearby_products_section.dart';
 import '../widgets/product_search_header.dart';
+import '../widgets/promo_banners_section.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -71,6 +73,50 @@ class _MainPageState extends State<MainPage> {
 
     return Scaffold(
       backgroundColor: productSearchBackground,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        titleSpacing: 20,
+        title: const _GreetingTitle(),
+        actions: [
+          IconButton(
+            tooltip: 'Notificações',
+            icon: const Icon(
+              Icons.notifications_outlined,
+              color: AppColors.darkPetrol,
+            ),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Notificações serão conectadas futuramente.'),
+                ),
+              );
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: GestureDetector(
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Perfil disponível na aba Perfil.'),
+                  ),
+                );
+              },
+              child: const CircleAvatar(
+                radius: 18,
+                backgroundColor: Color(0xFFD6F5E8),
+                child: Icon(
+                  Icons.person_rounded,
+                  size: 20,
+                  color: AppColors.primaryGreen,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -86,7 +132,9 @@ class _MainPageState extends State<MainPage> {
                     onLocationTap: _openLocationFilters,
                     onProductChanged: (_) => setState(() {}),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
+                  const PromoBannersSection(),
+                  const SizedBox(height: 18),
                   CategorySelector(
                     selected: _selectedCategory,
                     onSelected: (category) {
@@ -122,6 +170,44 @@ class _MainPageState extends State<MainPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _GreetingTitle extends StatelessWidget {
+  const _GreetingTitle();
+
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Bom dia! 👋';
+    if (hour < 18) return 'Boa tarde! 👋';
+    return 'Boa noite! 👋';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          _greeting,
+          style: const TextStyle(
+            color: AppColors.darkPetrol,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
+          ),
+        ),
+        const Text(
+          'O que você procura hoje?',
+          style: TextStyle(
+            color: Color(0xFF788685),
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+      ],
     );
   }
 }

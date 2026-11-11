@@ -1,0 +1,154 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../product_search/presentation/widgets/product_card.dart';
+import '../../data/favorites_manager.dart';
+
+class FavoritesPage extends StatelessWidget {
+  const FavoritesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: FavoritesManager.instance,
+      builder: (context, _) {
+        final favorites = FavoritesManager.instance.items;
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF7F9F8),
+          appBar: AppBar(
+            title: const Text(
+              'Favoritos',
+              style: TextStyle(
+                color: AppColors.darkPetrol,
+                fontWeight: FontWeight.w700,
+                fontSize: 20,
+              ),
+            ),
+            centerTitle: false,
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            actions: [
+              if (favorites.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Limpar favoritos?'),
+                        content: const Text(
+                          'Todos os produtos salvos serão removidos da sua lista.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            child: const Text('Cancelar'),
+                          ),
+                          FilledButton(
+                            onPressed: () {
+                              Navigator.of(dialogContext).pop();
+                              FavoritesManager.instance.clear();
+                            },
+                            child: const Text('Limpar'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'Limpar tudo',
+                    style: TextStyle(color: Color(0xFFE46E4E)),
+                  ),
+                ),
+              const SizedBox(width: 8),
+            ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Container(color: const Color(0xFFE9EFED), height: 1),
+            ),
+          ),
+          body: favorites.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 88,
+                          height: 88,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE9F8F1),
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                          child: const Icon(
+                            Icons.favorite_border_rounded,
+                            size: 44,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Nenhum favorito ainda',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.darkPetrol,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Toque no ícone de coração nos produtos para salvar itens de interesse e acessá-los rapidamente aqui.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF788685),
+                            fontSize: 14,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                      child: Text(
+                        '${favorites.length} ${favorites.length == 1 ? 'item salvo' : 'itens salvos'}',
+                        style: const TextStyle(
+                          color: Color(0xFF788685),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GridView.builder(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 220,
+                          mainAxisExtent: 310,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
+                        itemCount: favorites.length,
+                        itemBuilder: (context, index) {
+                          return ProductCard(product: favorites[index]);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
