@@ -4,13 +4,16 @@ import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/demo_products.dart';
 import '../../domain/entities/product.dart';
 import '../product_search_styles.dart';
+import '../widgets/local_insight_strip.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/nearby_products_section.dart';
 import '../widgets/product_search_header.dart';
 import '../widgets/promo_banners_section.dart';
 
 class MainPage extends StatefulWidget {
-  const MainPage({super.key});
+  const MainPage({super.key, this.onProfileTap});
+
+  final VoidCallback? onProfileTap;
 
   @override
   State<MainPage> createState() => _MainPageState();
@@ -34,6 +37,9 @@ class _MainPageState extends State<MainPage> {
     }).toList();
   }
 
+  int get _nearbyCount =>
+      _visibleProducts.where((p) => p.distanceInKm <= 2).length;
+
   @override
   void dispose() {
     _cityController.dispose();
@@ -56,9 +62,17 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  String get _cityLabel {
+    final city = _cityController.text.trim();
+    if (city.isEmpty) return 'Escolher cidade';
+    if (city == 'Feira de Santana') return '$city, BA';
+    return city;
+  }
+
   @override
   Widget build(BuildContext context) {
     final city = _cityController.text.trim();
+    final products = _visibleProducts;
 
     return Scaffold(
       backgroundColor: productSearchBackground,
@@ -68,7 +82,7 @@ class _MainPageState extends State<MainPage> {
         elevation: 0,
         toolbarHeight: 76,
         titleSpacing: 18,
-        title: const _GreetingTitle(),
+        title: _GreetingTitle(cityLabel: _cityLabel),
         actions: [
           Container(
             width: 42,
@@ -79,7 +93,7 @@ class _MainPageState extends State<MainPage> {
               border: Border.all(color: const Color(0xFFE7EFEB)),
             ),
             child: IconButton(
-              tooltip: 'Notificações',
+              tooltip: 'Notificações em breve',
               icon: const Icon(
                 Icons.notifications_none_rounded,
                 color: AppColors.darkPetrol,
@@ -102,6 +116,10 @@ class _MainPageState extends State<MainPage> {
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () {
+                    if (widget.onProfileTap != null) {
+                      widget.onProfileTap!();
+                      return;
+                    }
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Perfil disponível na aba Perfil.'),
@@ -147,11 +165,17 @@ class _MainPageState extends State<MainPage> {
                     city: city,
                     onLocationTap: _openLocationFilters,
                   ),
+                  const SizedBox(height: 16),
+                  LocalInsightStrip(
+                    city: city,
+                    productCount: products.length,
+                    nearbyCount: _nearbyCount,
+                  ),
                   const SizedBox(height: 18),
                   const PromoBannersSection(),
                   const SizedBox(height: 24),
                   NearbyProductsSection(
-                    products: _visibleProducts,
+                    products: products,
                     nearbyOnly: _nearbyOnly,
                     onNearbyChanged: (value) {
                       setState(() => _nearbyOnly = value);
@@ -171,13 +195,15 @@ class _MainPageState extends State<MainPage> {
 }
 
 class _GreetingTitle extends StatelessWidget {
-  const _GreetingTitle();
+  const _GreetingTitle({required this.cityLabel});
+
+  final String cityLabel;
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Bom dia! 👋';
-    if (hour < 18) return 'Boa tarde! 👋';
-    return 'Boa noite! 👋';
+    if (hour < 12) return 'Bom dia';
+    if (hour < 18) return 'Boa tarde';
+    return 'Boa noite';
   }
 
   @override
@@ -187,7 +213,7 @@ class _GreetingTitle extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          _greeting,
+          '$_greeting!',
           style: const TextStyle(
             color: AppColors.darkPetrol,
             fontSize: 16,
@@ -195,12 +221,12 @@ class _GreetingTitle extends StatelessWidget {
             height: 1.2,
           ),
         ),
-        const Text(
-          'O que você procura hoje?',
-          style: TextStyle(
+        Text(
+          cityLabel,
+          style: const TextStyle(
             color: Color(0xFF788685),
             fontSize: 12,
-            fontWeight: FontWeight.w400,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],

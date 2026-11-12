@@ -4,7 +4,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/product.dart';
 import '../product_search_styles.dart';
 import 'product_card.dart';
-import 'section_eyebrow.dart';
 
 class NearbyProductsSection extends StatelessWidget {
   const NearbyProductsSection({
@@ -32,13 +31,8 @@ class NearbyProductsSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionEyebrow(
-                icon: Icons.auto_awesome_rounded,
-                label: 'FEITO PARA VOCÊ',
-              ),
-              const SizedBox(height: 8),
               const Text(
-                'Produtos perto de você',
+                'Lojas da sua região',
                 style: TextStyle(
                   color: AppColors.darkPetrol,
                   fontSize: 22,
@@ -47,7 +41,7 @@ class NearbyProductsSection extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Encontre em lojas físicas da sua cidade.',
+                'Ofertas em lojas físicas perto de você.',
                 style: TextStyle(color: productSearchMuted, fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -100,14 +94,16 @@ class NearbyProductsSection extends StatelessWidget {
           )
         else
           SizedBox(
-            height: 326,
+            height: 348,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               scrollDirection: Axis.horizontal,
               itemCount: products.length,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, index) =>
-                  ProductCard(product: products[index]),
+              itemBuilder: (context, index) => SizedBox(
+                width: 214,
+                child: ProductCard(product: products[index]),
+              ),
             ),
           ),
         const SizedBox(height: 12),
@@ -116,11 +112,10 @@ class NearbyProductsSection extends StatelessWidget {
           child: Row(
             children: [
               Text(
-                'DESLIZE PARA EXPLORAR',
+                'Mais lojas perto de você',
                 style: TextStyle(
                   color: productSearchMuted,
-                  fontSize: 9,
-                  letterSpacing: 1,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
               ),

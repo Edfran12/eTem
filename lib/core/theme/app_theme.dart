@@ -21,6 +21,14 @@ abstract final class AppTheme {
         surface: AppColors.white,
       ),
       textTheme: textTheme.copyWith(
+        // Brand display moments only (e.g. "eTem!" headlines).
+        displayLarge: textTheme.displayLarge?.copyWith(
+          color: AppColors.darkPetrol,
+          fontSize: 29,
+          height: 1.1,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
         headlineMedium: textTheme.headlineMedium?.copyWith(
           color: AppColors.darkPetrol,
           fontSize: 28,

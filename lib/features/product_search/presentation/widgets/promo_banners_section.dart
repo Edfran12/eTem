@@ -159,6 +159,16 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
     );
   }
 
+  String _editorialBadgeLabel(String badge) {
+    final normalized = badge.trim().toUpperCase();
+    if (normalized == 'PROMOÇÃO' ||
+        normalized == 'PROMOCAO' ||
+        normalized == 'PROMO') {
+      return 'NA SUA CIDADE';
+    }
+    return badge;
+  }
+
   Widget _callToAction(PromoBannerSettings settings, String bannerId) {
     return FilledButton.icon(
       onPressed: () => _openCategory(settings.productCategoryFor(bannerId)),
@@ -323,44 +333,53 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
                                         CrossAxisAlignment.start,
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: banner.accentColor.withValues(
-                                            alpha: 0.2,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            6,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          settings
-                                                  .clientStoreNameFor(banner.id)
-                                                  .isNotEmpty
-                                              ? '${banner.badge} • ${settings.clientStoreNameFor(banner.id)}'
-                                              : banner.badge,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: banner.accentColor,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.5,
-                                          ),
-                                        ),
+                                      Builder(
+                                        builder: (context) {
+                                          final storeName = settings
+                                              .clientStoreNameFor(banner.id);
+                                          final badgeLabel =
+                                              _editorialBadgeLabel(
+                                                banner.badge,
+                                              );
+                                          final label = storeName.isNotEmpty
+                                              ? '$badgeLabel • $storeName'
+                                              : badgeLabel;
+                                          return Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: banner.accentColor
+                                                  .withValues(alpha: 0.18),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: banner.accentColor,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.35,
+                                              ),
+                                            ),
+                                          );
+                                        },
                                       ),
-                                      const SizedBox(height: 6),
+                                      const SizedBox(height: 7),
                                       Text(
                                         banner.title,
-                                        maxLines: 1,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: Colors.white,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                          height: 1.15,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.2,
                                         ),
                                       ),
                                       const SizedBox(height: 4),

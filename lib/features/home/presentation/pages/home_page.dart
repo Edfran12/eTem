@@ -29,11 +29,15 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _currentIndex = widget.initialIndex;
     _pages = [
-      const MainPage(),
+      MainPage(onProfileTap: _goToProfile),
       SearchExplorePage(initialCategory: widget.initialSearchCategory),
       const FavoritesPage(),
       const ProfilePage(),
     ];
+  }
+
+  void _goToProfile() {
+    setState(() => _currentIndex = 3);
   }
 
   @override

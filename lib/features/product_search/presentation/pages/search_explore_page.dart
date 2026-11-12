@@ -320,12 +320,16 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${products.length} ${products.length == 1 ? 'produto encontrado' : 'produtos encontrados'}',
-                  style: const TextStyle(
-                    color: Color(0xFF788685),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Text(
+                    _cityController.text.trim().isEmpty
+                        ? '${products.length} ${products.length == 1 ? 'produto encontrado' : 'produtos encontrados'}'
+                        : '${products.length} ${products.length == 1 ? 'produto' : 'produtos'} em ${_cityController.text.trim()}',
+                    style: const TextStyle(
+                      color: Color(0xFF788685),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 Text(
@@ -392,7 +396,7 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 220,
-                          mainAxisExtent: 310,
+                          mainAxisExtent: 340,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                         ),

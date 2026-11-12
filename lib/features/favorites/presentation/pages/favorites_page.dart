@@ -100,7 +100,7 @@ class FavoritesPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Toque no ícone de coração nos produtos para salvar itens de interesse e acessá-los rapidamente aqui.',
+                          'Toque no coração nos produtos para salvar ofertas locais e perguntar na loja quando quiser.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Color(0xFF788685),
@@ -135,7 +135,7 @@ class FavoritesPage extends StatelessWidget {
                         gridDelegate:
                             const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 220,
-                          mainAxisExtent: 310,
+                          mainAxisExtent: 340,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                         ),

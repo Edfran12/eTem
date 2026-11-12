@@ -74,9 +74,9 @@ class _LocationHeader extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFEAF8F1),
+          color: productSearchSoftGreen,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFD6EFE3)),
+          border: Border.all(color: productSearchSoftGreenBorder),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -114,18 +114,10 @@ class _Headline extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Text.rich(
       TextSpan(
-        style: TextStyle(
-          color: AppColors.darkPetrol,
-          fontSize: 29,
-          height: 1.1,
-          fontWeight: FontWeight.w800,
-        ),
+        style: brandDisplay,
         children: [
           TextSpan(text: 'Tem perto? '),
-          TextSpan(
-            text: 'eTem!',
-            style: TextStyle(color: AppColors.primaryGreen),
-          ),
+          TextSpan(text: 'eTem!', style: brandDisplayAccent),
         ],
       ),
     );

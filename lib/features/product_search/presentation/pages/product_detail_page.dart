@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../favorites/data/favorites_manager.dart';
 import '../../domain/entities/product.dart';
 import '../product_search_styles.dart';
+import '../widgets/map_placeholder_tile.dart';
 import '../widgets/sneaker_illustration.dart';
 
 class ProductDetailPage extends StatefulWidget {
@@ -36,6 +37,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
+  void _showMapNotice() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('O mapa será conectado futuramente.')),
+    );
+  }
+
   void _showInterestModal() {
     showModalBottomSheet<void>(
       context: context,
@@ -65,7 +72,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE9F8F1),
+                    color: productSearchSoftGreen,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Icon(
@@ -124,7 +131,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                      'Interesse registrado! Em breve você poderá abrir direto no WhatsApp da loja.',
+                      'Mensagem registrada! Em breve você poderá abrir direto no WhatsApp da loja.',
                     ),
                   ),
                 );
@@ -379,31 +386,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF7FAF8),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: productSearchBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.near_me_rounded,
-                          color: Color(0xFF15966F),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Aprox. ${product.distanceInKm.toStringAsFixed(1)} km do seu local',
-                          style: const TextStyle(
-                            color: AppColors.darkPetrol,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+                  MapPlaceholderTile(
+                    neighborhood: product.neighborhood,
+                    distanceInKm: product.distanceInKm,
+                    onMapTap: _showMapNotice,
                   ),
                 ],
               ),
@@ -454,8 +440,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ),
                 label: Text(
                   _hasExpressedInterest
-                      ? 'Interesse registrado'
-                      : 'Tenho interesse',
+                      ? 'Mensagem registrada'
+                      : 'Perguntar na loja',
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: _hasExpressedInterest

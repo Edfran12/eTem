@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:etem/main.dart';
 import 'package:etem/features/profile/presentation/pages/admin_carousel_settings_page.dart';
 import 'package:etem/features/product_search/data/datasources/promo_banner_settings_store.dart';
+import 'package:etem/features/product_search/domain/entities/product.dart';
+import 'package:etem/features/product_search/presentation/widgets/product_card.dart';
 import 'package:etem/features/product_search/presentation/widgets/promo_banners_section.dart';
 
 void main() {
@@ -166,12 +168,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tem perto? eTem!'), findsOneWidget);
-    expect(find.text('Produtos perto de você'), findsOneWidget);
+    expect(find.text('Lojas da sua região'), findsOneWidget);
     expect(find.text('Tênis casual branco'), findsOneWidget);
 
     expect(find.byType(TextField), findsNothing);
 
-    await tester.tap(find.byTooltip('Filtros de cidade e CEP').first);
+    final filtersButton = find.byTooltip('Filtros de cidade e CEP').first;
+    await tester.ensureVisible(filtersButton);
+    await tester.pumpAndSettle();
+    await tester.tap(filtersButton);
     await tester.pumpAndSettle();
     expect(find.text('CEP (opcional)'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'São Paulo');
@@ -317,5 +322,37 @@ void main() {
       (contentTop + contentBottom) / 2,
       closeTo(tester.view.physicalSize.height / 2, 25),
     );
+  });
+
+  testWidgets('product card highlights store and proximity', (
+    WidgetTester tester,
+  ) async {
+    const product = Product(
+      name: 'Tênis urbano',
+      store: 'Loja Centro',
+      category: 'Moda',
+      neighborhood: 'Centro',
+      distanceInKm: 1.2,
+      oldPrice: 'R\$ 299',
+      price: 'R\$ 199',
+      discount: 33,
+      city: 'Feira de Santana',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 214,
+            height: 348,
+            child: ProductCard(product: product),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Loja Centro'), findsOneWidget);
+    expect(find.textContaining('Centro · 1.2 km'), findsOneWidget);
+    expect(find.text('Perguntar na loja'), findsOneWidget);
   });
 }

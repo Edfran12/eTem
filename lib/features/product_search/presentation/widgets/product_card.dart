@@ -23,37 +23,132 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final productColor = _productColor(product.category);
+
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(17),
+      borderRadius: BorderRadius.circular(productCardRadius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _openDetail(context),
         child: Container(
-          width: 214,
-          padding: const EdgeInsets.all(9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: productSearchBorder),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x07173738),
-                blurRadius: 12,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
+          decoration: productCardDecoration(),
+          padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: 112,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      product.store,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.darkPetrol,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  ListenableBuilder(
+                    listenable: FavoritesManager.instance,
+                    builder: (context, _) {
+                      final isFav = FavoritesManager.instance.isFavorite(
+                        product,
+                      );
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            final added = FavoritesManager.instance.toggle(
+                              product,
+                            );
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  added
+                                      ? '${product.name} adicionado aos favoritos!'
+                                      : '${product.name} removido dos favoritos.',
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          customBorder: const CircleBorder(),
+                          child: Tooltip(
+                            message: isFav
+                                ? 'Remover dos favoritos'
+                                : 'Favoritar',
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                isFav
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                size: 18,
+                                color: isFav
+                                    ? const Color(0xFFE46E4E)
+                                    : productSearchMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: proximityChipDecoration,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.near_me_rounded,
+                        size: 12,
+                        color: Color(0xFF15966F),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '${product.neighborhood} · ${product.distanceInKm.toStringAsFixed(1)} km',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF15966F),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Container(
+                    DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0F2F1),
-                        borderRadius: BorderRadius.circular(12),
+                        color: Color.lerp(
+                          const Color(0xFFF0F2F1),
+                          productColor,
+                          0.08,
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          productCardVitrineRadius,
+                        ),
                       ),
                       child: Center(
                         child: product.category == 'Moda'
@@ -66,73 +161,25 @@ class ProductCard extends StatelessWidget {
                       ),
                     ),
                     Positioned(
-                      top: 7,
                       left: 7,
+                      bottom: 7,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 4,
+                          horizontal: 6,
+                          vertical: 3,
                         ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFEEE8),
-                          borderRadius: BorderRadius.circular(7),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           '-${product.discount}%',
                           style: const TextStyle(
                             color: Color(0xFFE46E4E),
-                            fontSize: 10,
+                            fontSize: 9,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 5,
-                      right: 5,
-                      child: ListenableBuilder(
-                        listenable: FavoritesManager.instance,
-                        builder: (context, _) {
-                          final isFav = FavoritesManager.instance.isFavorite(
-                            product,
-                          );
-                          return Material(
-                            color: Colors.white,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              onTap: () {
-                                final added = FavoritesManager.instance.toggle(
-                                  product,
-                                );
-                                ScaffoldMessenger.of(context)
-                                    .hideCurrentSnackBar();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      added
-                                          ? '${product.name} adicionado aos favoritos!'
-                                          : '${product.name} removido dos favoritos.',
-                                    ),
-                                    duration: const Duration(seconds: 2),
-                                  ),
-                                );
-                              },
-                              customBorder: const CircleBorder(),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Icon(
-                                  isFav
-                                      ? Icons.favorite_rounded
-                                      : Icons.favorite_border_rounded,
-                                  size: 16,
-                                  color: isFav
-                                      ? const Color(0xFFE46E4E)
-                                      : productSearchMuted,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
                       ),
                     ),
                   ],
@@ -145,73 +192,53 @@ class ProductCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.darkPetrol,
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                product.store,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: productSearchMuted, fontSize: 10),
-              ),
-              const SizedBox(height: 4),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  const Icon(
-                    Icons.location_on_rounded,
-                    color: Color(0xFF2FAE83),
-                    size: 12,
+                  Text(
+                    product.price,
+                    style: const TextStyle(
+                      color: Color(0xFF15966F),
+                      fontSize: 16,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(width: 3),
-                  Expanded(
+                  const SizedBox(width: 6),
+                  Flexible(
                     child: Text(
-                      '${product.neighborhood} · ${product.distanceInKm.toStringAsFixed(1)} km',
+                      product.oldPrice,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xFF2FAE83),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF9AA5A3),
+                        fontSize: 10,
+                        decoration: TextDecoration.lineThrough,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                product.oldPrice,
-                style: const TextStyle(
-                  color: Color(0xFF9AA5A3),
-                  fontSize: 9,
-                  decoration: TextDecoration.lineThrough,
-                ),
-              ),
-              Text(
-                product.price,
-                style: const TextStyle(
-                  color: Color(0xFF15966F),
-                  fontSize: 16,
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const Spacer(),
+              const SizedBox(height: 8),
               SizedBox(
-                height: 31,
-                child: OutlinedButton.icon(
+                height: 34,
+                child: FilledButton.tonalIcon(
                   onPressed: () => _openDetail(context),
-                  icon: const Icon(Icons.favorite_border_rounded, size: 13),
-                  label: const Text('Tenho interesse'),
-                  style: OutlinedButton.styleFrom(
+                  icon: const Icon(Icons.chat_outlined, size: 14),
+                  label: const Text('Perguntar na loja'),
+                  style: FilledButton.styleFrom(
                     foregroundColor: const Color(0xFF279C78),
-                    backgroundColor: const Color(0xFFEAF8F2),
-                    side: BorderSide.none,
+                    backgroundColor: productSearchSoftGreen,
                     padding: EdgeInsets.zero,
                     textStyle: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(9),
