@@ -38,6 +38,8 @@ class ManagedAccount {
 }
 
 abstract interface class AuthGateway {
+  String? get currentUid;
+
   Stream<AuthenticatedUser?> get authStateChanges;
 
   Future<AuthenticatedUser> signIn({
@@ -70,6 +72,9 @@ class FirebaseAuthGateway implements AuthGateway {
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+
+  @override
+  String? get currentUid => _auth.currentUser?.uid;
 
   AuthenticatedUser _mapUser(User user) => AuthenticatedUser(
     uid: user.uid,

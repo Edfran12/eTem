@@ -4,35 +4,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../authentication/data/auth_gateway.dart';
 import '../../data/datasources/promo_banner_settings_store.dart';
 import '../../../home/presentation/pages/home_page.dart';
 import 'promo_banner_data.dart';
 
 class PromoBannersSection extends StatefulWidget {
-  const PromoBannersSection({
-    super.key,
-    this.loadPublishedFromCloud = false,
-    this.authGateway,
-    this.user,
-    this.userRole = 'customer',
-  });
+  const PromoBannersSection({super.key, this.loadPublishedFromCloud = false});
 
   final bool loadPublishedFromCloud;
-  final AuthGateway? authGateway;
-  final AuthenticatedUser? user;
-  final String userRole;
 
   @override
   State<PromoBannersSection> createState() => _PromoBannersSectionState();
 }
 
 class _PromoBannersSectionState extends State<PromoBannersSection> {
-  static const _bannerHeight = 144.0;
+  static const _bannerHeight = 168.0;
 
   late final PageController _pageController;
   Timer? _autoPlayTimer;
-  Timer? _scheduleBoundaryTimer;
   int _currentPage = 0;
   Object? _settingsLoadError;
   bool _isLoadingSettings = true;
@@ -71,6 +60,7 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
   void _onSettingsChanged() {
     if (!mounted) return;
     final banners = _enabledBanners;
+    if (banners.isEmpty) return;
     if (_currentPage >= banners.length) {
       _currentPage = 0;
       if (_pageController.hasClients) _pageController.jumpToPage(0);
@@ -117,7 +107,6 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
 
   void _scheduleAutoPlay() {
     _autoPlayTimer?.cancel();
-    _scheduleBoundaryRefresh();
     if (_isLoadingSettings || _settingsLoadError != null) return;
     final banners = _enabledBanners;
     if (banners.length < 2) return;
@@ -141,53 +130,13 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
     );
   }
 
-  void _scheduleBoundaryRefresh() {
-    _scheduleBoundaryTimer?.cancel();
-    if (_isLoadingSettings || _settingsLoadError != null) return;
-
-    final settings = PromoBannerSettingsStore.settings.value;
-    final now = DateTime.now();
-    final nextBoundary = settings.allBannerIds
-        .expand(
-          (id) => [settings.startDateTimeFor(id), settings.endDateTimeFor(id)],
-        )
-        .whereType<DateTime>()
-        .where((dateTime) => dateTime.isAfter(now))
-        .fold<DateTime?>(null, (nearest, dateTime) {
-          if (nearest == null || dateTime.isBefore(nearest)) return dateTime;
-          return nearest;
-        });
-    if (nextBoundary == null) return;
-
-    _scheduleBoundaryTimer = Timer(nextBoundary.difference(now), () {
-      if (!mounted) return;
-      setState(() {});
-      _scheduleAutoPlay();
-    });
-  }
-
   void _openCategory(String category) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => HomePage(
-          initialIndex: 1,
-          initialSearchCategory: category,
-          authGateway: widget.authGateway,
-          user: widget.user,
-          userRole: widget.userRole,
-        ),
+        builder: (_) =>
+            HomePage(initialIndex: 1, initialSearchCategory: category),
       ),
     );
-  }
-
-  String _editorialBadgeLabel(String badge) {
-    final normalized = badge.trim().toUpperCase();
-    if (normalized == 'PROMOÇÃO' ||
-        normalized == 'PROMOCAO' ||
-        normalized == 'PROMO') {
-      return 'NA SUA CIDADE';
-    }
-    return badge;
   }
 
   Widget _callToAction(PromoBannerSettings settings, String bannerId) {
@@ -210,7 +159,6 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
   @override
   void dispose() {
     _autoPlayTimer?.cancel();
-    _scheduleBoundaryTimer?.cancel();
     PromoBannerSettingsStore.settings.removeListener(_onSettingsChanged);
     _pageController.dispose();
     super.dispose();
@@ -307,37 +255,35 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
                             ),
                           ),
                         ),
-                        if (hasImage)
-                          imageUrl != null
-                              ? Image.network(
-                                  imageUrl,
-                                  fit:
-                                      settings.imageFitFor(banner.id) == 'cover'
-                                      ? BoxFit.cover
-                                      : BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Center(
-                                        child: Icon(
-                                          Icons.broken_image_outlined,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                )
-                              : Image.memory(
-                                  base64Decode(image!),
-                                  fit:
-                                      settings.imageFitFor(banner.id) == 'cover'
-                                      ? BoxFit.cover
-                                      : BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Center(
-                                        child: Icon(
-                                          Icons.broken_image_outlined,
-                                          color: Colors.white,
-                                        ),
-                                      ),
+                        if (imageUrl != null)
+                          Image.network(
+                            imageUrl,
+                            fit: settings.imageFitFor(banner.id) == 'cover'
+                                ? BoxFit.cover
+                                : BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Center(
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                        if (image != null && !imageOnly)
+                          )
+                        else if (image != null)
+                          Image.memory(
+                            base64Decode(image),
+                            fit: settings.imageFitFor(banner.id) == 'cover'
+                                ? BoxFit.cover
+                                : BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Center(
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                          ),
+                        if (hasImage && !imageOnly)
                           DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
@@ -371,53 +317,44 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
                                         CrossAxisAlignment.start,
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Builder(
-                                        builder: (context) {
-                                          final storeName = settings
-                                              .clientStoreNameFor(banner.id);
-                                          final badgeLabel =
-                                              _editorialBadgeLabel(
-                                                banner.badge,
-                                              );
-                                          final label = storeName.isNotEmpty
-                                              ? '$badgeLabel • $storeName'
-                                              : badgeLabel;
-                                          return Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: banner.accentColor
-                                                  .withValues(alpha: 0.18),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: banner.accentColor,
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.w700,
-                                                letterSpacing: 0.35,
-                                              ),
-                                            ),
-                                          );
-                                        },
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: banner.accentColor.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          settings
+                                                  .clientStoreNameFor(banner.id)
+                                                  .isNotEmpty
+                                              ? '${banner.badge} • ${settings.clientStoreNameFor(banner.id)}'
+                                              : banner.badge,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: banner.accentColor,
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
                                       ),
-                                      const SizedBox(height: 7),
+                                      const SizedBox(height: 6),
                                       Text(
                                         banner.title,
-                                        maxLines: 2,
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: Colors.white,
-                                          fontSize: 15,
-                                          height: 1.15,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.2,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                       const SizedBox(height: 4),

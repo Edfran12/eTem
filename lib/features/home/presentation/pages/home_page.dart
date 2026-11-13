@@ -36,13 +36,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _currentIndex = widget.initialIndex;
     _pages = [
-      MainPage(
-        onProfileTap: _goToProfile,
-        authGateway: widget.authGateway,
-        user: widget.user,
-        userRole: widget.userRole,
-        loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
-      ),
+      MainPage(loadPublishedPromos: widget.authGateway is FirebaseAuthGateway),
       SearchExplorePage(initialCategory: widget.initialSearchCategory),
       const FavoritesPage(),
       ProfilePage(
@@ -51,10 +45,6 @@ class _HomePageState extends State<HomePage> {
         userRole: widget.userRole,
       ),
     ];
-  }
-
-  void _goToProfile() {
-    setState(() => _currentIndex = 3);
   }
 
   @override

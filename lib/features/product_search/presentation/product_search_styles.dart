@@ -8,8 +8,8 @@ const productSearchBorder = Color(0xFFE9EFED);
 const productSearchSoftGreen = Color(0xFFEAF8F1);
 const productSearchSoftGreenBorder = Color(0xFFD6EFE3);
 
-const productCardRadius = 17.0;
-const productCardVitrineRadius = 12.0;
+const productCardRadius = 22.0;
+const productCardVitrineRadius = 16.0;
 
 /// Display tipography for brand moments only (e.g. "eTem!").
 const brandDisplay = TextStyle(
@@ -33,11 +33,7 @@ BoxDecoration productCardDecoration({Color? borderColor}) {
     borderRadius: BorderRadius.circular(productCardRadius),
     border: Border.all(color: borderColor ?? productSearchBorder),
     boxShadow: const [
-      BoxShadow(
-        color: Color(0x07173738),
-        blurRadius: 12,
-        offset: Offset(0, 4),
-      ),
+      BoxShadow(color: Color(0x07173738), blurRadius: 12, offset: Offset(0, 4)),
     ],
   );
 }

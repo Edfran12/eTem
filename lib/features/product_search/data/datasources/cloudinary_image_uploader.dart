@@ -32,8 +32,6 @@ class CloudinaryImageUploader {
   /// Suporta organização em pastas estruturadas (ex: etem/banners/{userId})
   static Future<CloudinaryUploadResult> upload({
     required List<int> bytes,
-    String? folder,
-    List<String>? tags,
     String? fileName,
   }) async {
     if (_cloudName.isEmpty || _uploadPreset.isEmpty) {
@@ -59,14 +57,6 @@ class CloudinaryImageUploader {
               filename: effectiveFileName,
             ),
           );
-
-    if (folder != null && folder.isNotEmpty) {
-      request.fields['folder'] = folder;
-    }
-
-    if (tags != null && tags.isNotEmpty) {
-      request.fields['tags'] = tags.join(',');
-    }
 
     final client = http.Client();
     try {

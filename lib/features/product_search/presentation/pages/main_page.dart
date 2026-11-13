@@ -1,31 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../authentication/data/auth_gateway.dart';
 import '../../data/datasources/demo_products.dart';
 import '../../domain/entities/product.dart';
 import '../product_search_styles.dart';
-import '../widgets/local_insight_strip.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/nearby_stores_section.dart';
 import '../widgets/nearby_products_section.dart';
-import '../widgets/product_search_header.dart';
 import '../widgets/promo_banners_section.dart';
 
 class MainPage extends StatefulWidget {
-  const MainPage({
-    super.key,
-    this.onProfileTap,
-    this.authGateway,
-    this.user,
-    this.userRole = 'customer',
-    this.loadPublishedPromos = false,
-  });
+  const MainPage({super.key, this.loadPublishedPromos = false});
 
-  final VoidCallback? onProfileTap;
-  final AuthGateway? authGateway;
-  final AuthenticatedUser? user;
-  final String userRole;
   final bool loadPublishedPromos;
 
   @override
@@ -45,13 +31,9 @@ class _MainPageState extends State<MainPage> {
       final matchesCity =
           city.isEmpty || product.city.toLowerCase().contains(city);
       final matchesDistance = !_nearbyOnly || product.distanceInKm <= 2;
-
       return matchesCity && matchesDistance;
     }).toList();
   }
-
-  int get _nearbyCount =>
-      _visibleProducts.where((p) => p.distanceInKm <= 2).length;
 
   @override
   void dispose() {
@@ -78,7 +60,6 @@ class _MainPageState extends State<MainPage> {
   String get _cityLabel {
     final city = _cityController.text.trim();
     if (city.isEmpty) return 'Escolher cidade';
-    if (city == 'Feira de Santana') return '$city, BA';
     return city;
   }
 
@@ -90,74 +71,151 @@ class _MainPageState extends State<MainPage> {
     return Scaffold(
       backgroundColor: productSearchBackground,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFE6FAF3),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        toolbarHeight: 76,
+        toolbarHeight: 58,
         titleSpacing: 18,
-        title: _GreetingTitle(cityLabel: _cityLabel),
-        actions: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F8F6),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE7EFEB)),
-            ),
-            child: IconButton(
-              tooltip: 'Notificações em breve',
-              icon: const Icon(
-                Icons.notifications_none_rounded,
+        title: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
                 color: AppColors.darkPetrol,
-                size: 21,
-              ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Notificações serão conectadas futuramente.'),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x1F073B3A),
+                    blurRadius: 8,
+                    offset: Offset(0, 3),
                   ),
-                );
-              },
+                ],
+              ),
+              alignment: Alignment.center,
+              child: RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.8,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: 'e',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    TextSpan(
+                      text: 'T',
+                      style: TextStyle(color: AppColors.primaryGreen),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _GreetingTitle(
+                cityLabel: _cityLabel,
+                nearbyOnly: _nearbyOnly,
+                onTap: _openLocationFilters,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Stack(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    tooltip: 'Notificações em breve',
+                    constraints: const BoxConstraints.tightFor(
+                      width: 38,
+                      height: 38,
+                    ),
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(
+                      Icons.notifications_none_rounded,
+                      color: AppColors.darkPetrol,
+                      size: 20,
+                    ),
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Notificações serão conectadas futuramente.',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 9,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryGreen,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 16, 0),
-            child: Tooltip(
-              message: 'Abrir perfil',
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    if (widget.onProfileTap != null) {
-                      widget.onProfileTap!();
-                      return;
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Perfil disponível na aba Perfil.'),
+        ],
+      ),
+      body: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 250,
+            child: IgnorePointer(
+              child: CustomPaint(painter: _HomeHeaderWavePainter()),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 980),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(top: 2, bottom: 30),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      NearbyStoresSection(
+                        products: products,
+                        city: city,
+                        onMapTap: _showMapNotice,
                       ),
-                    );
-                  },
-                  customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [AppColors.primaryGreen, Color(0xFFB5EED6)],
+                      const SizedBox(height: 20),
+                      PromoBannersSection(
+                        loadPublishedFromCloud: widget.loadPublishedPromos,
                       ),
-                    ),
-                    child: const CircleAvatar(
-                      backgroundColor: Color(0xFFEAF8F1),
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 22,
-                        color: AppColors.darkPetrol,
+                      const SizedBox(height: 24),
+                      NearbyProductsSection(
+                        products: products,
+                        nearbyOnly: _nearbyOnly,
+                        onNearbyChanged: (value) {
+                          setState(() => _nearbyOnly = value);
+                        },
+                        onFiltersTap: _openLocationFilters,
+                        onMapTap: _showMapNotice,
                       ),
-                    ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
                 ),
               ),
@@ -165,91 +223,101 @@ class _MainPageState extends State<MainPage> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 980),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(top: 12, bottom: 30),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ProductSearchHeader(
-                    city: city,
-                    onLocationTap: _openLocationFilters,
-                  ),
-                  const SizedBox(height: 16),
-                  LocalInsightStrip(
-                    city: city,
-                    productCount: products.length,
-                    nearbyCount: _nearbyCount,
-                  ),
-                  const SizedBox(height: 18),
-                  PromoBannersSection(
-                    loadPublishedFromCloud: widget.loadPublishedPromos,
-                    authGateway: widget.authGateway,
-                    user: widget.user,
-                    userRole: widget.userRole,
-                  ),
-                  const SizedBox(height: 24),
-                  NearbyStoresSection(products: products, city: city),
-                  const SizedBox(height: 24),
-                  NearbyProductsSection(
-                    products: products,
-                    nearbyOnly: _nearbyOnly,
-                    onNearbyChanged: (value) {
-                      setState(() => _nearbyOnly = value);
-                    },
-                    onFiltersTap: _openLocationFilters,
-                    onMapTap: _showMapNotice,
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
 
 class _GreetingTitle extends StatelessWidget {
-  const _GreetingTitle({required this.cityLabel});
+  const _GreetingTitle({
+    required this.cityLabel,
+    required this.nearbyOnly,
+    required this.onTap,
+  });
 
   final String cityLabel;
-
-  String get _greeting {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Bom dia';
-    if (hour < 18) return 'Boa tarde';
-    return 'Boa noite';
-  }
+  final bool nearbyOnly;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$_greeting!',
-          style: const TextStyle(
-            color: AppColors.darkPetrol,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            height: 1.2,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Você está em',
+            style: TextStyle(
+              color: Color(0xFF788685),
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-        ),
-        Text(
-          cityLabel,
-          style: const TextStyle(
-            color: Color(0xFF788685),
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_rounded,
+                size: 14,
+                color: AppColors.primaryGreen,
+              ),
+              const SizedBox(width: 2),
+              Flexible(
+                child: Text(
+                  '$cityLabel • ${nearbyOnly ? 'Raio 2 km' : 'Toda a cidade'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.darkPetrol,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: productSearchMuted,
+              ),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+}
+
+class _HomeHeaderWavePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFCFF5E7), Color(0xFFE6FAF3), Colors.white],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Offset.zero & size);
+
+    final path = Path()
+      ..lineTo(0, size.height * 0.72)
+      ..quadraticBezierTo(
+        size.width * 0.28,
+        size.height * 0.92,
+        size.width * 0.62,
+        size.height * 0.62,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.86,
+        size.height * 0.42,
+        size.width,
+        size.height * 0.55,
+      )
+      ..lineTo(size.width, 0)
+      ..close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HomeHeaderWavePainter oldDelegate) => false;
 }

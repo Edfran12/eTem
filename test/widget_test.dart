@@ -194,10 +194,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(authGateway.registeredAccountType, AccountType.advertiser);
-    expect(find.text('Tem perto? eTem!'), findsOneWidget);
+    expect(find.text('Lojas perto de você'), findsOneWidget);
   });
 
-  testWidgets('valid login opens the main product search screen', (
+  testWidgets('valid login opens Home without search, categories, or banner', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(360, 800);
@@ -217,11 +217,12 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tem perto? eTem!'), findsOneWidget);
     expect(find.text('Lojas perto de você'), findsOneWidget);
     expect(find.text('Produtos perto de você'), findsOneWidget);
     expect(find.text('Tênis casual branco'), findsOneWidget);
-
+    expect(find.textContaining('lojas a menos de 2 km'), findsNothing);
+    expect(find.text('Mercado'), findsNothing);
+    expect(find.text('Farmácia'), findsNothing);
     expect(find.byType(TextField), findsNothing);
 
     final filtersButton = find.byTooltip('Filtros de cidade e CEP').first;
@@ -241,6 +242,28 @@ void main() {
     expect(find.text('Fone Bluetooth'), findsNothing);
   });
 
+  testWidgets('search remains available from the bottom navigation', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
+    await tester.tap(find.text('Começar agora'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'pessoa@exemplo.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'senha123');
+    await tester.tap(find.text('Entrar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Busca').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buscar Produtos'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
   testWidgets('nearby store opens a profile with its registered products', (
     WidgetTester tester,
   ) async {
@@ -257,7 +280,7 @@ void main() {
 
     expect(find.text('Lojas perto de você'), findsOneWidget);
     expect(find.text('Vitrine Calçados'), findsOneWidget);
-    expect(find.textContaining('1.2 km'), findsOneWidget);
+    expect(find.textContaining('1,2 km'), findsOneWidget);
 
     await tester.tap(find.text('Vitrine Calçados'));
     await tester.pumpAndSettle();
@@ -479,6 +502,9 @@ class _FakeAuthGateway implements AuthGateway {
 
   @override
   Future<String> roleFor(String uid) async => 'customer';
+
+  @override
+  String? get currentUid => _user?.uid;
 
   @override
   Future<List<ManagedAccount>> listAdvertisers() async => const [];

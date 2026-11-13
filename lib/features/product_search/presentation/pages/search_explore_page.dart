@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/demo_products.dart';
 import '../../domain/entities/product.dart';
+import '../../domain/entities/product_categories.dart';
 import '../product_search_styles.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/product_card.dart';
@@ -25,12 +26,7 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
   bool _nearbyOnly = false;
   static const _sortBy = 'distance';
 
-  static List<String> get _categories {
-    final productCategories =
-        demoProducts.map((product) => product.category).toSet().toList()
-          ..sort();
-    return ['Todos', ...productCategories];
-  }
+  static List<String> get _categories => productCategories(demoProducts);
 
   @override
   void initState() {

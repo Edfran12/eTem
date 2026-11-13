@@ -4,13 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../authentication/data/auth_gateway.dart';
 import '../../../media/presentation/widgets/media_gallery_dialog.dart';
 import '../../../product_search/data/datasources/demo_products.dart';
 import '../../../product_search/data/datasources/promo_banner_settings_store.dart';
 import '../../../product_search/presentation/widgets/promo_banner_data.dart';
 
 class AdminCarouselSettingsPage extends StatefulWidget {
-  const AdminCarouselSettingsPage({super.key});
+  const AdminCarouselSettingsPage({
+    super.key,
+    this.ownerUid,
+    this.isAdmin = false,
+    this.authGateway,
+  });
+
+  final String? ownerUid;
+  final bool isAdmin;
+  final AuthGateway? authGateway;
 
   @override
   State<AdminCarouselSettingsPage> createState() =>
@@ -37,6 +47,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
   Object? _saveError;
   bool _isLoading = true;
   bool _isSaving = false;
+  String? _ownerUid;
 
   bool get _hasChanges => !_sameSettings(_settings, _savedSettings);
 
@@ -48,12 +59,17 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
   @override
   void initState() {
     super.initState();
+    _ownerUid = widget.ownerUid ?? widget.authGateway?.currentUid;
     _loadSettings();
   }
 
   Future<void> _loadSettings() async {
     try {
-      await PromoBannerSettingsStore.load();
+      if (_ownerUid != null) {
+        await PromoBannerSettingsStore.loadOwner(_ownerUid!);
+      } else {
+        await PromoBannerSettingsStore.load();
+      }
       if (!mounted) return;
       final settings = PromoBannerSettingsStore.settings.value;
       setState(() {
@@ -132,7 +148,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
   }
 
   Future<void> _pickFromGallery(String bannerId) async {
-    final uid = _ownerUid ?? _authGateway.currentUid;
+    final uid = _ownerUid ?? widget.authGateway?.currentUid;
     if (uid == null) {
       _showMessage('Faça login para acessar a galeria de mídia.');
       return;
@@ -153,16 +169,13 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
       ..[bannerId] = selectedUrl;
 
     setState(() {
-      _settings = _settings.copyWith(
-        imageData: images,
-        imageUrls: imageUrls,
-      );
+      _settings = _settings.copyWith(imageData: images, imageUrls: imageUrls);
       _saveError = null;
     });
   }
 
   Future<void> _addImageFromGallery() async {
-    final uid = _ownerUid ?? _authGateway.currentUid;
+    final uid = _ownerUid ?? widget.authGateway?.currentUid;
     if (uid == null) {
       _showMessage('Faça login para acessar a galeria de mídia.');
       return;
@@ -256,10 +269,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
             ..._settings.prioritySlots,
             id: _settings.customBanners.length + 4,
           },
-          targetCities: {
-            ..._settings.targetCities,
-            id: 'Todas',
-          },
+          targetCities: {..._settings.targetCities, id: 'Todas'},
         );
         _saveError = null;
       });
@@ -271,11 +281,14 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
   void _removeImage(String bannerId) {
     final images = Map<String, String>.of(_settings.imageData)
       ..remove(bannerId);
+    final imageUrls = Map<String, String>.of(_settings.imageUrls)
+      ..remove(bannerId);
     final imageOnly = Set<String>.of(_settings.imageOnlyBannerIds)
       ..remove(bannerId);
     setState(() {
       _settings = _settings.copyWith(
         imageData: images,
+        imageUrls: imageUrls,
         imageOnlyBannerIds: imageOnly,
       );
     });
@@ -438,7 +451,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
       _saveError = null;
     });
     try {
-      await PromoBannerSettingsStore.save(_settings);
+      await PromoBannerSettingsStore.save(_settings, ownerUid: _ownerUid);
       if (!mounted) return;
       setState(() {
         _savedSettings = _settings;
@@ -464,6 +477,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     return _sameMap(first.durationsSeconds, second.durationsSeconds) &&
         _sameMap(first.backgroundColorsArgb, second.backgroundColorsArgb) &&
         _sameMap(first.imageData, second.imageData) &&
+        _sameMap(first.imageUrls, second.imageUrls) &&
         _sameMap(first.titles, second.titles) &&
         _sameMap(first.descriptions, second.descriptions) &&
         _sameMap(first.badges, second.badges) &&
@@ -621,6 +635,8 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     final enabled = _settings.isEnabled(banner.id);
     final duration = _settings.durationFor(banner.id);
     final image = _settings.imageFor(banner.id);
+    final imageUrl = _settings.imageUrlFor(banner.id);
+    final hasImage = image != null || imageUrl != null;
     final title = _settings.titleFor(banner.id, banner.title);
     final description = _settings.descriptionFor(banner.id, banner.description);
     final badge = _settings.badgeFor(banner.id, banner.badge);
@@ -668,20 +684,33 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
                 ),
               ],
             ),
-            if (image != null) ...[
+            if (hasImage) ...[
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: ColoredBox(
                   color: Color(_settings.colorFor(banner.id)),
-                  child: Image.memory(
-                    base64Decode(image),
-                    width: double.infinity,
-                    height: 110,
-                    fit: _settings.imageFitFor(banner.id) == 'cover'
-                        ? BoxFit.cover
-                        : BoxFit.contain,
-                  ),
+                  child: imageUrl != null
+                      ? Image.network(
+                          imageUrl,
+                          width: double.infinity,
+                          height: 110,
+                          fit: _settings.imageFitFor(banner.id) == 'cover'
+                              ? BoxFit.cover
+                              : BoxFit.contain,
+                          errorBuilder: (_, _, _) => const SizedBox(
+                            height: 110,
+                            child: Icon(Icons.broken_image_outlined),
+                          ),
+                        )
+                      : Image.memory(
+                          base64Decode(image!),
+                          width: double.infinity,
+                          height: 110,
+                          fit: _settings.imageFitFor(banner.id) == 'cover'
+                              ? BoxFit.cover
+                              : BoxFit.contain,
+                        ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -720,7 +749,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
                       ? null
                       : () => _setBannerImage(banner.id),
                   icon: const Icon(Icons.upload_file_outlined, size: 18),
-                  label: Text(image == null ? 'Nova foto' : 'Trocar foto'),
+                  label: Text(!hasImage ? 'Nova foto' : 'Trocar foto'),
                 ),
                 OutlinedButton.icon(
                   onPressed: _isSaving
@@ -729,7 +758,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
                   icon: const Icon(Icons.photo_library_outlined, size: 18),
                   label: const Text('Galeria salva'),
                 ),
-                if (image != null)
+                if (hasImage)
                   TextButton(
                     onPressed: _isSaving ? null : () => _removeImage(banner.id),
                     child: const Text('Remover foto'),
@@ -749,7 +778,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
               title: const Text('Mostrar somente a imagem'),
               subtitle: const Text('Oculta os textos sobre a foto'),
               value: _settings.isImageOnly(banner.id),
-              onChanged: image == null || _isSaving
+              onChanged: !hasImage || _isSaving
                   ? null
                   : (value) => _setImageOnly(banner.id, value),
             ),

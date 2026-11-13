@@ -1,16 +1,21 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../media/data/repositories/media_asset_repository.dart';
 import '../../../media/domain/entities/media_asset.dart';
+import 'cloudinary_image_uploader.dart';
+
 class PromoBannerSettings {
   PromoBannerSettings._({
     required Set<String> enabledBannerIds,
     required Map<String, int> durationsSeconds,
     required Map<String, int> backgroundColorsArgb,
     required Map<String, String> imageData,
+    required Map<String, String> imageUrls,
     required Set<String> imageOnlyBannerIds,
     required Map<String, String> titles,
     required Map<String, String> descriptions,
@@ -28,6 +33,7 @@ class PromoBannerSettings {
        durationsSeconds = Map.unmodifiable(durationsSeconds),
        backgroundColorsArgb = Map.unmodifiable(backgroundColorsArgb),
        imageData = Map.unmodifiable(imageData),
+       imageUrls = Map.unmodifiable(imageUrls),
        imageOnlyBannerIds = Set.unmodifiable(imageOnlyBannerIds),
        titles = Map.unmodifiable(titles),
        descriptions = Map.unmodifiable(descriptions),
@@ -35,7 +41,6 @@ class PromoBannerSettings {
        actionLabels = Map.unmodifiable(actionLabels),
        productCategories = Map.unmodifiable(productCategories),
        imageFitModes = Map.unmodifiable(imageFitModes),
-       customBanners = List.unmodifiable(customBanners);
        customBanners = List.unmodifiable(customBanners),
        clientStoreNames = Map.unmodifiable(clientStoreNames),
        prioritySlots = Map.unmodifiable(prioritySlots),
@@ -53,6 +58,7 @@ class PromoBannerSettings {
   final Map<String, int> durationsSeconds;
   final Map<String, int> backgroundColorsArgb;
   final Map<String, String> imageData;
+  final Map<String, String> imageUrls;
   final Set<String> imageOnlyBannerIds;
   final Map<String, String> titles;
   final Map<String, String> descriptions;
@@ -72,6 +78,8 @@ class PromoBannerSettings {
     ...customBanners.map((banner) => banner.id),
   };
 
+  String? imageUrlFor(String bannerId) => imageUrls[bannerId];
+
   factory PromoBannerSettings.defaults() {
     return PromoBannerSettings._(
       enabledBannerIds: bannerIds,
@@ -82,6 +90,7 @@ class PromoBannerSettings {
         'chat': 0xFF203A43,
       },
       imageData: const {},
+      imageUrls: const {},
       imageOnlyBannerIds: const {},
       titles: const {},
       descriptions: const {},
@@ -119,6 +128,7 @@ class PromoBannerSettings {
     required Map<String, int> durationsSeconds,
     Map<String, int>? backgroundColorsArgb,
     Map<String, String>? imageData,
+    Map<String, String>? imageUrls,
     Set<String>? imageOnlyBannerIds,
     Map<String, String>? titles,
     Map<String, String>? descriptions,
@@ -144,6 +154,7 @@ class PromoBannerSettings {
     };
     final durations = {for (final id in allIds) id: 5, ...durationsSeconds};
     final images = imageData ?? const <String, String>{};
+    final urls = imageUrls ?? const <String, String>{};
     final imageOnly = imageOnlyBannerIds ?? const <String>{};
     final actions = {
       'local': 'Confira agora',
@@ -179,6 +190,8 @@ class PromoBannerSettings {
       ...?targetCities,
     };
 
+    final availableImageKeys = {...images.keys, ...urls.keys};
+
     if (customIds.length != customBanners.length ||
         customIds.any((id) => bannerIds.contains(id)) ||
         enabledBannerIds.isEmpty ||
@@ -191,7 +204,8 @@ class PromoBannerSettings {
         ) ||
         colors.keys.toSet().difference(allIds).isNotEmpty ||
         images.keys.toSet().difference(allIds).isNotEmpty ||
-        !images.keys.toSet().containsAll(imageOnly) ||
+        urls.keys.toSet().difference(allIds).isNotEmpty ||
+        !availableImageKeys.containsAll(imageOnly) ||
         imageOnly.difference(allIds).isNotEmpty ||
         (titles?.keys.toSet().difference(allIds).isNotEmpty ?? false) ||
         (descriptions?.keys.toSet().difference(allIds).isNotEmpty ?? false) ||
@@ -218,6 +232,7 @@ class PromoBannerSettings {
       durationsSeconds: durations,
       backgroundColorsArgb: colors,
       imageData: images,
+      imageUrls: urls,
       imageOnlyBannerIds: imageOnly,
       titles: titles ?? const {},
       descriptions: descriptions ?? const {},
@@ -311,6 +326,7 @@ class PromoBannerSettings {
     Map<String, int>? durationsSeconds,
     Map<String, int>? backgroundColorsArgb,
     Map<String, String>? imageData,
+    Map<String, String>? imageUrls,
     Set<String>? imageOnlyBannerIds,
     Map<String, String>? titles,
     Map<String, String>? descriptions,
@@ -330,6 +346,7 @@ class PromoBannerSettings {
       durationsSeconds: durationsSeconds ?? this.durationsSeconds,
       backgroundColorsArgb: backgroundColorsArgb ?? this.backgroundColorsArgb,
       imageData: imageData ?? this.imageData,
+      imageUrls: imageUrls ?? this.imageUrls,
       imageOnlyBannerIds: imageOnlyBannerIds ?? this.imageOnlyBannerIds,
       titles: titles ?? this.titles,
       descriptions: descriptions ?? this.descriptions,
@@ -351,6 +368,7 @@ class PromoBannerSettings {
     'durationsSeconds': durationsSeconds,
     'backgroundColorsArgb': backgroundColorsArgb,
     'imageData': imageData,
+    'imageUrls': imageUrls,
     'imageOnlyBannerIds': imageOnlyBannerIds.toList(),
     'titles': titles,
     'descriptions': descriptions,
@@ -375,6 +393,7 @@ class PromoBannerSettings {
     final durations = value['durationsSeconds'];
     final colors = value['backgroundColorsArgb'];
     final images = value['imageData'];
+    final imageUrls = value['imageUrls'];
     final imageOnly = value['imageOnlyBannerIds'];
     final titles = value['titles'];
     final descriptions = value['descriptions'];
@@ -405,6 +424,9 @@ class PromoBannerSettings {
         (images != null &&
             (images is! Map<String, dynamic> ||
                 images.values.any((image) => image is! String))) ||
+        (imageUrls != null &&
+            (imageUrls is! Map<String, dynamic> ||
+                imageUrls.values.any((image) => image is! String))) ||
         (imageOnly != null &&
             (imageOnly is! List || imageOnly.any((id) => id is! String))) ||
         (titles != null &&
@@ -438,6 +460,9 @@ class PromoBannerSettings {
       imageData: images == null
           ? null
           : (images as Map<String, dynamic>).cast<String, String>(),
+      imageUrls: imageUrls == null
+          ? null
+          : (imageUrls as Map<String, dynamic>).cast<String, String>(),
       imageOnlyBannerIds: imageOnly == null
           ? null
           : (imageOnly as List).cast<String>().toSet(),
@@ -528,9 +553,26 @@ class PromoBannerSettingsStore {
   PromoBannerSettingsStore._();
 
   static const _storageKey = 'promo_banner_settings_v1';
+  static const _campaignCollection = 'promoSettings';
+  static const _publishedCampaignCollection = 'publicPromoSettings';
   static final settings = ValueNotifier(PromoBannerSettings.defaults());
   static Future<void>? _loading;
   static bool _loaded = false;
+
+  static Future<void> loadOwner(String ownerUid) => _loadOwner(ownerUid);
+
+  static PromoBannerSettings? _publicSettings(
+    PromoBannerSettings settings, {
+    required bool includeBuiltIns,
+  }) {
+    final custom = settings.customBanners;
+    final enabled = settings.enabledBannerIds;
+    final hasActiveCustom = custom.any((banner) => enabled.contains(banner.id));
+    if (!includeBuiltIns && !hasActiveCustom) {
+      return null;
+    }
+    return settings;
+  }
 
   static Future<void> load() async {
     if (_loaded) return;
@@ -704,8 +746,6 @@ class PromoBannerSettingsStore {
         final bytes = base64Decode(entry.value);
         final uploadResult = await CloudinaryImageUploader.upload(
           bytes: bytes,
-          folder: 'etem/banners/$ownerUid',
-          tags: ['banner', 'userId_$ownerUid'],
         );
         imageUrls[entry.key] = uploadResult.secureUrl;
 
