@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../media/data/repositories/media_asset_repository.dart';
+import '../../../media/domain/entities/media_asset.dart';
 class PromoBannerSettings {
   PromoBannerSettings._({
     required Set<String> enabledBannerIds,
@@ -33,6 +35,7 @@ class PromoBannerSettings {
        actionLabels = Map.unmodifiable(actionLabels),
        productCategories = Map.unmodifiable(productCategories),
        imageFitModes = Map.unmodifiable(imageFitModes),
+       customBanners = List.unmodifiable(customBanners);
        customBanners = List.unmodifiable(customBanners),
        clientStoreNames = Map.unmodifiable(clientStoreNames),
        prioritySlots = Map.unmodifiable(prioritySlots),
@@ -556,7 +559,205 @@ class PromoBannerSettingsStore {
     settings.value = PromoBannerSettings.fromJson(jsonDecode(json));
   }
 
-  static Future<void> save(PromoBannerSettings value) async {
+  static Future<void> _loadOwner(String ownerUid) async {
+    final snapshot = await FirebaseFirestore.instance
+        .collection(_campaignCollection)
+        .doc(ownerUid)
+        .get();
+    final data = snapshot.data();
+    final campaignSettings = data?['settings'];
+    settings.value = snapshot.exists && campaignSettings != null
+        ? PromoBannerSettings.fromJson(campaignSettings)
+        : PromoBannerSettings.defaults();
+  }
+
+  static Future<void> loadAllPublished() async {
+    final parsed = <({String ownerUid, PromoBannerSettings settings})>[];
+    final campaigns = await FirebaseFirestore.instance
+        .collection(_publishedCampaignCollection)
+        .get();
+    final adminIds = <String>{};
+    for (final document in campaigns.docs) {
+      final data = document.data();
+      final rawSettings = data['settings'];
+      if (rawSettings == null) continue;
+      parsed.add((
+        ownerUid: document.id,
+        settings: PromoBannerSettings.fromJson(rawSettings),
+      ));
+      if (data['isGlobalAdmin'] == true) adminIds.add(document.id);
+    }
+    settings.value = _mergePublishedSettings(parsed, adminIds);
+  }
+
+  static PromoBannerSettings _mergePublishedSettings(
+    List<({String ownerUid, PromoBannerSettings settings})> campaigns,
+    Set<String> adminIds,
+  ) {
+    final adminCampaign = campaigns.where(
+      (campaign) => adminIds.contains(campaign.ownerUid),
+    );
+    final global = adminCampaign.isEmpty
+        ? PromoBannerSettings.defaults()
+        : adminCampaign.first.settings;
+    final customCampaigns = campaigns
+        .expand(
+          (campaign) => campaign.settings.customBanners.map(
+            (banner) => (ownerUid: campaign.ownerUid, banner: banner),
+          ),
+        )
+        .toList();
+    final enabledIds = <String>{
+      ...PromoBannerSettings.bannerIds.where(global.isEnabled),
+      ...customCampaigns
+          .where(
+            (campaign) => campaigns
+                .firstWhere((entry) => entry.ownerUid == campaign.ownerUid)
+                .settings
+                .isEnabled(campaign.banner.id),
+          )
+          .map((campaign) => campaign.banner.id),
+    };
+    if (enabledIds.isEmpty) enabledIds.add('local');
+
+    Map<String, T> mergeMap<T>(
+      Map<String, T> Function(PromoBannerSettings) select,
+    ) {
+      final result = <String, T>{};
+      for (final id in PromoBannerSettings.bannerIds) {
+        final value = select(global)[id];
+        if (value != null) result[id] = value;
+      }
+      for (final campaign in campaigns) {
+        for (final custom in campaign.settings.customBanners) {
+          final value = select(campaign.settings)[custom.id];
+          if (value != null) result[custom.id] = value;
+        }
+      }
+      return result;
+    }
+
+    final customBanners = customCampaigns
+        .map((campaign) => campaign.banner)
+        .toList();
+    final imageOnly = <String>{};
+    for (final campaign in campaigns) {
+      imageOnly.addAll(
+        campaign.settings.imageOnlyBannerIds.where(
+          (id) => customBanners.any((banner) => banner.id == id),
+        ),
+      );
+    }
+
+    return PromoBannerSettings.create(
+      enabledBannerIds: enabledIds,
+      durationsSeconds: mergeMap((value) => value.durationsSeconds),
+      backgroundColorsArgb: mergeMap((value) => value.backgroundColorsArgb),
+      imageData: mergeMap((value) => value.imageData),
+      imageUrls: mergeMap((value) => value.imageUrls),
+      imageOnlyBannerIds: imageOnly,
+      titles: mergeMap((value) => value.titles),
+      descriptions: mergeMap((value) => value.descriptions),
+      badges: mergeMap((value) => value.badges),
+      actionLabels: mergeMap((value) => value.actionLabels),
+      productCategories: mergeMap((value) => value.productCategories),
+      imageFitModes: mergeMap((value) => value.imageFitModes),
+      customBanners: customBanners,
+      clientStoreNames: mergeMap((value) => value.clientStoreNames),
+      prioritySlots: mergeMap((value) => value.prioritySlots),
+      startDatesIso: mergeMap((value) => value.startDatesIso),
+      endDatesIso: mergeMap((value) => value.endDatesIso),
+      targetCities: mergeMap((value) => value.targetCities),
+    );
+  }
+
+  static Future<void> save(
+    PromoBannerSettings value, {
+    String? ownerUid,
+  }) async {
+    if (ownerUid != null) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw StateError('Entre na sua conta para salvar as campanhas.');
+      }
+      if (user.uid != ownerUid) {
+        final role = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
+        if (role.data()?['role'] != 'admin') {
+          throw StateError('Você não tem permissão para editar esta conta.');
+        }
+      }
+
+      final ownerProfile = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(ownerUid)
+          .get();
+      final ownerRole = ownerProfile.data()?['role'];
+      if (ownerRole != 'admin' && ownerRole != 'advertiser') {
+        throw StateError('Esta conta não pode publicar campanhas.');
+      }
+
+      final imageUrls = Map<String, String>.of(value.imageUrls);
+      for (final entry in value.imageData.entries) {
+        final bytes = base64Decode(entry.value);
+        final uploadResult = await CloudinaryImageUploader.upload(
+          bytes: bytes,
+          folder: 'etem/banners/$ownerUid',
+          tags: ['banner', 'userId_$ownerUid'],
+        );
+        imageUrls[entry.key] = uploadResult.secureUrl;
+
+        try {
+          await MediaAssetRepository.saveAsset(
+            MediaAsset(
+              id: '',
+              imageUrl: uploadResult.secureUrl,
+              publicId: uploadResult.publicId,
+              userId: ownerUid,
+              type: 'banner',
+              createdAt: DateTime.now(),
+            ),
+          );
+        } catch (e) {
+          debugPrint('Falha ao registrar ativo na galeria: $e');
+        }
+      }
+      final cloudValue = value.copyWith(
+        imageData: const {},
+        imageUrls: imageUrls,
+      );
+      final firestore = FirebaseFirestore.instance;
+      final privateDocument = firestore
+          .collection(_campaignCollection)
+          .doc(ownerUid);
+      await privateDocument.set({
+        'ownerUid': ownerUid,
+        'settings': cloudValue.toJson(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      final publicSettings = _publicSettings(
+        cloudValue,
+        includeBuiltIns: ownerRole == 'admin',
+      );
+      final publicDocument = firestore
+          .collection(_publishedCampaignCollection)
+          .doc(ownerUid);
+      if (publicSettings == null) {
+        await publicDocument.delete();
+      } else {
+        await publicDocument.set({
+          'ownerUid': ownerUid,
+          'isGlobalAdmin': ownerRole == 'admin',
+          'settings': publicSettings.toJson(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      settings.value = cloudValue;
+      return;
+    }
+
     await load();
     final preferences = await SharedPreferences.getInstance();
     final saved = await preferences.setString(

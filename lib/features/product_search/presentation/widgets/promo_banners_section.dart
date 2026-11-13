@@ -4,12 +4,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../authentication/data/auth_gateway.dart';
 import '../../data/datasources/promo_banner_settings_store.dart';
 import '../../../home/presentation/pages/home_page.dart';
 import 'promo_banner_data.dart';
 
 class PromoBannersSection extends StatefulWidget {
-  const PromoBannersSection({super.key});
+  const PromoBannersSection({
+    super.key,
+    this.loadPublishedFromCloud = false,
+    this.authGateway,
+    this.user,
+    this.userRole = 'customer',
+  });
+
+  final bool loadPublishedFromCloud;
+  final AuthGateway? authGateway;
+  final AuthenticatedUser? user;
+  final String userRole;
 
   @override
   State<PromoBannersSection> createState() => _PromoBannersSectionState();
@@ -36,7 +48,11 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
 
   Future<void> _loadSettings() async {
     try {
-      await PromoBannerSettingsStore.load();
+      if (widget.loadPublishedFromCloud) {
+        await PromoBannerSettingsStore.loadAllPublished();
+      } else {
+        await PromoBannerSettingsStore.load();
+      }
       if (!mounted) return;
       setState(() {
         _isLoadingSettings = false;
@@ -153,8 +169,13 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
   void _openCategory(String category) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            HomePage(initialIndex: 1, initialSearchCategory: category),
+        builder: (_) => HomePage(
+          initialIndex: 1,
+          initialSearchCategory: category,
+          authGateway: widget.authGateway,
+          user: widget.user,
+          userRole: widget.userRole,
+        ),
       ),
     );
   }
@@ -248,8 +269,9 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
               final banner = banners[index];
               final settings = PromoBannerSettingsStore.settings.value;
               final image = settings.imageFor(banner.id);
-              final imageOnly =
-                  settings.isImageOnly(banner.id) && image != null;
+              final imageUrl = settings.imageUrlFor(banner.id);
+              final hasImage = image != null || imageUrl != null;
+              final imageOnly = settings.isImageOnly(banner.id) && hasImage;
               final backgroundColor = Color(settings.colorFor(banner.id));
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -285,20 +307,36 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
                             ),
                           ),
                         ),
-                        if (image != null)
-                          Image.memory(
-                            base64Decode(image),
-                            fit: settings.imageFitFor(banner.id) == 'cover'
-                                ? BoxFit.cover
-                                : BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Center(
-                                  child: Icon(
-                                    Icons.broken_image_outlined,
-                                    color: Colors.white,
-                                  ),
+                        if (hasImage)
+                          imageUrl != null
+                              ? Image.network(
+                                  imageUrl,
+                                  fit:
+                                      settings.imageFitFor(banner.id) == 'cover'
+                                      ? BoxFit.cover
+                                      : BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Center(
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                )
+                              : Image.memory(
+                                  base64Decode(image!),
+                                  fit:
+                                      settings.imageFitFor(banner.id) == 'cover'
+                                      ? BoxFit.cover
+                                      : BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Center(
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                 ),
-                          ),
                         if (image != null && !imageOnly)
                           DecoratedBox(
                             decoration: BoxDecoration(

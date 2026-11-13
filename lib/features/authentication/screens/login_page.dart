@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../home/presentation/pages/home_page.dart';
+import '../data/auth_gateway.dart';
 
 const _green = AppColors.primaryGreen;
 const _darkGreen = AppColors.darkPetrol;
 const _white = AppColors.white;
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.authGateway});
+
+  final AuthGateway? authGateway;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -17,29 +19,76 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _showLoginForm = false;
+  bool _isRegistering = false;
+  bool _isSubmitting = false;
+  AccountType _accountType = AccountType.customer;
+
+  AuthGateway get _authGateway =>
+      widget.authGateway ?? FirebaseAuthGateway.instance;
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _showComingSoon(String action) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$action ainda não está conectado.')),
-    );
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _submitLogin() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const HomePage()),
+  Future<void> _submitLogin() async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await _authGateway.signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
       );
+    } on Object catch (error) {
+      if (mounted) _showMessage(authenticationErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _submitRegistration() async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
+    setState(() => _isSubmitting = true);
+    try {
+      await _authGateway.register(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        accountType: _accountType,
+      );
+    } on Object catch (error) {
+      if (mounted) _showMessage(authenticationErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _sendPasswordReset() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
+      _showMessage('Informe um e-mail válido para recuperar sua senha.');
+      return;
+    }
+    try {
+      await _authGateway.sendPasswordReset(email);
+      if (mounted) {
+        _showMessage('Enviamos um link de recuperação para seu e-mail.');
+      }
+    } on Object catch (error) {
+      if (mounted) _showMessage(authenticationErrorMessage(error));
     }
   }
 
@@ -70,14 +119,19 @@ class _LoginPageState extends State<LoginPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _showLoginForm
+                      children: _showLoginForm || _isRegistering
                           ? [
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: IconButton(
                                   onPressed: () {
                                     setState(() {
-                                      _showLoginForm = false;
+                                      if (_isRegistering) {
+                                        _isRegistering = false;
+                                        _showLoginForm = true;
+                                      } else {
+                                        _showLoginForm = false;
+                                      }
                                     });
                                   },
                                   tooltip: 'Voltar',
@@ -120,20 +174,73 @@ class _LoginPageState extends State<LoginPage> {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     Text(
-                                      'Acesse sua conta',
+                                      _isRegistering
+                                          ? 'Crie sua conta'
+                                          : 'Acesse sua conta',
                                       style: Theme.of(context)
                                           .textTheme
                                           .headlineMedium,
                                     ),
                                     const SizedBox(height: 6),
-                                    const Text(
-                                      'Entre para encontrar o que tem perto de você.',
+                                    Text(
+                                      _isRegistering
+                                          ? 'Cadastre-se para aproveitar o comércio local.'
+                                          : 'Entre para encontrar o que tem perto de você.',
                                       style: TextStyle(
                                         color: Color(0xFF607475),
                                         fontSize: 15,
                                       ),
                                     ),
                                     const SizedBox(height: 24),
+                                    if (_isRegistering) ...[
+                                      const _FieldLabel('Nome'),
+                                      const SizedBox(height: 8),
+                                      TextFormField(
+                                        controller: _nameController,
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        textInputAction: TextInputAction.next,
+                                        autofillHints: const [
+                                          AutofillHints.name,
+                                        ],
+                                        decoration: _inputDecoration(
+                                          hint: 'Seu nome completo',
+                                          icon: Icons.person_outline,
+                                        ),
+                                        validator: (value) {
+                                          if (!_isRegistering) return null;
+                                          if ((value?.trim().length ?? 0) < 2) {
+                                            return 'Informe seu nome.';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                      const SizedBox(height: 18),
+                                      const _FieldLabel('Tipo de conta'),
+                                      const SizedBox(height: 8),
+                                      SegmentedButton<AccountType>(
+                                        segments: const [
+                                          ButtonSegment(
+                                            value: AccountType.customer,
+                                            label: Text('Cliente'),
+                                            icon: Icon(Icons.person_outline),
+                                          ),
+                                          ButtonSegment(
+                                            value: AccountType.advertiser,
+                                            label: Text('Lojista'),
+                                            icon: Icon(Icons.storefront),
+                                          ),
+                                        ],
+                                        selected: {_accountType},
+                                        onSelectionChanged: _isSubmitting
+                                            ? null
+                                            : (selection) => setState(
+                                                () => _accountType =
+                                                    selection.first,
+                                              ),
+                                      ),
+                                      const SizedBox(height: 18),
+                                    ],
                                     const _FieldLabel('E-mail'),
                                     const SizedBox(height: 8),
                                     TextFormField(
@@ -169,7 +276,9 @@ class _LoginPageState extends State<LoginPage> {
                                       autofillHints: const [
                                         AutofillHints.password,
                                       ],
-                                      onFieldSubmitted: (_) => _submitLogin(),
+                                      onFieldSubmitted: (_) => _isRegistering
+                                          ? _submitRegistration()
+                                          : _submitLogin(),
                                       decoration:
                                           _inputDecoration(
                                             hint: 'Digite sua senha',
@@ -198,15 +307,19 @@ class _LoginPageState extends State<LoginPage> {
                                         if (value == null || value.isEmpty) {
                                           return 'Informe sua senha.';
                                         }
+                                        if (_isRegistering &&
+                                            value.length < 6) {
+                                          return 'Use pelo menos 6 caracteres.';
+                                        }
                                         return null;
                                       },
                                     ),
                                     Align(
                                       alignment: Alignment.centerRight,
                                       child: TextButton(
-                                        onPressed: () => _showComingSoon(
-                                          'A recuperação de senha',
-                                        ),
+                                        onPressed: _isSubmitting
+                                            ? null
+                                            : _sendPasswordReset,
                                         style: TextButton.styleFrom(
                                           foregroundColor: _darkGreen,
                                         ),
@@ -217,7 +330,11 @@ class _LoginPageState extends State<LoginPage> {
                                     ),
                                     const SizedBox(height: 12),
                                     FilledButton(
-                                      onPressed: _submitLogin,
+                                      onPressed: _isSubmitting
+                                          ? null
+                                          : _isRegistering
+                                          ? _submitRegistration
+                                          : _submitLogin,
                                       style: FilledButton.styleFrom(
                                         backgroundColor: _green,
                                         foregroundColor: _white,
@@ -232,15 +349,31 @@ class _LoginPageState extends State<LoginPage> {
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      child: const Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Text('Entrar'),
-                                          SizedBox(width: 14),
-                                          Icon(Icons.arrow_forward, size: 22),
-                                        ],
-                                      ),
+                                      child: _isSubmitting
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Text(
+                                                  _isRegistering
+                                                      ? 'Criar conta'
+                                                      : 'Entrar',
+                                                ),
+                                                const SizedBox(width: 14),
+                                                const Icon(
+                                                  Icons.arrow_forward,
+                                                  size: 22,
+                                                ),
+                                              ],
+                                            ),
                                     ),
                                     const SizedBox(height: 26),
                                     const Row(
@@ -262,8 +395,9 @@ class _LoginPageState extends State<LoginPage> {
                                     ),
                                     const SizedBox(height: 22),
                                     OutlinedButton.icon(
-                                      onPressed: () =>
-                                          _showComingSoon('O login com Google'),
+                                      onPressed: () => _showMessage(
+                                        'O login com Google ainda não está conectado.',
+                                      ),
                                       icon: SvgPicture.asset(
                                         'assets/google.svg',
                                         width: 20,
@@ -290,23 +424,28 @@ class _LoginPageState extends State<LoginPage> {
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
                                       children: [
-                                        const Text(
-                                          'Ainda não tem uma conta? ',
+                                        Text(
+                                          _isRegistering
+                                              ? 'Já tem uma conta? '
+                                              : 'Ainda não tem uma conta? ',
                                           style: TextStyle(
                                             color: Color(0xFF758589),
                                           ),
                                         ),
                                         TextButton(
-                                          onPressed: () => _showComingSoon(
-                                            'A criação de conta',
-                                          ),
+                                          onPressed: () => setState(() {
+                                            _isRegistering = !_isRegistering;
+                                            _showLoginForm = true;
+                                          }),
                                           style: TextButton.styleFrom(
                                             foregroundColor: _green,
                                             padding: EdgeInsets.zero,
                                             minimumSize: const Size(0, 40),
                                           ),
-                                          child: const Text(
-                                            'Criar conta',
+                                          child: Text(
+                                            _isRegistering
+                                                ? 'Entrar'
+                                                : 'Criar conta',
                                             style: TextStyle(
                                               fontWeight: FontWeight.w700,
                                             ),

@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../authentication/screens/login_page.dart';
+import '../../../authentication/data/auth_gateway.dart';
 import 'admin_carousel_settings_page.dart';
 
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({
+    super.key,
+    this.authGateway,
+    this.user,
+    this.userRole = 'customer',
+  });
+
+  final AuthGateway? authGateway;
+  final AuthenticatedUser? user;
+  final String userRole;
 
   @override
   Widget build(BuildContext context) {
@@ -58,22 +67,24 @@ class ProfilePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 16),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Consumidor eTem',
-                        style: TextStyle(
+                        user != null && user!.displayName.isNotEmpty
+                            ? user!.displayName
+                            : 'Usuário eTem',
+                        style: const TextStyle(
                           color: AppColors.darkPetrol,
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      SizedBox(height: 3),
+                      const SizedBox(height: 3),
                       Text(
-                        'Feira de Santana, BA',
-                        style: TextStyle(
+                        user?.email ?? _roleLabel,
+                        style: const TextStyle(
                           color: Color(0xFF788685),
                           fontSize: 13,
                         ),
@@ -153,24 +164,33 @@ class ProfilePage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          const _SectionLabel('ADMINISTRAÇÃO (PROTÓTIPO)'),
-          const SizedBox(height: 8),
-          _MenuCard(
-            children: [
-              _ProfileTile(
-                icon: Icons.view_carousel_outlined,
-                label: 'Configurar cards do carrossel',
-                subtitle: 'Escolha cards e tempo de exibição',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AdminCarouselSettingsPage(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
+          if (userRole == 'admin' || userRole == 'advertiser') ...[
+            _SectionLabel(userRole == 'admin' ? 'ADMINISTRAÇÃO' : 'MINHA LOJA'),
+            const SizedBox(height: 8),
+            _MenuCard(
+              children: [
+                _ProfileTile(
+                  icon: Icons.view_carousel_outlined,
+                  label: userRole == 'admin'
+                      ? 'Gerenciar campanhas'
+                      : 'Minhas campanhas',
+                  subtitle: userRole == 'admin'
+                      ? 'Gerencie campanhas de todos os anunciantes'
+                      : 'Gerencie as campanhas da sua loja',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AdminCarouselSettingsPage(
+                          ownerUid: user?.uid,
+                          isAdmin: userRole == 'admin',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 26),
           const Center(
             child: Text(
@@ -190,7 +210,13 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  static void _confirmLogout(BuildContext context) {
+  String get _roleLabel => switch (userRole) {
+    'admin' => 'Administrador',
+    'advertiser' => 'Lojista / anunciante',
+    _ => 'Cliente eTem',
+  };
+
+  void _confirmLogout(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -210,10 +236,16 @@ class ProfilePage extends StatelessWidget {
             ),
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute<void>(builder: (_) => const LoginPage()),
-                (route) => false,
-              );
+              final gateway = authGateway;
+              if (gateway != null) {
+                gateway.signOut().catchError((Object error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Não foi possível sair: $error')),
+                    );
+                  }
+                });
+              }
             },
             child: const Text('Sair'),
           ),

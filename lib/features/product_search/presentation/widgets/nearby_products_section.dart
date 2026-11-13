@@ -32,7 +32,7 @@ class NearbyProductsSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Lojas da sua região',
+                'Produtos perto de você',
                 style: TextStyle(
                   color: AppColors.darkPetrol,
                   fontSize: 22,
@@ -41,7 +41,7 @@ class NearbyProductsSection extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Ofertas em lojas físicas perto de você.',
+                'Produtos disponíveis nas lojas da sua região.',
                 style: TextStyle(color: productSearchMuted, fontSize: 13),
               ),
               const SizedBox(height: 16),
@@ -111,12 +111,16 @@ class NearbyProductsSection extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
-              Text(
-                'Mais lojas perto de você',
-                style: TextStyle(
-                  color: productSearchMuted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  'Mais produtos perto de você',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: productSearchMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               SizedBox(width: 8),

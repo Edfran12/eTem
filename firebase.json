@@ -1,0 +1,25 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "etem-f60dc",
+          "appId": "1:551113057967:android:7503ee93a00228c3c2d65a",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "etem-f60dc",
+          "configurations": {
+            "android": "1:551113057967:android:7503ee93a00228c3c2d65a",
+            "web": "1:551113057967:web:73e3929c86deabb4c2d65a"
+          }
+        }
+      }
+    }
+  }
+}

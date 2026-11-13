@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../authentication/data/auth_gateway.dart';
 import '../../../favorites/presentation/pages/favorites_page.dart';
 import '../../../product_search/presentation/pages/main_page.dart';
 import '../../../product_search/presentation/pages/search_explore_page.dart';
@@ -11,10 +12,16 @@ class HomePage extends StatefulWidget {
     super.key,
     this.initialIndex = 0,
     this.initialSearchCategory,
+    this.authGateway,
+    this.user,
+    this.userRole = 'customer',
   });
 
   final int initialIndex;
   final String? initialSearchCategory;
+  final AuthGateway? authGateway;
+  final AuthenticatedUser? user;
+  final String userRole;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -29,10 +36,20 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _currentIndex = widget.initialIndex;
     _pages = [
-      MainPage(onProfileTap: _goToProfile),
+      MainPage(
+        onProfileTap: _goToProfile,
+        authGateway: widget.authGateway,
+        user: widget.user,
+        userRole: widget.userRole,
+        loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
+      ),
       SearchExplorePage(initialCategory: widget.initialSearchCategory),
       const FavoritesPage(),
-      const ProfilePage(),
+      ProfilePage(
+        authGateway: widget.authGateway,
+        user: widget.user,
+        userRole: widget.userRole,
+      ),
     ];
   }
 

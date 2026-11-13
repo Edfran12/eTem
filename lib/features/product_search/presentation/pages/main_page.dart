@@ -1,19 +1,32 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../authentication/data/auth_gateway.dart';
 import '../../data/datasources/demo_products.dart';
 import '../../domain/entities/product.dart';
 import '../product_search_styles.dart';
 import '../widgets/local_insight_strip.dart';
 import '../widgets/location_filter_sheet.dart';
+import '../widgets/nearby_stores_section.dart';
 import '../widgets/nearby_products_section.dart';
 import '../widgets/product_search_header.dart';
 import '../widgets/promo_banners_section.dart';
 
 class MainPage extends StatefulWidget {
-  const MainPage({super.key, this.onProfileTap});
+  const MainPage({
+    super.key,
+    this.onProfileTap,
+    this.authGateway,
+    this.user,
+    this.userRole = 'customer',
+    this.loadPublishedPromos = false,
+  });
 
   final VoidCallback? onProfileTap;
+  final AuthGateway? authGateway;
+  final AuthenticatedUser? user;
+  final String userRole;
+  final bool loadPublishedPromos;
 
   @override
   State<MainPage> createState() => _MainPageState();
@@ -172,7 +185,14 @@ class _MainPageState extends State<MainPage> {
                     nearbyCount: _nearbyCount,
                   ),
                   const SizedBox(height: 18),
-                  const PromoBannersSection(),
+                  PromoBannersSection(
+                    loadPublishedFromCloud: widget.loadPublishedPromos,
+                    authGateway: widget.authGateway,
+                    user: widget.user,
+                    userRole: widget.userRole,
+                  ),
+                  const SizedBox(height: 24),
+                  NearbyStoresSection(products: products, city: city),
                   const SizedBox(height: 24),
                   NearbyProductsSection(
                     products: products,

@@ -40,9 +40,12 @@ Fortalecer o comércio local por meio da tecnologia, ampliando a presença digit
 
 - Flutter
 - Dart
-- Firebase
+- Firebase (Auth e Firestore)
+- Cloudinary (Armazenamento, CDN e Otimização de Imagens)
 
-## Arquitetura do aplicativo
+## Documentação Técnica Adicional
+
+- [Arquitetura de Mídia e Integração Cloudinary](README_MEDIA.md): Estrutura de pastas, segurança multi-tenant, upload unsigned e galeria paginada de imagens.
 
 O código Flutter segue uma organização por funcionalidade, com recursos globais compartilhados em `core/`:
 

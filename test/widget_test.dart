@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,15 +7,37 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:etem/main.dart';
+import 'package:etem/firebase_options.dart';
+import 'package:etem/features/authentication/data/auth_gateway.dart';
 import 'package:etem/features/profile/presentation/pages/admin_carousel_settings_page.dart';
+import 'package:etem/features/product_search/data/datasources/demo_products.dart';
 import 'package:etem/features/product_search/data/datasources/promo_banner_settings_store.dart';
 import 'package:etem/features/product_search/domain/entities/product.dart';
+import 'package:etem/features/product_search/presentation/widgets/nearby_stores_section.dart';
 import 'package:etem/features/product_search/presentation/widgets/product_card.dart';
 import 'package:etem/features/product_search/presentation/widgets/promo_banners_section.dart';
 
 void main() {
+  late _FakeAuthGateway authGateway;
+
   setUp(() {
+    authGateway = _FakeAuthGateway();
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Firebase options match registered eTem web and Android apps', () {
+    expect(DefaultFirebaseOptions.web.projectId, 'etem-f60dc');
+    expect(DefaultFirebaseOptions.web.messagingSenderId, '551113057967');
+    expect(
+      DefaultFirebaseOptions.web.appId,
+      '1:551113057967:web:73e3929c86deabb4c2d65a',
+    );
+    expect(DefaultFirebaseOptions.web.measurementId, 'G-G060X0220Z');
+    expect(
+      DefaultFirebaseOptions.android.appId,
+      '1:551113057967:android:7503ee93a00228c3c2d65a',
+    );
+    expect(DefaultFirebaseOptions.android.projectId, 'etem-f60dc');
   });
 
   test('custom advertisement settings survive serialization', () {
@@ -92,7 +115,7 @@ void main() {
   testWidgets('welcome screen leads to a separate login screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ETemApp());
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
 
     expect(find.byType(SvgPicture), findsOneWidget);
     final theme = Theme.of(tester.element(find.text('Bem-vindo ao eTem!')));
@@ -134,7 +157,7 @@ void main() {
   testWidgets('login validates required email and password', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ETemApp());
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
 
     await tester.ensureVisible(find.text('Começar agora'));
     await tester.tap(find.text('Começar agora'));
@@ -147,6 +170,33 @@ void main() {
     expect(find.text('Informe sua senha.'), findsOneWidget);
   });
 
+  testWidgets('public signup creates a customer or advertiser account', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
+    await tester.tap(find.text('Começar agora'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Criar conta'));
+    await tester.tap(find.text('Criar conta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Crie sua conta'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Loja Exemplo');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'loja@exemplo.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(2), 'senha123');
+    await tester.tap(find.text('Lojista'));
+    final createButton = find.widgetWithText(FilledButton, 'Criar conta');
+    await tester.ensureVisible(createButton);
+    await tester.tap(createButton);
+    await tester.pumpAndSettle();
+
+    expect(authGateway.registeredAccountType, AccountType.advertiser);
+    expect(find.text('Tem perto? eTem!'), findsOneWidget);
+  });
+
   testWidgets('valid login opens the main product search screen', (
     WidgetTester tester,
   ) async {
@@ -155,7 +205,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ETemApp());
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
     await tester.tap(find.text('Começar agora'));
     await tester.pumpAndSettle();
 
@@ -168,7 +218,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tem perto? eTem!'), findsOneWidget);
-    expect(find.text('Lojas da sua região'), findsOneWidget);
+    expect(find.text('Lojas perto de você'), findsOneWidget);
+    expect(find.text('Produtos perto de você'), findsOneWidget);
     expect(find.text('Tênis casual branco'), findsOneWidget);
 
     expect(find.byType(TextField), findsNothing);
@@ -188,6 +239,33 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Fone Bluetooth'), findsNothing);
+  });
+
+  testWidgets('nearby store opens a profile with its registered products', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyStoresSection(
+            products: demoProducts,
+            city: 'Feira de Santana',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Lojas perto de você'), findsOneWidget);
+    expect(find.text('Vitrine Calçados'), findsOneWidget);
+    expect(find.textContaining('1.2 km'), findsOneWidget);
+
+    await tester.tap(find.text('Vitrine Calçados'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Perfil da loja'), findsOneWidget);
+    expect(find.text('Produtos de Vitrine Calçados'), findsOneWidget);
+    expect(find.text('Tênis casual branco'), findsOneWidget);
+    expect(find.text('Tênis urbano branco'), findsOneWidget);
   });
 
   testWidgets('admin saves carousel visibility and per-card duration', (
@@ -288,7 +366,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ETemApp());
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
 
     final contentTop = tester.getTopLeft(find.byType(SvgPicture)).dy;
     final contentBottom = tester.getBottomRight(find.text('Faça seu login')).dy;
@@ -306,7 +384,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ETemApp());
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
     await tester.tap(find.text('Começar agora'));
     await tester.pumpAndSettle();
 
@@ -355,4 +433,62 @@ void main() {
     expect(find.textContaining('Centro · 1.2 km'), findsOneWidget);
     expect(find.text('Perguntar na loja'), findsOneWidget);
   });
+}
+
+class _FakeAuthGateway implements AuthGateway {
+  final _controller = StreamController<AuthenticatedUser?>.broadcast();
+  AuthenticatedUser? _user;
+  AccountType? registeredAccountType;
+
+  @override
+  Stream<AuthenticatedUser?> get authStateChanges async* {
+    yield _user;
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<AuthenticatedUser> signIn({
+    required String email,
+    required String password,
+  }) async {
+    _user = AuthenticatedUser(
+      uid: 'test-user',
+      email: email,
+      displayName: 'Pessoa Teste',
+    );
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<AuthenticatedUser> register({
+    required String name,
+    required String email,
+    required String password,
+    required AccountType accountType,
+  }) async {
+    registeredAccountType = accountType;
+    _user = AuthenticatedUser(
+      uid: 'test-user',
+      email: email,
+      displayName: name,
+    );
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<String> roleFor(String uid) async => 'customer';
+
+  @override
+  Future<List<ManagedAccount>> listAdvertisers() async => const [];
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> signOut() async {
+    _user = null;
+    _controller.add(null);
+  }
 }

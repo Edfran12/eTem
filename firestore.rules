@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.role == 'admin';
+    }
+
+    match /users/{userId} {
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role in ['customer', 'advertiser'];
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.uid == resource.data.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /promoSettings/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update, delete: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && get(/databases/$(database)/documents/users/$(userId))
+            .data.role == 'advertiser');
+    }
+
+    match /publicPromoSettings/{userId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.isGlobalAdmin == false
+          && get(/databases/$(database)/documents/users/$(userId))
+            .data.role == 'advertiser');
+      allow delete: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && get(/databases/$(database)/documents/users/$(userId))
+            .data.role == 'advertiser');
+    }
+
+    match /mediaAssets/{assetId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+  }
+}

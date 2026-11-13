@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "551113057967",
+    "project_id": "etem-f60dc",
+    "storage_bucket": "etem-f60dc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:551113057967:android:7503ee93a00228c3c2d65a",
+        "android_client_info": {
+          "package_name": "com.example.etem"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMZJmhK8yADIkFGeL3Wne9dO4mhggByvA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
