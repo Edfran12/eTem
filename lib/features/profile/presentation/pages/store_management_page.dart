@@ -48,9 +48,25 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  static const List<int> _presetColors = [
+    0xFF15B976, // Verde eTem
+    0xFF073B3A, // Verde Petróleo Escuro
+    0xFF2563EB, // Azul Royal
+    0xFF0F172A, // Azul Noturno
+    0xFF7C3AED, // Violeta / Roxo
+    0xFFDB2777, // Rosa
+    0xFFE11D48, // Vermelho Carmim
+    0xFFEA580C, // Laranja
+    0xFFD97706, // Âmbar / Ouro
+    0xFF0D9488, // Verde Água
+    0xFF0284C7, // Azul Céu
+    0xFF475569, // Cinza Chumbo
+  ];
+
   Future<void> _editProfile(StoreAccountProfile profile) async {
     final name = TextEditingController(text: profile.name);
     final description = TextEditingController(text: profile.description);
+    final storeStory = TextEditingController(text: profile.storeStory);
     final phone = TextEditingController(text: profile.phone);
     final address = TextEditingController(text: profile.address);
     final neighborhood = TextEditingController(text: profile.neighborhood);
@@ -66,6 +82,16 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
     final bannerDescription = TextEditingController(
       text: profile.bannerDescription,
     );
+    final directorName1 = TextEditingController(text: profile.directorName1);
+    final directorRole1 = TextEditingController(text: profile.directorRole1);
+    final directorPhotoUrl1 = TextEditingController(
+      text: profile.directorPhotoUrl1,
+    );
+    final directorName2 = TextEditingController(text: profile.directorName2);
+    final directorRole2 = TextEditingController(text: profile.directorRole2);
+    final directorPhotoUrl2 = TextEditingController(
+      text: profile.directorPhotoUrl2,
+    );
 
     final updatedProfile = await showDialog<StoreAccountProfile>(
       context: context,
@@ -73,6 +99,7 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
         controllers: [
           name,
           description,
+          storeStory,
           phone,
           address,
           neighborhood,
@@ -82,44 +109,145 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           secondaryColor,
           bannerTitle,
           bannerDescription,
+          directorName1,
+          directorRole1,
+          directorPhotoUrl1,
+          directorName2,
+          directorRole2,
+          directorPhotoUrl2,
         ],
         child: AlertDialog(
-          title: const Text('Perfil da loja'),
+          title: const Text('Personalizar Loja e Perfil'),
           content: Form(
             key: _profileFormKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _textField(name, 'Nome da loja', required: true),
-                  _textField(description, 'Descrição', maxLines: 3),
-                  _textField(phone, 'Telefone'),
-                  _textField(address, 'Endereço'),
-                  _textField(neighborhood, 'Bairro', required: true),
-                  _textField(city, 'Cidade', required: true),
-                  _textField(
-                    logoUrl,
-                    'URL da logo',
-                    keyboardType: TextInputType.url,
-                    isUrl: true,
-                  ),
-                  _textField(bannerTitle, 'Título do destaque'),
-                  _textField(
-                    bannerDescription,
-                    'Texto do destaque',
-                    maxLines: 3,
-                  ),
-                  _colorField(
-                    primaryColor,
-                    'Cor principal da vitrine (#RRGGBB)',
-                    profile.primaryColorValue,
-                  ),
-                  _colorField(
-                    secondaryColor,
-                    'Cor escura da vitrine (#RRGGBB)',
-                    profile.secondaryColorValue,
-                  ),
-                ],
+            child: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _dialogSectionHeader('IDENTIDADE & CONTATO'),
+                    _textField(name, 'Nome da loja', required: true),
+                    _textField(description, 'Descrição curta', maxLines: 2),
+                    _textField(phone, 'Telefone / WhatsApp'),
+                    _textField(address, 'Endereço comercial'),
+                    _textField(neighborhood, 'Bairro', required: true),
+                    _textField(city, 'Cidade', required: true),
+                    _textField(
+                      logoUrl,
+                      'URL da logo da loja',
+                      keyboardType: TextInputType.url,
+                      isUrl: true,
+                    ),
+
+                    const SizedBox(height: 14),
+                    _dialogSectionHeader('CORES DA LOJA (ESCOLHA VISUAL)'),
+                    _colorSelector(
+                      primaryColor,
+                      'Cor Principal da Vitrine',
+                      profile.primaryColorValue,
+                    ),
+                    const SizedBox(height: 10),
+                    _colorSelector(
+                      secondaryColor,
+                      'Cor Secundária da Vitrine',
+                      profile.secondaryColorValue,
+                    ),
+
+                    const SizedBox(height: 14),
+                    _dialogSectionHeader('BANNER DE DESTAQUE NA VITRINE'),
+                    _textField(bannerTitle, 'Título do destaque na vitrine'),
+                    _textField(
+                      bannerDescription,
+                      'Mensagem do destaque',
+                      maxLines: 2,
+                    ),
+
+                    const SizedBox(height: 14),
+                    _dialogSectionHeader('SOBRE A LOJA (HISTÓRIA INSTITUCIONAL)'),
+                    _textField(
+                      storeStory,
+                      'História e diferenciais da loja',
+                      maxLines: 4,
+                    ),
+
+                    const SizedBox(height: 14),
+                    _dialogSectionHeader('RESPONSÁVEIS & DIRETORES'),
+                    const Text(
+                      'Apresente quem faz a loja acontecer (até 2 pessoas):',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Responsável 1',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkTeal,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _textField(directorName1, 'Nome completo'),
+                          _textField(
+                            directorRole1,
+                            'Cargo (ex.: Fundadora, Diretor Comercial)',
+                          ),
+                          _textField(
+                            directorPhotoUrl1,
+                            'URL da foto',
+                            keyboardType: TextInputType.url,
+                            isUrl: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Responsável 2 (Opcional)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkTeal,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _textField(directorName2, 'Nome completo'),
+                          _textField(
+                            directorRole2,
+                            'Cargo (ex.: Gerente de Atendimento)',
+                          ),
+                          _textField(
+                            directorPhotoUrl2,
+                            'URL da foto',
+                            keyboardType: TextInputType.url,
+                            isUrl: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -136,6 +264,7 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                   profile.copyWith(
                     name: name.text.trim(),
                     description: description.text.trim(),
+                    storeStory: storeStory.text.trim(),
                     phone: phone.text.trim(),
                     address: address.text.trim(),
                     neighborhood: neighborhood.text.trim(),
@@ -145,6 +274,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     bannerDescription: bannerDescription.text.trim(),
                     primaryColorValue: _parseColorHex(primaryColor.text)!,
                     secondaryColorValue: _parseColorHex(secondaryColor.text)!,
+                    directorName1: directorName1.text.trim(),
+                    directorRole1: directorRole1.text.trim(),
+                    directorPhotoUrl1: directorPhotoUrl1.text.trim(),
+                    directorName2: directorName2.text.trim(),
+                    directorRole2: directorRole2.text.trim(),
+                    directorPhotoUrl2: directorPhotoUrl2.text.trim(),
                   ),
                 );
               },
@@ -348,6 +483,38 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
       if (mounted) _showMessage('Produto excluído.');
     } on Object catch (error) {
       if (mounted) _showMessage('Não foi possível excluir o produto: $error');
+    }
+  }
+
+  Future<void> _toggleProductFeatured(
+    StoreAccountProfile profile,
+    String productId,
+  ) async {
+    final currentList = [...profile.featuredProductIds];
+    final isFeatured = currentList.contains(productId);
+    if (isFeatured) {
+      currentList.remove(productId);
+    } else {
+      currentList.add(productId);
+    }
+    final updated = profile.copyWith(featuredProductIds: currentList);
+    try {
+      await _repository.saveProfile(
+        ownerUid: widget.ownerUid,
+        profile: updated,
+      );
+      if (mounted) {
+        setState(() => _profileFuture = Future.value(updated));
+        _showMessage(
+          isFeatured
+              ? 'Produto removido dos destaques da vitrine.'
+              : 'Produto colocado em destaque na vitrine!',
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        _showMessage('Não foi possível atualizar o destaque: $error');
+      }
     }
   }
 
@@ -556,6 +723,11 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                             key: ValueKey(item.id),
                             index: index,
                             product: item,
+                            isFeatured: profile.featuredProductIds.contains(
+                              item.id,
+                            ),
+                            onToggleFeatured: () =>
+                                _toggleProductFeatured(profile, item.id),
                             onEdit: () => _editProduct(profile, product: item),
                             onDelete: () => _deleteProduct(item),
                             onToggleVisibility: () =>
@@ -617,41 +789,128 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
     );
   }
 
-  Widget _colorField(
+  Widget _dialogSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, top: 4),
+      child: Text(
+        title,
+        style: const TextStyle(
+          color: AppColors.darkTeal,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Widget _colorSelector(
     TextEditingController controller,
     String label,
     int fallbackColor,
   ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: controller,
-        textCapitalization: TextCapitalization.characters,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-          isDense: true,
-          prefixIcon: AnimatedBuilder(
-            animation: controller,
-            builder: (context, _) => Padding(
-              padding: const EdgeInsets.all(12),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Color(
-                    _parseColorHex(controller.text) ?? fallbackColor,
-                  ),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
-                ),
-                child: const SizedBox(width: 20, height: 20),
-              ),
-            ),
+    return StatefulBuilder(
+      builder: (context, setPickerState) {
+        final currentColorValue =
+            _parseColorHex(controller.text) ?? fallbackColor;
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-        ),
-        validator: (value) => _parseColorHex(value ?? '') == null
-            ? 'Use uma cor hexadecimal, por exemplo #15B976.'
-            : null,
-      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: Color(currentColorValue),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x1F000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _formatColorHex(currentColorValue),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _presetColors.map((colorValue) {
+                  final isSelected = currentColorValue == colorValue;
+                  return InkWell(
+                    onTap: () {
+                      controller.text = _formatColorHex(colorValue);
+                      setPickerState(() {});
+                    },
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Color(colorValue),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected ? Colors.white : Colors.transparent,
+                          width: 2.5,
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: Color(
+                                    colorValue,
+                                  ).withValues(alpha: 0.6),
+                                  blurRadius: 6,
+                                  spreadRadius: 1,
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: isSelected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -763,6 +1022,8 @@ class _ProductManagementTile extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onToggleVisibility,
+    this.isFeatured = false,
+    this.onToggleFeatured,
   });
 
   final int index;
@@ -770,6 +1031,8 @@ class _ProductManagementTile extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onToggleVisibility;
+  final bool isFeatured;
+  final VoidCallback? onToggleFeatured;
 
   @override
   Widget build(BuildContext context) {
@@ -779,7 +1042,12 @@ class _ProductManagementTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5ECE9)),
+        border: Border.all(
+          color: isFeatured
+              ? const Color(0xFFFBBF24)
+              : const Color(0xFFE5ECE9),
+          width: isFeatured ? 1.5 : 1.0,
+        ),
       ),
       child: Row(
         children: [
@@ -796,14 +1064,40 @@ class _ProductManagementTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  product.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.darkPetrol,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        product.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.darkPetrol,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (isFeatured)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        margin: const EdgeInsets.only(left: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          '★ Vitrine',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFD97706),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 Text(
                   '${product.category} · ${product.price}',
@@ -827,6 +1121,19 @@ class _ProductManagementTile extends StatelessWidget {
               ],
             ),
           ),
+          if (onToggleFeatured != null)
+            IconButton(
+              onPressed: onToggleFeatured,
+              tooltip: isFeatured
+                  ? 'Remover destaque da vitrine'
+                  : 'Destacar na vitrine',
+              color: isFeatured
+                  ? const Color(0xFFF59E0B)
+                  : const Color(0xFFCBD5E1),
+              icon: Icon(
+                isFeatured ? Icons.star_rounded : Icons.star_outline_rounded,
+              ),
+            ),
           IconButton(
             onPressed: onToggleVisibility,
             tooltip: product.published ? 'Ocultar produto' : 'Publicar produto',

@@ -31,6 +31,7 @@ class StoreProfilePage extends StatefulWidget {
 class _StoreProfilePageState extends State<StoreProfilePage> {
   int _selectedTabIndex = 0;
   bool _isFollowing = false;
+  String _selectedCategory = 'Todos';
   StoreManagementRepository? _repository;
   Stream<List<Product>>? _storeProductsStream;
 
@@ -813,6 +814,35 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
 
   // ================= ABA 1: PRODUTOS =================
   Widget _buildProdutosView(List<Product> products) {
+    // Obter todas as categorias existentes
+    final categories = <String>{'Todos'};
+    for (final p in products) {
+      if (p.category.trim().isNotEmpty) {
+        categories.add(p.category.trim());
+      }
+    }
+
+    // Filtrar por categoria
+    var displayedProducts = _selectedCategory == 'Todos'
+        ? products
+        : products.where((p) => p.category.trim() == _selectedCategory).toList();
+
+    // Ordenar produtos
+    if (_sortIndex == 1) {
+      // Menor preço
+      displayedProducts = [...displayedProducts]..sort((a, b) {
+        final priceA = double.tryParse(
+              a.price.replaceAll(RegExp(r'[^0-9,]'), '').replaceAll(',', '.'),
+            ) ??
+            0;
+        final priceB = double.tryParse(
+              b.price.replaceAll(RegExp(r'[^0-9,]'), '').replaceAll(',', '.'),
+            ) ??
+            0;
+        return priceA.compareTo(priceB);
+      });
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -845,7 +875,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 const SizedBox(width: 14),
                 _buildJumpPromoCard(
                   title: 'ACESSÓRIOS',
-                  description: 'Cabos, powerbanks e carregadores pelo menor preço do bairro.',
+                  description:
+                      'Cabos, powerbanks e carregadores pelo menor preço do bairro.',
                   badgeLabel: 'Menor Preço',
                   headerGradient: const LinearGradient(
                     colors: [AppColors.darkTeal, AppColors.primaryGreen],
@@ -872,6 +903,69 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
               ),
             ),
           ),
+
+          // Seletor Horizontal de Categorias
+          if (categories.length > 1) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: categories.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final cat = categories.elementAt(index);
+                  final isSelected = _selectedCategory == cat;
+                  final count = cat == 'Todos'
+                      ? products.length
+                      : products.where((p) => p.category.trim() == cat).length;
+                  return InkWell(
+                    onTap: () => setState(() => _selectedCategory = cat),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? _primaryColor
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isSelected
+                              ? _primaryColor
+                              : const Color(0xFFE2E8F0),
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: _primaryColor.withValues(alpha: 0.25),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$cat ($count)',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              isSelected ? FontWeight.w800 : FontWeight.w600,
+                          color: isSelected
+                              ? _primaryTextColor
+                              : AppColors.textDark,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
 
           // Barra Ordenar + Filtro
           Padding(
@@ -921,24 +1015,51 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
           ),
 
           // Grid de Produtos em 2 Colunas
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisExtent: 228,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
+          if (displayedProducts.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(28),
+              child: Center(
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.search_off_rounded,
+                      size: 40,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Nenhum produto nesta categoria.',
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _selectedCategory = 'Todos'),
+                      child: const Text('Ver todas as categorias'),
+                    ),
+                  ],
+                ),
               ),
-              itemCount: products.length,
-              itemBuilder: (context, index) {
-                final product = products[index];
-                return _buildStoreProductCard(product);
-              },
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisExtent: 228,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: displayedProducts.length,
+                itemBuilder: (context, index) {
+                  final product = displayedProducts[index];
+                  return _buildStoreProductCard(product);
+                },
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -1287,6 +1408,83 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
 
           const SizedBox(height: 16),
 
+          // Destaques da Vitrine selecionados pelo Lojista
+          if (widget.store.featuredProductIds.isNotEmpty) ...[
+            Builder(
+              builder: (context) {
+                final featuredProducts = products
+                    .where((p) => widget.store.featuredProductIds.contains(p.id))
+                    .toList();
+                if (featuredProducts.isEmpty) return const SizedBox.shrink();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.stars_rounded,
+                            color: Color(0xFFF59E0B),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 6),
+                          const Expanded(
+                            child: Text(
+                              'Destaques da Vitrine',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${featuredProducts.length} em destaque',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFD97706),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 236,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: featuredProducts.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          return SizedBox(
+                            width: 165,
+                            child: _buildStoreProductCard(
+                              featuredProducts[index],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                );
+              },
+            ),
+          ],
+
           // Categorias da Loja
           Container(
             padding: const EdgeInsets.all(18),
@@ -1419,7 +1617,192 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // História da Loja (Área Institucional)
+          if (store.storeStory.trim().isNotEmpty ||
+              store.description.trim().isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0C073B3A),
+                    blurRadius: 14,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Color.lerp(_primaryColor, Colors.white, 0.88)!,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.auto_stories_rounded,
+                          color: _primaryColor,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Nossa História',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: _secondaryTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    store.storeStory.trim().isNotEmpty
+                        ? store.storeStory.trim()
+                        : store.description.trim(),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.5,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          // Responsáveis & Direção da Loja (Até 2 pessoas)
+          if (store.directorName1.trim().isNotEmpty ||
+              store.directorName2.trim().isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0C073B3A),
+                    blurRadius: 14,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0F2FE),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.people_alt_rounded,
+                          color: Color(0xFF0284C7),
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'Responsáveis pela Loja',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      if (store.directorName1.trim().isNotEmpty)
+                        Expanded(
+                          child: _buildDirectorCard(
+                            name: store.directorName1.trim(),
+                            role: store.directorRole1.trim(),
+                            photoUrl: store.directorPhotoUrl1.trim(),
+                          ),
+                        ),
+                      if (store.directorName1.trim().isNotEmpty &&
+                          store.directorName2.trim().isNotEmpty)
+                        const SizedBox(width: 12),
+                      if (store.directorName2.trim().isNotEmpty)
+                        Expanded(
+                          child: _buildDirectorCard(
+                            name: store.directorName2.trim(),
+                            role: store.directorRole2.trim(),
+                            photoUrl: store.directorPhotoUrl2.trim(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ] else if (widget.isOwnerMode) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.badge_outlined,
+                    color: AppColors.primaryGreen,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Apresente sua equipe e diretores',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                        Text(
+                          'Mostre os rostos por trás da loja para gerar confiança.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: widget.onEditProfile,
+                    child: const Text('Adicionar'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           // Card de Localização com Mapa Estilizado
           Container(
             padding: const EdgeInsets.all(16),
@@ -1672,6 +2055,64 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDirectorCard({
+    required String name,
+    required String role,
+    required String photoUrl,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: Color.lerp(_primaryColor, Colors.white, 0.85),
+            backgroundImage:
+                photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+            child: photoUrl.isEmpty
+                ? Icon(
+                    Icons.person_rounded,
+                    color: _primaryColor,
+                    size: 30,
+                  )
+                : null,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textDark,
+            ),
+          ),
+          if (role.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              role,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

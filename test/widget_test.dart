@@ -178,6 +178,48 @@ void main() {
     expect(find.text('Categorias da loja'), findsOneWidget);
   });
 
+  testWidgets('store profile displays institutional story and directors', (
+    WidgetTester tester,
+  ) async {
+    final repository = _FakeStoreRepository()
+      ..profile = const StoreAccountProfile(
+        name: 'Loja Exemplo',
+        storeStory: 'Fundada em 2010 com tradição em atendimento.',
+        directorName1: 'Maria Silva',
+        directorRole1: 'Fundadora e Diretora',
+        directorName2: 'João Santos',
+        directorRole2: 'Gerente Geral',
+        neighborhood: 'Centro',
+        city: 'Feira de Santana',
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StorefrontPreviewPage(
+          ownerUid: 'merchant-uid',
+          accountName: 'Loja Exemplo',
+          repository: repository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navegar para a aba "Sobre a Loja"
+    await tester.tap(find.text('Sobre a Loja'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nossa História'), findsOneWidget);
+    expect(
+      find.text('Fundada em 2010 com tradição em atendimento.'),
+      findsOneWidget,
+    );
+    expect(find.text('Responsáveis pela Loja'), findsOneWidget);
+    expect(find.text('Maria Silva'), findsOneWidget);
+    expect(find.text('Fundadora e Diretora'), findsOneWidget);
+    expect(find.text('João Santos'), findsOneWidget);
+    expect(find.text('Gerente Geral'), findsOneWidget);
+  });
+
   testWidgets('merchant can hide a product without deleting it', (
     WidgetTester tester,
   ) async {
@@ -782,7 +824,7 @@ class _FakeAuthGateway implements AuthGateway {
 }
 
 class _FakeStoreRepository implements StoreManagementRepository {
-  static const _profile = StoreAccountProfile(
+  StoreAccountProfile profile = const StoreAccountProfile(
     name: 'Loja Exemplo',
     neighborhood: 'Centro',
     city: 'Feira de Santana',
@@ -800,7 +842,7 @@ class _FakeStoreRepository implements StoreManagementRepository {
   final Map<String, bool> publicationChanges = {};
 
   @override
-  Future<StoreAccountProfile?> getProfile(String ownerUid) async => _profile;
+  Future<StoreAccountProfile?> getProfile(String ownerUid) async => profile;
 
   @override
   Stream<List<Product>> watchProductsForOwner(String ownerUid) =>
