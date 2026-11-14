@@ -48,6 +48,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
   bool _isLoading = true;
   bool _isSaving = false;
   String? _ownerUid;
+  String _searchQuery = '';
 
   bool get _hasChanges => !_sameSettings(_settings, _savedSettings);
 
@@ -660,8 +661,18 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              for (final banner in promoBannerItems) _buildBannerCard(banner),
-              for (final banner in _customBannerItems)
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Buscar campanhas por cliente ou título',
+                  prefixIcon: Icon(Icons.search_rounded),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+              ),
+              const SizedBox(height: 16),
+              for (final banner in _filteredBanners(promoBannerItems)) _buildBannerCard(banner),
+              for (final banner in _filteredBanners(_customBannerItems))
                 _buildBannerCard(banner, isCustom: true),
               Wrap(
                 spacing: 8,
@@ -720,6 +731,18 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     );
   }
 
+  List<PromoBannerItem> _filteredBanners(List<PromoBannerItem> items) {
+    if (_searchQuery.isEmpty) return items;
+    return items.where((banner) {
+      final client = _settings.clientStoreNameFor(banner.id).trim().toLowerCase();
+      final title = _settings.titleFor(banner.id, banner.title).toLowerCase();
+      final description = _settings.descriptionFor(banner.id, banner.description).toLowerCase();
+      return client.contains(_searchQuery) ||
+          title.contains(_searchQuery) ||
+          description.contains(_searchQuery);
+    }).toList();
+  }
+
   Widget _buildBannerCard(PromoBannerItem banner, {bool isCustom = false}) {
     final enabled = _settings.isEnabled(banner.id);
     final duration = _settings.durationFor(banner.id);
@@ -732,6 +755,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     final description = _settings.descriptionFor(banner.id, banner.description);
     final badge = _settings.badgeFor(banner.id, banner.badge);
     return Card(
+      key: ValueKey('client-${banner.id}'),
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(

@@ -157,7 +157,7 @@ class _StorePreviewCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (store.distanceInKm <= 2)
+                        if (store.hasDistance && store.distanceInKm <= 2)
                           const Icon(
                             Icons.circle,
                             size: 6,
@@ -188,7 +188,9 @@ class _StorePreviewCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            _distanceLabel(store.distanceInKm),
+                            store.hasDistance
+                                ? _distanceLabel(store.distanceInKm)
+                                : store.city,
                             style: const TextStyle(
                               color: AppColors.darkPetrol,
                               fontSize: 10,

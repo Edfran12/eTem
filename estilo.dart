@@ -447,7 +447,7 @@ class _EtemHomeScreenState extends State<EtemHomeScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: _categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        separatorBuilder: (_, _) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           final item = _categories[index];
           final isSelected = _selectedCategoryIndex == index;
@@ -686,7 +686,7 @@ class _EtemHomeScreenState extends State<EtemHomeScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: _products.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
             itemBuilder: (context, index) {
               return _ProductCompareCard(product: _products[index]);
             },
@@ -730,7 +730,7 @@ class _EtemHomeScreenState extends State<EtemHomeScreen> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: _stores.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               return _StoreTile(store: _stores[index]);
             },

@@ -98,7 +98,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         ),
                       ),
                       Text(
-                        '${widget.product.neighborhood} · ${widget.product.distanceInKm.toStringAsFixed(1)} km de você',
+                        widget.product.hasDistance
+                            ? '${widget.product.neighborhood} · ${widget.product.distanceInKm.toStringAsFixed(1)} km de você'
+                            : '${widget.product.neighborhood} · ${widget.product.city}',
                         style: const TextStyle(
                           color: productSearchMuted,
                           fontSize: 12,
@@ -159,6 +161,50 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
+  StoreProfile _storeProfileForProduct(Product product) {
+    if (product.ownerUid.isNotEmpty) {
+      return StoreProfile(
+        name: product.store,
+        products: [product],
+        neighborhood: product.neighborhood,
+        city: product.city,
+        distanceInKm: product.distanceInKm,
+        hasDistance: product.hasDistance,
+        description: product.storeDescription,
+        phone: product.storePhone,
+        address: product.storeAddress,
+        logoUrl: product.storeLogoUrl,
+        ownerUid: product.ownerUid,
+        primaryColorValue: product.storePrimaryColorValue,
+        secondaryColorValue: product.storeSecondaryColorValue,
+        bannerTitle: product.storeBannerTitle,
+        bannerDescription: product.storeBannerDescription,
+        categoryOrder: product.storeCategoryOrder,
+      );
+    }
+
+    return StoreProfile.fromProducts(demoProducts).firstWhere(
+      (store) => store.name.toLowerCase() == product.store.toLowerCase(),
+      orElse: () => StoreProfile(
+        name: product.store,
+        products: [product],
+        neighborhood: product.neighborhood,
+        city: product.city,
+        distanceInKm: product.distanceInKm,
+        hasDistance: product.hasDistance,
+        description: product.storeDescription,
+        phone: product.storePhone,
+        address: product.storeAddress,
+        logoUrl: product.storeLogoUrl,
+        primaryColorValue: product.storePrimaryColorValue,
+        secondaryColorValue: product.storeSecondaryColorValue,
+        bannerTitle: product.storeBannerTitle,
+        bannerDescription: product.storeBannerDescription,
+        categoryOrder: product.storeCategoryOrder,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
@@ -183,7 +229,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.92),
+                  color: Colors.white.withValues(alpha: 0.92),
                   shape: BoxShape.circle,
                   boxShadow: const [
                     BoxShadow(
@@ -213,7 +259,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.92),
+                  color: Colors.white.withValues(alpha: 0.92),
                   shape: BoxShape.circle,
                   boxShadow: const [
                     BoxShadow(
@@ -225,7 +271,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  _isFavorite
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
                   size: 20,
                   color: _isFavorite ? AppColors.coral : AppColors.darkTeal,
                 ),
@@ -245,7 +293,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.92),
+                  color: Colors.white.withValues(alpha: 0.92),
                   shape: BoxShape.circle,
                   boxShadow: const [
                     BoxShadow(
@@ -277,7 +325,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               width: double.infinity,
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(32),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Color(0x0C073B3A),
@@ -295,49 +345,54 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       color: const Color(0xFFF2F5F4),
                       borderRadius: BorderRadius.circular(24),
                     ),
-                    child: Center(
-                      child: product.category == 'Moda'
-                          ? Transform(
-                              transform: Matrix4.diagonal3Values(1.8, 1.8, 1.0),
-                              alignment: Alignment.center,
-                              child: const SneakerIllustration(),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: product.imageUrl.isNotEmpty
+                          ? Image.network(
+                              product.imageUrl,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              errorBuilder: (_, _, _) => _ProductPlaceholder(
+                                product: product,
+                                color: productColor,
+                              ),
                             )
-                          : Icon(
-                              _productIcon(product.category),
-                              size: 120,
-                              color: productColor.withOpacity(0.85),
+                          : _ProductPlaceholder(
+                              product: product,
+                              color: productColor,
                             ),
                     ),
                   ),
-                  Positioned(
-                    top: 80,
-                    left: 32,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.coral,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x33FF4D8D),
-                            blurRadius: 8,
-                            offset: Offset(0, 3),
+                  if (product.discount > 0)
+                    Positioned(
+                      top: 80,
+                      left: 32,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.coral,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x33FF4D8D),
+                              blurRadius: 8,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          '-${product.discount}% OFF',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
                           ),
-                        ],
-                      ),
-                      child: Text(
-                        '-${product.discount}% OFF',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -375,15 +430,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           letterSpacing: -0.5,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        product.oldPrice,
-                        style: const TextStyle(
-                          color: Color(0xFF9AA5A3),
-                          fontSize: 16,
-                          decoration: TextDecoration.lineThrough,
+                      if (product.oldPrice.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        Text(
+                          product.oldPrice,
+                          style: const TextStyle(
+                            color: Color(0xFF9AA5A3),
+                            fontSize: 16,
+                            decoration: TextDecoration.lineThrough,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -396,6 +453,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       height: 1.25,
                     ),
                   ),
+                  if (product.description.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      product.description,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
 
                   // Avaliações
@@ -496,16 +564,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   const SizedBox(height: 14),
                   InkWell(
                     onTap: () {
-                      final store = StoreProfile.fromProducts(demoProducts).firstWhere(
-                        (s) => s.name.toLowerCase() == product.store.toLowerCase(),
-                        orElse: () => StoreProfile(
-                          name: product.store,
-                          products: [product],
-                          neighborhood: product.neighborhood,
-                          city: product.city,
-                          distanceInKm: product.distanceInKm,
-                        ),
-                      );
+                      final store = _storeProfileForProduct(product);
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => StoreProfilePage(store: store),
@@ -545,7 +604,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${product.neighborhood}, ${product.city} • ${product.distanceInKm.toStringAsFixed(1)} km',
+                                  product.hasDistance
+                                      ? '${product.neighborhood}, ${product.city} • ${product.distanceInKm.toStringAsFixed(1)} km'
+                                      : '${product.neighborhood}, ${product.city}',
                                   style: const TextStyle(
                                     color: AppColors.textMuted,
                                     fontSize: 13,
@@ -569,6 +630,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     neighborhood: product.neighborhood,
                     distanceInKm: product.distanceInKm,
                     onMapTap: _showMapNotice,
+                    hasDistance: product.hasDistance,
+                    city: product.city,
                   ),
                 ],
               ),
@@ -580,9 +643,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(
-            top: BorderSide(color: Color(0xFFF1F5F9)),
-          ),
+          border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
           boxShadow: [
             BoxShadow(
               color: Color(0x0C073B3A),
@@ -597,7 +658,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               tooltip: 'Favoritar',
               onPressed: _toggleFavorite,
               icon: Icon(
-                _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                _isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
                 color: _isFavorite ? AppColors.coral : AppColors.darkTeal,
               ),
               style: IconButton.styleFrom(
@@ -643,6 +706,28 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       ),
     );
   }
+}
+
+class _ProductPlaceholder extends StatelessWidget {
+  const _ProductPlaceholder({required this.product, required this.color});
+
+  final Product product;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: product.category == 'Moda'
+        ? Transform(
+            transform: Matrix4.diagonal3Values(1.8, 1.8, 1.0),
+            alignment: Alignment.center,
+            child: const SneakerIllustration(),
+          )
+        : Icon(
+            _productIcon(product.category),
+            size: 120,
+            color: color.withValues(alpha: 0.85),
+          ),
+  );
 }
 
 Color _productColor(String category) => switch (category) {

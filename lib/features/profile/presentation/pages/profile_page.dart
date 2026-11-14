@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/data/auth_gateway.dart';
 import 'admin_carousel_settings_page.dart';
+import 'store_management_page.dart';
+import 'storefront_preview_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({
@@ -188,6 +190,48 @@ class ProfilePage extends StatelessWidget {
                     );
                   },
                 ),
+                if (userRole == 'advertiser' && user != null) ...[
+                  const Divider(
+                    height: 1,
+                    indent: 56,
+                    color: Color(0xFFF0F4F2),
+                  ),
+                  _ProfileTile(
+                    icon: Icons.storefront_outlined,
+                    label: 'Ver perfil público da loja',
+                    subtitle: 'Veja sua vitrine como os clientes veem',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => StorefrontPreviewPage(
+                            ownerUid: user!.uid,
+                            accountName: user!.displayName,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(
+                    height: 1,
+                    indent: 56,
+                    color: Color(0xFFF0F4F2),
+                  ),
+                  _ProfileTile(
+                    icon: Icons.inventory_2_outlined,
+                    label: 'Gerenciar loja e produtos',
+                    subtitle: 'Edite os dados da loja e publique produtos',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => StoreManagementPage(
+                            ownerUid: user!.uid,
+                            accountName: user!.displayName,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ],
             ),
           ],

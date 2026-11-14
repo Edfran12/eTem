@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -72,6 +74,7 @@ class FirebaseAuthGateway implements AuthGateway {
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+  Future<void>? _profileCreationInProgress;
 
   @override
   String? get currentUid => _auth.currentUser?.uid;
@@ -108,47 +111,61 @@ class FirebaseAuthGateway implements AuthGateway {
     required String password,
     required AccountType accountType,
   }) async {
-    final credential = await _auth.createUserWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    );
-    final user = credential.user;
-    if (user == null) throw StateError('O Firebase não retornou o usuário.');
-
-    final displayName = name.trim();
+    final profileCreated = Completer<void>();
+    final profileCreation = profileCreated.future;
+    _profileCreationInProgress = profileCreation;
     try {
-      await user.updateDisplayName(displayName);
-      await user.reload();
-      await _firestore.collection('users').doc(user.uid).set({
-        'uid': user.uid,
-        'email': user.email,
-        'displayName': displayName,
-        'role': accountType.role,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    } on Object catch (error, stackTrace) {
-      try {
-        await user.delete();
-      } on Object catch (cleanupError) {
-        throw StateError(
-          'O perfil não foi criado e não foi possível remover a conta '
-          '${user.uid} automaticamente. Erro original: $error. '
-          'Erro ao remover a conta: $cleanupError.',
-        );
-      }
-      Error.throwWithStackTrace(error, stackTrace);
-    }
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final user = credential.user;
+      if (user == null) throw StateError('O Firebase não retornou o usuário.');
 
-    final refreshedUser = _auth.currentUser;
-    if (refreshedUser == null) {
-      throw StateError('A conta foi criada, mas a sessão não está ativa.');
+      final displayName = name.trim();
+      try {
+        await user.updateDisplayName(displayName);
+        await user.reload();
+        await _firestore.collection('users').doc(user.uid).set({
+          'uid': user.uid,
+          'email': user.email,
+          'displayName': displayName,
+          'role': accountType.role,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } on Object catch (error, stackTrace) {
+        try {
+          await user.delete();
+        } on Object catch (cleanupError) {
+          throw StateError(
+            'O perfil não foi criado e não foi possível remover a conta '
+            '${user.uid} automaticamente. Erro original: $error. '
+            'Erro ao remover a conta: $cleanupError.',
+          );
+        }
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+
+      final refreshedUser = _auth.currentUser;
+      if (refreshedUser == null) {
+        throw StateError('A conta foi criada, mas a sessão não está ativa.');
+      }
+      return _mapUser(refreshedUser);
+    } finally {
+      if (identical(_profileCreationInProgress, profileCreation)) {
+        _profileCreationInProgress = null;
+      }
+      profileCreated.complete();
     }
-    return _mapUser(refreshedUser);
   }
 
   @override
   Future<String> roleFor(String uid) async {
+    // Auth state can emit before the Firestore profile write completes.
+    final profileCreation = _profileCreationInProgress;
+    if (profileCreation != null) await profileCreation;
+
     final snapshot = await _firestore.collection('users').doc(uid).get();
     if (!snapshot.exists) {
       throw StateError('O perfil desta conta não foi encontrado.');

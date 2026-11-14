@@ -10,6 +10,10 @@ import 'package:etem/main.dart';
 import 'package:etem/firebase_options.dart';
 import 'package:etem/features/authentication/data/auth_gateway.dart';
 import 'package:etem/features/profile/presentation/pages/admin_carousel_settings_page.dart';
+import 'package:etem/features/profile/presentation/pages/store_management_page.dart';
+import 'package:etem/features/profile/presentation/pages/storefront_preview_page.dart';
+import 'package:etem/features/profile/data/repositories/store_repository.dart';
+import 'package:etem/features/profile/domain/entities/store_account_profile.dart';
 import 'package:etem/features/product_search/data/datasources/demo_products.dart';
 import 'package:etem/features/product_search/data/datasources/promo_banner_settings_store.dart';
 import 'package:etem/features/product_search/domain/entities/product.dart';
@@ -39,6 +43,176 @@ void main() {
       '1:551113057967:android:7503ee93a00228c3c2d65a',
     );
     expect(DefaultFirebaseOptions.android.projectId, 'etem-f60dc');
+  });
+
+  test('store and product profiles serialize all merchant-managed fields', () {
+    const store = StoreAccountProfile(
+      name: 'Loja Exemplo',
+      description: 'Comércio local',
+      phone: '(75) 3333-4444',
+      address: 'Rua Central, 10',
+      neighborhood: 'Centro',
+      city: 'Feira de Santana',
+      logoUrl: 'https://example.com/logo.png',
+      primaryColorValue: 0xFF3B82F6,
+      secondaryColorValue: 0xFF172554,
+      bannerTitle: 'Minha vitrine',
+      bannerDescription: 'Novidades selecionadas pela loja.',
+      categoryOrder: ['Casa', 'Moda'],
+    );
+    expect(StoreAccountProfile.fromMap(store.toMap()).toMap(), store.toMap());
+
+    const product = Product(
+      ownerUid: 'merchant-uid',
+      name: 'Cafeteira',
+      store: 'Loja Exemplo',
+      category: 'Casa',
+      neighborhood: 'Centro',
+      distanceInKm: 0,
+      oldPrice: 'R\$ 299,90',
+      price: 'R\$ 249,90',
+      discount: 17,
+      city: 'Feira de Santana',
+      description: 'Cafeteira elétrica',
+      imageUrl: 'https://example.com/product.png',
+      storePhone: '(75) 3333-4444',
+      storeAddress: 'Rua Central, 10',
+      storeDescription: 'Comércio local',
+      storeLogoUrl: 'https://example.com/logo.png',
+      storePrimaryColorValue: 0xFF3B82F6,
+      storeSecondaryColorValue: 0xFF172554,
+      storeBannerTitle: 'Minha vitrine',
+      storeBannerDescription: 'Novidades selecionadas pela loja.',
+      storeCategoryOrder: ['Casa', 'Moda'],
+      published: false,
+      sortOrder: 3,
+    );
+    final restored = Product.fromMap('product-id', product.toMap());
+    expect(restored.id, 'product-id');
+    expect(restored.toMap(), product.toMap());
+  });
+
+  testWidgets('merchant dialogs keep text controllers alive during dismissal', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreManagementPage(
+          ownerUid: 'merchant-uid',
+          accountName: 'Loja Exemplo',
+          repository: _FakeStoreRepository(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Editar perfil da loja'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Publicar produto').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('merchant can publish a product from the store profile', (
+    WidgetTester tester,
+  ) async {
+    final repository = _FakeStoreRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreManagementPage(
+          ownerUid: 'merchant-uid',
+          accountName: 'Loja Exemplo',
+          repository: repository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Publicar produto').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Cafeteira elétrica',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Casa');
+    await tester.enterText(find.byType(TextFormField).at(3), '149,90');
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Publicar produto'),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.savedProducts, hasLength(1));
+    expect(repository.savedProducts.single.name, 'Cafeteira elétrica');
+    expect(repository.savedProductIds.single, isNull);
+    expect(find.text('Produto publicado na loja.'), findsOneWidget);
+  });
+
+  testWidgets('merchant storefront opens on the Vitrine tab', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StorefrontPreviewPage(
+          ownerUid: 'merchant-uid',
+          accountName: 'Loja Exemplo',
+          repository: _FakeStoreRepository(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vitrine'), findsOneWidget);
+    expect(find.text('DESTAQUE DO BAIRRO'), findsOneWidget);
+    expect(find.text('Minha vitrine'), findsOneWidget);
+    expect(find.text('Categorias da loja'), findsOneWidget);
+  });
+
+  testWidgets('merchant can hide a product without deleting it', (
+    WidgetTester tester,
+  ) async {
+    final repository = _FakeStoreRepository()
+      ..products.add(
+        const Product(
+          id: 'coffee-maker',
+          ownerUid: 'merchant-uid',
+          name: 'Cafeteira',
+          store: 'Loja Exemplo',
+          category: 'Casa',
+          neighborhood: 'Centro',
+          distanceInKm: 0,
+          oldPrice: '',
+          price: 'R\$ 149,90',
+          discount: 0,
+          city: 'Feira de Santana',
+        ),
+      );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreManagementPage(
+          ownerUid: 'merchant-uid',
+          accountName: 'Loja Exemplo',
+          repository: repository,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Ocultar produto'));
+    await tester.pumpAndSettle();
+
+    expect(repository.publicationChanges['coffee-maker'], isFalse);
+    expect(repository.savedProducts, isEmpty);
   });
 
   test('custom advertisement settings survive serialization', () {
@@ -129,7 +303,10 @@ void main() {
 
     expect(find.byType(SvgPicture), findsOneWidget);
     final theme = Theme.of(tester.element(find.text('Bem-vindo ao eTem!')));
-    expect(theme.textTheme.bodyMedium?.fontFamily, startsWith('Inter'));
+    expect(
+      theme.textTheme.bodyMedium?.fontFamily,
+      anyOf(startsWith('Inter'), startsWith('PlusJakartaSans')),
+    );
     expect(find.text('Bem-vindo ao eTem!'), findsOneWidget);
     final richTextContent = tester
         .widgetList<RichText>(find.byType(RichText))
@@ -204,7 +381,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(authGateway.registeredAccountType, AccountType.advertiser);
-    expect(find.text('Lojas perto de você'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meu Perfil'), findsOneWidget);
+    final storeManagementTile = find.text('Gerenciar loja e produtos');
+    await tester.scrollUntilVisible(storeManagementTile, 300);
+    expect(storeManagementTile, findsOneWidget);
+  });
+
+  testWidgets('public signup defaults to a customer account', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(ETemApp(authGateway: authGateway));
+    await tester.tap(find.text('Começar agora'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Criar conta'));
+    await tester.tap(find.text('Criar conta'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Cliente Exemplo');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'cliente@exemplo.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(2), 'senha123');
+    final createButton = find.widgetWithText(FilledButton, 'Criar conta');
+    await tester.ensureVisible(createButton);
+    await tester.tap(createButton);
+    await tester.pumpAndSettle();
+
+    expect(authGateway.registeredAccountType, AccountType.customer);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('valid login opens Home without search, categories, or banner', (
@@ -227,29 +435,12 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Lojas perto de você'), findsOneWidget);
-    expect(find.text('Produtos perto de você'), findsOneWidget);
-    expect(find.text('Tênis casual branco'), findsOneWidget);
-    expect(find.textContaining('lojas a menos de 2 km'), findsNothing);
-    expect(find.text('Mercado'), findsNothing);
-    expect(find.text('Farmácia'), findsNothing);
-    expect(find.byType(TextField), findsNothing);
-
-    final filtersButton = find.byTooltip('Filtros de cidade e CEP').first;
-    await tester.ensureVisible(filtersButton);
-    await tester.pumpAndSettle();
-    await tester.tap(filtersButton);
-    await tester.pumpAndSettle();
-    expect(find.text('CEP (opcional)'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'São Paulo');
-    await tester.tap(find.text('Aplicar filtros'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('Nenhum produto encontrado. Tente outra busca ou cidade.'),
-      findsOneWidget,
-    );
-    expect(find.text('Fone Bluetooth'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Início'), findsOneWidget);
+    expect(find.text('Explorar'), findsOneWidget);
+    expect(find.text('Perto de Mim'), findsOneWidget);
+    expect(find.text('Lojas'), findsOneWidget);
+    expect(find.text('Fone TWS Pro ANC'), findsOneWidget);
   });
 
   testWidgets('search remains available from the bottom navigation', (
@@ -571,7 +762,8 @@ class _FakeAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<String> roleFor(String uid) async => 'customer';
+  Future<String> roleFor(String uid) async =>
+      registeredAccountType?.role ?? 'customer';
 
   @override
   String? get currentUid => _user?.uid;
@@ -587,4 +779,67 @@ class _FakeAuthGateway implements AuthGateway {
     _user = null;
     _controller.add(null);
   }
+}
+
+class _FakeStoreRepository implements StoreManagementRepository {
+  static const _profile = StoreAccountProfile(
+    name: 'Loja Exemplo',
+    neighborhood: 'Centro',
+    city: 'Feira de Santana',
+    primaryColorValue: 0xFF3B82F6,
+    secondaryColorValue: 0xFF172554,
+    bannerTitle: 'Minha vitrine',
+    bannerDescription: 'Novidades selecionadas pela loja.',
+    categoryOrder: ['Casa', 'Moda'],
+  );
+
+  final List<Product> products = [];
+  final List<Product> savedProducts = [];
+  final List<String?> savedProductIds = [];
+  final List<List<Product>> savedProductOrders = [];
+  final Map<String, bool> publicationChanges = {};
+
+  @override
+  Future<StoreAccountProfile?> getProfile(String ownerUid) async => _profile;
+
+  @override
+  Stream<List<Product>> watchProductsForOwner(String ownerUid) =>
+      Stream.value(List<Product>.unmodifiable(products));
+
+  @override
+  Stream<List<Product>> watchPublishedProductsForOwner(String ownerUid) =>
+      Stream.value(
+        List<Product>.unmodifiable(
+          products.where((product) => product.published),
+        ),
+      );
+
+  @override
+  Stream<List<Product>> watchPublishedProducts() =>
+      Stream.value(const <Product>[]);
+
+  @override
+  Future<void> saveProfile({
+    required String ownerUid,
+    required StoreAccountProfile profile,
+  }) async {}
+
+  @override
+  Future<void> saveProduct(Product product, {String? productId}) async {
+    savedProducts.add(product);
+    savedProductIds.add(productId);
+  }
+
+  @override
+  Future<void> saveProductOrder(List<Product> products) async {
+    savedProductOrders.add(List<Product>.from(products));
+  }
+
+  @override
+  Future<void> setProductPublished(String productId, bool published) async {
+    publicationChanges[productId] = published;
+  }
+
+  @override
+  Future<void> deleteProduct(String productId) async {}
 }

@@ -1,0 +1,1 @@
+fix: modo lojista na vitrine e erros de analyze corrigidos

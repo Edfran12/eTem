@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/demo_products.dart';
+import '../../../profile/data/repositories/store_repository.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_categories.dart';
 import '../widgets/location_filter_sheet.dart';
@@ -11,12 +12,14 @@ class SearchExplorePage extends StatefulWidget {
   const SearchExplorePage({
     super.key,
     this.initialCategory,
+    this.loadPublishedProducts = false,
     this.onBackToHome,
     this.onNavigateToFavorites,
     this.onNavigateToProfile,
   });
 
   final String? initialCategory;
+  final bool loadPublishedProducts;
   final VoidCallback? onBackToHome;
   final VoidCallback? onNavigateToFavorites;
   final VoidCallback? onNavigateToProfile;
@@ -33,13 +36,16 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
   late String _selectedCategory;
   bool _nearbyOnly = false;
   static const _sortBy = 'distance';
-
-  static List<String> get _categories => productCategories(demoProducts);
+  Stream<List<Product>>? _publishedProductsStream;
 
   @override
   void initState() {
     super.initState();
-    _selectedCategory = _categories.contains(widget.initialCategory)
+    if (widget.loadPublishedProducts) {
+      _publishedProductsStream = StoreRepository().watchPublishedProducts();
+    }
+    _selectedCategory =
+        productCategories(demoProducts).contains(widget.initialCategory)
         ? widget.initialCategory!
         : 'Todos';
   }
@@ -52,11 +58,11 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
     super.dispose();
   }
 
-  List<Product> get _filteredProducts {
+  List<Product> _filteredProducts(Iterable<Product> availableProducts) {
     final query = _searchController.text.trim().toLowerCase();
     final city = _cityController.text.trim().toLowerCase();
 
-    final list = demoProducts.where((product) {
+    final list = availableProducts.where((product) {
       final matchesQuery =
           query.isEmpty ||
           product.name.toLowerCase().contains(query) ||
@@ -66,29 +72,27 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
           city.isEmpty || product.city.toLowerCase().contains(city);
       final matchesCategory =
           _selectedCategory == 'Todos' || product.category == _selectedCategory;
-      final matchesDistance = !_nearbyOnly || product.distanceInKm <= 2;
+      final matchesDistance =
+          !_nearbyOnly || (product.hasDistance && product.distanceInKm <= 2);
 
       return matchesQuery && matchesCity && matchesCategory && matchesDistance;
     }).toList();
 
     if (_sortBy == 'distance') {
-      list.sort((a, b) => a.distanceInKm.compareTo(b.distanceInKm));
+      list.sort((first, second) {
+        if (first.hasDistance != second.hasDistance) {
+          return first.hasDistance ? -1 : 1;
+        }
+        return first.distanceInKm.compareTo(second.distanceInKm);
+      });
     }
     return list;
   }
 
-  Future<void> _openLocationFilters() async {
-    await showLocationFilterSheet(
-      context: context,
-      cityController: _cityController,
-      postalCodeController: _postalCodeController,
-    );
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final products = _filteredProducts;
+  Widget _buildSearchPage(List<Product> availableProducts) {
+    final products = _filteredProducts(availableProducts);
+    final categories = productCategories(availableProducts);
+    if (!categories.contains(_selectedCategory)) _selectedCategory = 'Todos';
     final cityLabel = _cityController.text.trim().isEmpty
         ? 'Todas as cidades'
         : _cityController.text.trim();
@@ -109,7 +113,38 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                 ),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Buscar Produtos',
+                        style: TextStyle(
+                          color: AppColors.darkPetrol,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _openLocationFilters,
+                        icon: const Icon(
+                          Icons.location_on_rounded,
+                          size: 14,
+                          color: AppColors.primaryGreen,
+                        ),
+                        label: Text(
+                          cityLabel,
+                          style: const TextStyle(
+                            color: AppColors.darkPetrol,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   // Linha Superior: Campo de Busca Moderno + Botão de Filtros
                   Row(
                     children: [
@@ -142,16 +177,23 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                                   ),
                                   decoration: InputDecoration(
                                     border: InputBorder.none,
-                                    hintText: 'Buscar produto ou loja próxima...',
+                                    hintText:
+                                        'Buscar produto ou loja próxima...',
                                     hintStyle: const TextStyle(
                                       color: AppColors.textMuted,
                                       fontSize: 13,
                                     ),
                                     isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                                    suffixIcon: _searchController.text.isNotEmpty
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    suffixIcon:
+                                        _searchController.text.isNotEmpty
                                         ? IconButton(
-                                            icon: const Icon(Icons.clear_rounded, size: 18),
+                                            icon: const Icon(
+                                              Icons.clear_rounded,
+                                              size: 18,
+                                            ),
                                             color: AppColors.textMuted,
                                             onPressed: () {
                                               _searchController.clear();
@@ -188,17 +230,17 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 10),
-
-                  // Linha Inferior: Pílula de Cidade + Categorias em Rolagem Horizontal
                   Row(
                     children: [
                       InkWell(
                         onTap: _openLocationFilters,
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.slateLight,
                             borderRadius: BorderRadius.circular(8),
@@ -237,54 +279,80 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                           physics: const BouncingScrollPhysics(),
                           child: Row(
                             children: [
-                              ..._categories.map((cat) {
-                                final isSelected = _selectedCategory == cat;
+                              ...categories.map((category) {
+                                final isSelected =
+                                    _selectedCategory == category;
                                 return Padding(
                                   padding: const EdgeInsets.only(right: 6),
                                   child: ChoiceChip(
-                                    label: Text(cat),
+                                    label: Text(category),
                                     selected: isSelected,
                                     onSelected: (selected) {
                                       if (selected) {
-                                        setState(() => _selectedCategory = cat);
+                                        setState(
+                                          () => _selectedCategory = category,
+                                        );
                                       }
                                     },
                                     labelStyle: TextStyle(
                                       fontSize: 11.5,
-                                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                      color: isSelected ? AppColors.primaryGreen : AppColors.textMuted,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? AppColors.primaryGreen
+                                          : AppColors.textMuted,
                                     ),
                                     backgroundColor: Colors.white,
                                     selectedColor: AppColors.softMint,
                                     side: BorderSide(
-                                      color: isSelected ? AppColors.primaryGreen : const Color(0xFFE2E8F0),
+                                      color: isSelected
+                                          ? AppColors.primaryGreen
+                                          : const Color(0xFFE2E8F0),
                                     ),
                                     shape: const StadiumBorder(),
                                     visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                    ),
                                   ),
                                 );
                               }),
                               FilterChip(
-                                avatar: const Icon(Icons.near_me_rounded, size: 13, color: AppColors.primaryGreen),
+                                avatar: const Icon(
+                                  Icons.near_me_rounded,
+                                  size: 13,
+                                  color: AppColors.primaryGreen,
+                                ),
                                 label: const Text('Até 2 km'),
                                 selected: _nearbyOnly,
-                                onSelected: (val) => setState(() => _nearbyOnly = val),
+                                onSelected: (value) =>
+                                    setState(() => _nearbyOnly = value),
                                 labelStyle: TextStyle(
                                   fontSize: 11.5,
-                                  color: _nearbyOnly ? AppColors.primaryGreen : AppColors.textMuted,
-                                  fontWeight: _nearbyOnly ? FontWeight.w800 : FontWeight.w500,
+                                  color: _nearbyOnly
+                                      ? AppColors.primaryGreen
+                                      : AppColors.textMuted,
+                                  fontWeight: _nearbyOnly
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
                                 ),
                                 backgroundColor: Colors.white,
                                 selectedColor: AppColors.softMint,
                                 side: BorderSide(
-                                  color: _nearbyOnly ? AppColors.primaryGreen : const Color(0xFFE2E8F0),
+                                  color: _nearbyOnly
+                                      ? AppColors.primaryGreen
+                                      : const Color(0xFFE2E8F0),
                                 ),
                                 shape: const StadiumBorder(),
                                 visualDensity: VisualDensity.compact,
-                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                padding: const EdgeInsets.symmetric(horizontal: 5),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                ),
                               ),
                             ],
                           ),
@@ -295,8 +363,6 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                 ],
               ),
             ),
-
-            // Linha de contagem de resultados
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
               child: Row(
@@ -311,7 +377,9 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                     ),
                   ),
                   Text(
-                    _nearbyOnly ? 'Apenas lojas próximas' : 'Mais próximos primeiro',
+                    _nearbyOnly
+                        ? 'Apenas lojas próximas'
+                        : 'Mais próximos primeiro',
                     style: const TextStyle(
                       color: AppColors.primaryGreen,
                       fontSize: 11.5,
@@ -321,8 +389,6 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                 ],
               ),
             ),
-
-            // Grid de Produtos
             Expanded(
               child: products.isEmpty
                   ? Center(
@@ -371,21 +437,74 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                     )
                   : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 220,
-                        mainAxisExtent: 320,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 220,
+                            mainAxisExtent: 320,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                          ),
                       itemCount: products.length,
-                      itemBuilder: (context, index) {
-                        return ProductCard(product: products[index]);
-                      },
+                      itemBuilder: (context, index) =>
+                          ProductCard(product: products[index]),
                     ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _openLocationFilters() async {
+    await showLocationFilterSheet(
+      context: context,
+      cityController: _cityController,
+      postalCodeController: _postalCodeController,
+    );
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = _publishedProductsStream;
+    if (stream == null) return _buildSearchPage(demoProducts);
+
+    return StreamBuilder<List<Product>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Não foi possível carregar os produtos: ${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => setState(
+                        () => _publishedProductsStream = StoreRepository()
+                            .watchPublishedProducts(),
+                      ),
+                      child: const Text('Tentar novamente'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _buildSearchPage([...demoProducts, ...snapshot.data!]);
+      },
     );
   }
 }

@@ -44,6 +44,7 @@ class _HomePageState extends State<HomePage> {
       ),
       SearchExplorePage(
         initialCategory: widget.initialSearchCategory,
+        loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
       ),
       const FavoritesPage(),
       ProfilePage(
@@ -94,7 +95,10 @@ class _HomePageState extends State<HomePage> {
               label: 'Busca',
             ),
             NavigationDestination(
-              icon: Icon(Icons.favorite_border_rounded, color: AppColors.textMuted),
+              icon: Icon(
+                Icons.favorite_border_rounded,
+                color: AppColors.textMuted,
+              ),
               selectedIcon: Icon(
                 Icons.favorite_rounded,
                 color: AppColors.primaryGreen,
@@ -102,7 +106,10 @@ class _HomePageState extends State<HomePage> {
               label: 'Favoritos',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded, color: AppColors.textMuted),
+              icon: Icon(
+                Icons.person_outline_rounded,
+                color: AppColors.textMuted,
+              ),
               selectedIcon: Icon(
                 Icons.person_rounded,
                 color: AppColors.primaryGreen,

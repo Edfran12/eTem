@@ -9,11 +9,15 @@ class MapPlaceholderTile extends StatelessWidget {
     required this.distanceInKm,
     required this.onMapTap,
     super.key,
+    this.hasDistance = true,
+    this.city = '',
   });
 
   final String neighborhood;
   final double distanceInKm;
   final VoidCallback onMapTap;
+  final bool hasDistance;
+  final String city;
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +34,7 @@ class MapPlaceholderTile extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFE8F1EE),
-                Color(0xFFD7E8E2),
-                Color(0xFFCBE0D8),
-              ],
+              colors: [Color(0xFFE8F1EE), Color(0xFFD7E8E2), Color(0xFFCBE0D8)],
             ),
           ),
           child: Stack(
@@ -87,7 +87,12 @@ class MapPlaceholderTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Aprox. ${distanceInKm.toStringAsFixed(1)} km · $neighborhood',
+                        hasDistance
+                            ? 'Aprox. ${distanceInKm.toStringAsFixed(1)} km · $neighborhood'
+                            : [
+                                neighborhood,
+                                city,
+                              ].where((part) => part.isNotEmpty).join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -130,7 +135,11 @@ class _StreetGridPainter extends CustomPainter {
       ..strokeWidth = 1.4
       ..style = PaintingStyle.stroke;
 
-    final horizontalYs = [size.height * 0.25, size.height * 0.55, size.height * 0.85];
+    final horizontalYs = [
+      size.height * 0.25,
+      size.height * 0.55,
+      size.height * 0.85,
+    ];
     for (final y in horizontalYs) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }

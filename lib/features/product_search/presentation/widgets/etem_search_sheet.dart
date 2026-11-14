@@ -61,7 +61,7 @@ class _EtemSearchSheetState extends State<EtemSearchSheet> {
                       height: 42,
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       alignment: Alignment.center,
@@ -72,7 +72,7 @@ class _EtemSearchSheetState extends State<EtemSearchSheet> {
                         cursorColor: Colors.white,
                         decoration: InputDecoration(
                           hintText: 'Buscar produto ou loja próxima...',
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 13),
+                          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13),
                           border: InputBorder.none,
                           isDense: true,
                         ),

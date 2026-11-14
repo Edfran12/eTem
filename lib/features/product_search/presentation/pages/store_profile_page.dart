@@ -1,28 +1,84 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
+import '../../../profile/data/repositories/store_repository.dart';
 import 'product_detail_page.dart';
 
 class StoreProfilePage extends StatefulWidget {
-  const StoreProfilePage({required this.store, super.key});
+  const StoreProfilePage({
+    required this.store,
+    super.key,
+    this.repository,
+    this.isOwnerMode = false,
+    this.onEditProfile,
+  });
 
   final StoreProfile store;
+  final StoreManagementRepository? repository;
+  /// Quando verdadeiro, exibe controles de edição (modo lojista).
+  final bool isOwnerMode;
+  /// Callback chamado ao tocar "Editar perfil" no modo lojista.
+  final VoidCallback? onEditProfile;
 
   @override
   State<StoreProfilePage> createState() => _StoreProfilePageState();
 }
 
 class _StoreProfilePageState extends State<StoreProfilePage> {
-  int _selectedTabIndex = 1; // Inicia na aba "Produtos" como no protótipo
+  int _selectedTabIndex = 0;
   bool _isFollowing = false;
+  StoreManagementRepository? _repository;
+  Stream<List<Product>>? _storeProductsStream;
 
-  final List<String> _sortOptions = ['Popularidade', 'Menor preço', 'Mais recentes'];
+  final List<String> _sortOptions = [
+    'Popularidade',
+    'Menor preço',
+    'Mais recentes',
+  ];
   int _sortIndex = 0;
 
   String get _currentSortLabel => _sortOptions[_sortIndex];
+  Color get _primaryColor => Color(widget.store.primaryColorValue);
+  Color get _secondaryColor => Color(widget.store.secondaryColorValue);
+  Color get _secondaryTextColor => _secondaryColor.computeLuminance() > 0.5
+      ? AppColors.textDark
+      : _secondaryColor;
+  Color get _primaryTextColor => _primaryColor.computeLuminance() > 0.5
+      ? AppColors.textDark
+      : Colors.white;
+  Color get _bannerTextColor =>
+      (_primaryColor.computeLuminance() + _secondaryColor.computeLuminance()) /
+              2 >
+          0.48
+      ? AppColors.textDark
+      : Colors.white;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.repository != null) {
+      _repository = widget.repository;
+      if (widget.store.ownerUid.isNotEmpty) {
+        _storeProductsStream = widget.repository!.watchPublishedProductsForOwner(
+          widget.store.ownerUid,
+        );
+      }
+    } else if (widget.store.ownerUid.isNotEmpty) {
+      try {
+        final repo = StoreRepository();
+        _repository = repo;
+        _storeProductsStream = repo.watchPublishedProductsForOwner(
+          widget.store.ownerUid,
+        );
+      } catch (_) {
+        // Firebase not initialized in tests or offline
+      }
+    }
+  }
 
   void _cycleSort() {
     setState(() {
@@ -76,9 +132,12 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
               ),
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: AppColors.softMint,
+                  color: Color.lerp(_primaryColor, Colors.white, 0.9)!,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: const Text(
@@ -111,7 +170,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.softMint,
+                  color: Color.lerp(_primaryColor, Colors.white, 0.9)!,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: AppColors.primaryGreen, width: 1.5),
                 ),
@@ -131,7 +190,9 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${widget.store.distanceInKm.toStringAsFixed(1)} km • Melhor preço perto de você',
+                          widget.store.hasDistance
+                              ? '${widget.store.distanceInKm.toStringAsFixed(1)} km • Melhor preço perto de você'
+                              : 'Preço disponível na loja',
                           style: const TextStyle(
                             fontSize: 11,
                             color: AppColors.primaryGreen,
@@ -179,7 +240,10 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         SizedBox(height: 2),
                         Text(
                           'Preço médio na sua região',
-                          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -211,7 +275,10 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: const Text('Fechar', style: TextStyle(fontWeight: FontWeight.w700)),
+                      child: const Text(
+                        'Fechar',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -233,7 +300,10 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: const Text('Ver Produto', style: TextStyle(fontWeight: FontWeight.w800)),
+                      child: const Text(
+                        'Ver Produto',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ),
                 ],
@@ -263,6 +333,38 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       body: SafeArea(
         child: Column(
           children: [
+            // Banner de preview (modo lojista)
+            if (widget.isOwnerMode)
+              Material(
+                color: const Color(0xFF1A4D4B),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.visibility_outlined,
+                        color: Color(0xFF7CE0C0),
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Prévia da sua vitrine — é assim que os clientes veem sua loja.',
+                          style: TextStyle(
+                            color: Color(0xFFB2EDD8),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
             // ÁREA SUPERIOR BRANCA: Barra de Ações + Cabeçalho da Loja + Abas
             Container(
               decoration: const BoxDecoration(
@@ -279,14 +381,28 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 children: [
                   // Barra de Voltar + Ações
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 20,
+                          ),
                           color: AppColors.darkTeal,
                           onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        const Text(
+                          'Perfil da loja',
+                          style: TextStyle(
+                            color: AppColors.darkPetrol,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
                         ),
                         Row(
                           children: [
@@ -304,10 +420,30 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                               tooltip: 'Compartilhar',
                               onPressed: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Link da loja copiado!')),
+                                  const SnackBar(
+                                    content: Text('Link da loja copiado!'),
+                                  ),
                                 );
                               },
                             ),
+                            if (widget.isOwnerMode)
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                ),
+                                color: AppColors.primaryGreen,
+                                tooltip: 'Editar perfil da loja',
+                                onPressed: widget.onEditProfile ??
+                                    () => ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Acesse "Gerenciar loja e produtos" para editar.',
+                                        ),
+                                      ),
+                                    ),
+                              ),
                           ],
                         ),
                       ],
@@ -327,6 +463,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                               Container(
                                 width: 52,
                                 height: 52,
+                                clipBehavior: Clip.antiAlias,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(18),
                                   gradient: const LinearGradient(
@@ -346,22 +483,18 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                                   ],
                                 ),
                                 alignment: Alignment.center,
-                                child: RichText(
-                                  text: TextSpan(
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.5,
-                                    ),
-                                    children: [
-                                      TextSpan(text: initials.isNotEmpty ? initials[0] : 'L'),
-                                      TextSpan(
-                                        text: initials.length > 1 ? initials[1] : 'P',
-                                        style: const TextStyle(color: AppColors.primaryGreen),
+                                child: store.logoUrl.isEmpty
+                                    ? _StoreInitialsMark(initials: initials)
+                                    : Image.network(
+                                        store.logoUrl,
+                                        width: 52,
+                                        height: 52,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) =>
+                                            _StoreInitialsMark(
+                                              initials: initials,
+                                            ),
                                       ),
-                                    ],
-                                  ),
-                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -381,14 +514,18 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                                     const SizedBox(height: 3),
                                     Row(
                                       children: [
-                                        const Icon(
-                                          Icons.verified_rounded,
+                                        Icon(
+                                          store.ownerUid.isEmpty
+                                              ? Icons.verified_rounded
+                                              : Icons.storefront_rounded,
                                           size: 14,
                                           color: AppColors.primaryGreen,
                                         ),
                                         const SizedBox(width: 4),
-                                        const Text(
-                                          'Verificada',
+                                        Text(
+                                          store.ownerUid.isEmpty
+                                              ? 'Verificada'
+                                              : 'Loja local',
                                           style: TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w700,
@@ -396,10 +533,17 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                                           ),
                                         ),
                                         const SizedBox(width: 6),
-                                        const Text('•', style: TextStyle(color: Color(0xFFCBD5E1))),
+                                        const Text(
+                                          '•',
+                                          style: TextStyle(
+                                            color: Color(0xFFCBD5E1),
+                                          ),
+                                        ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          '${store.distanceInKm.toStringAsFixed(1)} km',
+                                          store.hasDistance
+                                              ? '${store.distanceInKm.toStringAsFixed(1)} km'
+                                              : '${store.neighborhood} · ${store.city}',
                                           style: const TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w600,
@@ -415,62 +559,134 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                           ),
                         ),
 
-                        // Ações rápidas: Localização + Seguir
+                        // Ações rápidas: Localização + Seguir / Editar
                         Row(
                           children: [
-                            InkWell(
-                              onTap: () => setState(() => _selectedTabIndex = 2),
-                              borderRadius: BorderRadius.circular(999),
-                              child: Container(
-                                width: 34,
-                                height: 34,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.softMint,
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: const Icon(
-                                  Icons.location_on_rounded,
-                                  size: 17,
-                                  color: AppColors.primaryGreen,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            InkWell(
-                              onTap: _toggleFollow,
-                              borderRadius: BorderRadius.circular(999),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: _isFollowing ? AppColors.softMint : Colors.white,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: _isFollowing ? AppColors.primaryGreen : const Color(0xFFE2E8F0),
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x0A073B3A),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 2),
+                            if (!widget.isOwnerMode) ...[
+                              InkWell(
+                                onTap: () =>
+                                    setState(() => _selectedTabIndex = 2),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: Color.lerp(
+                                      _primaryColor,
+                                      Colors.white,
+                                      0.9,
                                     ),
-                                  ],
-                                ),
-                                child: Text(
-                                  _isFollowing ? 'Seguindo ✓' : 'Seguir',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: _isFollowing ? AppColors.darkTeal : AppColors.primaryGreen,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.location_on_rounded,
+                                    size: 17,
+                                    color: AppColors.primaryGreen,
                                   ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                onTap: _toggleFollow,
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isFollowing
+                                        ? AppColors.softMint
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: _isFollowing
+                                          ? AppColors.primaryGreen
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x0A073B3A),
+                                        blurRadius: 8,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Text(
+                                    _isFollowing ? 'Seguindo ✓' : 'Seguir',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: _isFollowing
+                                          ? AppColors.darkTeal
+                                          : AppColors.primaryGreen,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ] else
+                              InkWell(
+                                onTap: widget.onEditProfile ??
+                                    () => ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Use "Gerenciar loja" para editar.',
+                                        ),
+                                      ),
+                                    ),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.softMint,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: AppColors.primaryGreen,
+                                    ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x0A073B3A),
+                                        blurRadius: 8,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Text(
+                                    'Editar vitrine',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.darkTeal,
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ],
                     ),
                   ),
+                  if (store.description.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          store.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
 
                   // Abas com Divisores Sutis (Vitrine, Produtos, Sobre a Loja)
                   Padding(
@@ -479,9 +695,19 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _tabButton(label: 'Vitrine', tabIndex: 0),
-                        Container(width: 1, height: 16, color: const Color(0xFFE2E8F0), margin: const EdgeInsets.only(bottom: 12)),
+                        Container(
+                          width: 1,
+                          height: 16,
+                          color: const Color(0xFFE2E8F0),
+                          margin: const EdgeInsets.only(bottom: 12),
+                        ),
                         _tabButton(label: 'Produtos', tabIndex: 1),
-                        Container(width: 1, height: 16, color: const Color(0xFFE2E8F0), margin: const EdgeInsets.only(bottom: 12)),
+                        Container(
+                          width: 1,
+                          height: 16,
+                          color: const Color(0xFFE2E8F0),
+                          margin: const EdgeInsets.only(bottom: 12),
+                        ),
                         _tabButton(label: 'Sobre a Loja', tabIndex: 2),
                       ],
                     ),
@@ -491,21 +717,64 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
             ),
 
             // CONTEÚDO DINÂMICO DAS ABAS
-            Expanded(
-              child: IndexedStack(
-                index: _selectedTabIndex,
-                children: [
-                  _buildVitrineView(),
-                  _buildProdutosView(),
-                  _buildSobreView(),
-                ],
-              ),
-            ),
+            Expanded(child: _buildStoreTabs()),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildStoreTabs() {
+    final stream = _storeProductsStream;
+    if (stream == null) {
+      return _storeTabs(widget.store.products);
+    }
+
+    return StreamBuilder<List<Product>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Não foi possível carregar os produtos: ${snapshot.error}',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () => setState(
+                      () => _storeProductsStream = _repository
+                          ?.watchPublishedProductsForOwner(
+                            widget.store.ownerUid,
+                          ),
+                    ),
+                    child: const Text('Tentar novamente'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return _storeTabs(snapshot.data!);
+      },
+    );
+  }
+
+  Widget _storeTabs(List<Product> products) => IndexedStack(
+    index: _selectedTabIndex,
+    children: [
+      _buildVitrineView(products),
+      _buildProdutosView(products),
+      _buildSobreView(),
+    ],
+  );
 
   Widget _tabButton({required String label, required int tabIndex}) {
     final isSelected = _selectedTabIndex == tabIndex;
@@ -524,7 +793,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? AppColors.primaryGreen : AppColors.textMuted,
+                  color: isSelected ? _primaryColor : AppColors.textMuted,
                 ),
               ),
             ),
@@ -532,7 +801,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
               height: 3,
               width: 50,
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primaryGreen : Colors.transparent,
+                color: isSelected ? _primaryColor : Colors.transparent,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -543,9 +812,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   }
 
   // ================= ABA 1: PRODUTOS =================
-  Widget _buildProdutosView() {
-    final products = widget.store.products;
-
+  Widget _buildProdutosView(List<Product> products) {
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -561,7 +828,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
               children: [
                 _buildJumpPromoCard(
                   title: 'ÁUDIO & FONES',
-                  description: 'Ofertas com até 35% de desconto para retirar hoje.',
+                  description:
+                      'Ofertas com até 35% de desconto para retirar hoje.',
                   badgeLabel: 'Oferta Local',
                   headerGradient: const LinearGradient(
                     colors: [Color(0xFFFF5147), Color(0xFFFF7A45)],
@@ -592,6 +860,19 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
             ),
           ),
 
+          // Título da Seção
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+            child: Text(
+              'Produtos de ${widget.store.name}',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+
           // Barra Ordenar + Filtro
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
@@ -607,18 +888,30 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                       children: [
                         const Text(
                           'Ordenar por: ',
-                          style: TextStyle(fontSize: 13, color: AppColors.textMuted, fontWeight: FontWeight.w500),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                         Text(
                           _currentSortLabel,
-                          style: const TextStyle(fontSize: 13, color: AppColors.primaryGreen, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.primaryGreen,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.tune_rounded, size: 20, color: AppColors.darkTeal),
+                  icon: const Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: AppColors.darkTeal,
+                  ),
                   onPressed: _cycleSort,
                   constraints: const BoxConstraints(),
                   padding: EdgeInsets.zero,
@@ -688,7 +981,9 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 height: 82,
                 decoration: BoxDecoration(
                   gradient: headerGradient,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(22),
+                  ),
                 ),
               ),
 
@@ -720,7 +1015,10 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                     ),
                     const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         gradient: badgeGradient,
                         color: badgeColor,
@@ -804,29 +1102,50 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                       height: 94,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: AppColors.softMint,
+                        color: Color.lerp(_primaryColor, Colors.white, 0.9)!,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.devices_rounded,
-                        color: AppColors.darkTeal,
-                        size: 38,
-                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: product.imageUrl.isEmpty
+                          ? Center(
+                              child: Icon(
+                                Icons.devices_rounded,
+                                color: _secondaryTextColor,
+                                size: 38,
+                              ),
+                            )
+                          : Image.network(
+                              product.imageUrl,
+                              width: double.infinity,
+                              height: 94,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Center(
+                                child: Icon(
+                                  Icons.devices_rounded,
+                                  color: _secondaryTextColor,
+                                  size: 38,
+                                ),
+                              ),
+                            ),
                     ),
                     Positioned(
                       top: 6,
                       left: 6,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2.5,
+                        ),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryGreen,
+                          color: _primaryColor,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          product.discount > 0 ? '-${product.discount}%' : 'Menor preço',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          product.discount > 0
+                              ? '-${product.discount}%'
+                              : 'Menor preço',
+                          style: TextStyle(
+                            color: _primaryTextColor,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
                           ),
@@ -854,22 +1173,22 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 // Preço
                 Text(
                   product.price,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.primaryGreen,
+                    color: _primaryColor,
                   ),
                 ),
                 const SizedBox(height: 3),
 
                 // Estrelas + Avaliações
-                const Row(
+                Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       '★★★★★',
                       style: TextStyle(
-                        color: AppColors.primaryGreen,
+                        color: _primaryColor,
                         fontSize: 10.5,
                         letterSpacing: -1,
                       ),
@@ -893,8 +1212,19 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   }
 
   // ================= ABA 2: VITRINE =================
-  Widget _buildVitrineView() {
-    final categories = widget.store.categories;
+  Widget _buildVitrineView(List<Product> products) {
+    final categorySet = products.map((product) => product.category).toSet();
+    final categories = widget.store.categoryOrder
+        .where(categorySet.remove)
+        .toList();
+    final remainingCategories = categorySet.toList()..sort();
+    categories.addAll(remainingCategories);
+    final bannerTitle = widget.store.bannerTitle.trim().isEmpty
+        ? 'Top 1 em ${categories.isNotEmpty ? categories.first : 'Produtos'}\ncom Menor Preço'
+        : widget.store.bannerTitle.trim();
+    final bannerDescription = widget.store.bannerDescription.trim().isEmpty
+        ? 'Mais de 70% dos produtos de ${widget.store.name} estão abaixo da média de preços da região.'
+        : widget.store.bannerDescription.trim();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
@@ -907,10 +1237,10 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [AppColors.darkTeal, AppColors.primaryGreen],
+                colors: [_secondaryColor, _primaryColor],
               ),
               boxShadow: const [
                 BoxShadow(
@@ -923,31 +1253,31 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'DESTAQUE DO BAIRRO',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFFA7F3D0),
+                    color: Color.lerp(_bannerTextColor, _primaryColor, 0.28)!,
                     letterSpacing: 0.8,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Top 1 em ${categories.isNotEmpty ? categories.first : 'Produtos'}\ncom Menor Preço',
-                  style: const TextStyle(
+                  bannerTitle,
+                  style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,
+                    color: _bannerTextColor,
                     height: 1.2,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Mais de 70% dos produtos de ${widget.store.name} estão abaixo da média de preços da região.',
-                  style: const TextStyle(
+                  bannerDescription,
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFFD1FAE5),
+                    color: _bannerTextColor.withValues(alpha: 0.82),
                     height: 1.35,
                   ),
                 ),
@@ -977,20 +1307,20 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Categorias da loja',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.darkTeal,
+                        color: _secondaryTextColor,
                       ),
                     ),
                     Text(
-                      '${widget.store.products.length} itens',
-                      style: const TextStyle(
+                      '${products.length} itens',
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primaryGreen,
+                        color: _primaryColor,
                       ),
                     ),
                   ],
@@ -1000,19 +1330,24 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: categories.map((cat) {
-                    final count = widget.store.products.where((p) => p.category == cat).length;
+                    final count = products
+                        .where((p) => p.category == cat)
+                        .length;
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.softMint,
+                        color: Color.lerp(_primaryColor, Colors.white, 0.88)!,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '$cat ($count)',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.darkTeal,
+                          color: _secondaryTextColor,
                         ),
                       ),
                     );
@@ -1021,6 +1356,57 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
               ],
             ),
           ),
+
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Produtos de ${widget.store.name}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _selectedTabIndex = 1),
+                  child: const Text('Ver todos'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (products.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text(
+                'Nenhum produto cadastrado nesta loja ainda.',
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisExtent: 228,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: products.length,
+              itemBuilder: (context, index) {
+                return _buildStoreProductCard(products[index]);
+              },
+            ),
         ],
       ),
     );
@@ -1067,19 +1453,28 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         top: 30,
                         left: 0,
                         right: 0,
-                        child: Container(height: 4, color: Colors.white.withOpacity(0.6)),
+                        child: Container(
+                          height: 4,
+                          color: Colors.white.withValues(alpha: 0.6),
+                        ),
                       ),
                       Positioned(
                         top: 0,
                         bottom: 0,
                         left: 80,
-                        child: Container(width: 4, color: Colors.white.withOpacity(0.6)),
+                        child: Container(
+                          width: 4,
+                          color: Colors.white.withValues(alpha: 0.6),
+                        ),
                       ),
                       Positioned(
                         top: 0,
                         bottom: 0,
                         right: 90,
-                        child: Container(width: 6, color: Colors.white.withOpacity(0.5)),
+                        child: Container(
+                          width: 6,
+                          color: Colors.white.withValues(alpha: 0.5),
+                        ),
                       ),
 
                       // Marcador Central
@@ -1102,17 +1497,26 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                               ],
                             ),
                             alignment: Alignment.center,
-                            child: const Icon(Icons.location_on_rounded, color: Colors.white, size: 22),
+                            child: const Icon(
+                              Icons.location_on_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.darkTeal,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              'A ${store.distanceInKm.toStringAsFixed(1)} km de você',
+                              store.hasDistance
+                                  ? 'A ${store.distanceInKm.toStringAsFixed(1)} km de você'
+                                  : '${store.neighborhood} · ${store.city}',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 10.5,
@@ -1146,7 +1550,9 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${store.neighborhood}, ${store.city}',
+                            store.address.isNotEmpty
+                                ? store.address
+                                : '${store.neighborhood}, ${store.city}',
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: AppColors.textMuted,
@@ -1158,7 +1564,11 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                     FilledButton(
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Traçando melhor rota para ${store.name}...')),
+                          SnackBar(
+                            content: Text(
+                              'Traçando melhor rota para ${store.name}...',
+                            ),
+                          ),
                         );
                       },
                       style: FilledButton.styleFrom(
@@ -1167,9 +1577,18 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                       ),
-                      child: const Text('Traçar rota', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      child: const Text(
+                        'Traçar rota',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1200,6 +1619,14 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                   value: 'Aberto • 09:00 às 19:00',
                   valueColor: AppColors.primaryGreen,
                 ),
+                if (store.phone.isNotEmpty) ...[
+                  const Divider(color: Color(0xFFF1F5F9), height: 22),
+                  _infoRow(
+                    label: 'Telefone',
+                    value: store.phone,
+                    valueColor: AppColors.darkTeal,
+                  ),
+                ],
                 const Divider(color: Color(0xFFF1F5F9), height: 22),
                 _infoRow(
                   label: 'Retirada na loja',
@@ -1220,7 +1647,11 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     );
   }
 
-  Widget _infoRow({required String label, required String value, required Color valueColor}) {
+  Widget _infoRow({
+    required String label,
+    required String value,
+    required Color valueColor,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1243,4 +1674,28 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       ],
     );
   }
+}
+
+class _StoreInitialsMark extends StatelessWidget {
+  const _StoreInitialsMark({required this.initials});
+
+  final String initials;
+
+  @override
+  Widget build(BuildContext context) => RichText(
+    text: TextSpan(
+      style: const TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.5,
+      ),
+      children: [
+        TextSpan(text: initials.isNotEmpty ? initials[0] : 'L'),
+        TextSpan(
+          text: initials.length > 1 ? initials[1] : 'P',
+          style: const TextStyle(color: AppColors.primaryGreen),
+        ),
+      ],
+    ),
+  );
 }

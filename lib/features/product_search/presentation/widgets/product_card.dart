@@ -120,7 +120,9 @@ class ProductCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          '${product.neighborhood} · ${product.distanceInKm.toStringAsFixed(1)} km',
+                          product.hasDistance
+                              ? '${product.neighborhood} · ${product.distanceInKm.toStringAsFixed(1)} km'
+                              : '${product.neighborhood} · ${product.city}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -150,38 +152,48 @@ class ProductCard extends StatelessWidget {
                           productCardVitrineRadius,
                         ),
                       ),
-                      child: Center(
-                        child: product.category == 'Moda'
-                            ? const SneakerIllustration()
-                            : Icon(
-                                _productIcon(product.category),
-                                size: 64,
-                                color: productColor.withValues(alpha: 0.8),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          productCardVitrineRadius,
+                        ),
+                        child: product.imageUrl.isNotEmpty
+                            ? Image.network(
+                                product.imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _ProductPlaceholder(
+                                  category: product.category,
+                                  color: productColor,
+                                ),
+                              )
+                            : _ProductPlaceholder(
+                                category: product.category,
+                                color: productColor,
                               ),
                       ),
                     ),
-                    Positioned(
-                      left: 7,
-                      bottom: 7,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFEEE8),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '-${product.discount}%',
-                          style: const TextStyle(
-                            color: Color(0xFFE46E4E),
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
+                    if (product.discount > 0)
+                      Positioned(
+                        left: 7,
+                        bottom: 7,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFEEE8),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '-${product.discount}%',
+                            style: const TextStyle(
+                              color: Color(0xFFE46E4E),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -210,19 +222,21 @@ class ProductCard extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      product.oldPrice,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF9AA5A3),
-                        fontSize: 10,
-                        decoration: TextDecoration.lineThrough,
+                  if (product.oldPrice.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        product.oldPrice,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF9AA5A3),
+                          fontSize: 10,
+                          decoration: TextDecoration.lineThrough,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
@@ -252,6 +266,24 @@ class ProductCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ProductPlaceholder extends StatelessWidget {
+  const _ProductPlaceholder({required this.category, required this.color});
+
+  final String category;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: category == 'Moda'
+        ? const SneakerIllustration()
+        : Icon(
+            _productIcon(category),
+            size: 64,
+            color: color.withValues(alpha: 0.8),
+          ),
+  );
 }
 
 Color _productColor(String category) => switch (category) {
