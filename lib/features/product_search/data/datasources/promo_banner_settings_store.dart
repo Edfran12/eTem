@@ -16,6 +16,8 @@ class PromoBannerSettings {
     required Map<String, int> backgroundColorsArgb,
     required Map<String, String> imageData,
     required Map<String, String> imageUrls,
+    required Map<String, String> storeLogoData,
+    required Map<String, String> storeLogoUrls,
     required Set<String> imageOnlyBannerIds,
     required Map<String, String> titles,
     required Map<String, String> descriptions,
@@ -34,6 +36,8 @@ class PromoBannerSettings {
        backgroundColorsArgb = Map.unmodifiable(backgroundColorsArgb),
        imageData = Map.unmodifiable(imageData),
        imageUrls = Map.unmodifiable(imageUrls),
+       storeLogoData = Map.unmodifiable(storeLogoData),
+       storeLogoUrls = Map.unmodifiable(storeLogoUrls),
        imageOnlyBannerIds = Set.unmodifiable(imageOnlyBannerIds),
        titles = Map.unmodifiable(titles),
        descriptions = Map.unmodifiable(descriptions),
@@ -59,6 +63,8 @@ class PromoBannerSettings {
   final Map<String, int> backgroundColorsArgb;
   final Map<String, String> imageData;
   final Map<String, String> imageUrls;
+  final Map<String, String> storeLogoData;
+  final Map<String, String> storeLogoUrls;
   final Set<String> imageOnlyBannerIds;
   final Map<String, String> titles;
   final Map<String, String> descriptions;
@@ -79,6 +85,8 @@ class PromoBannerSettings {
   };
 
   String? imageUrlFor(String bannerId) => imageUrls[bannerId];
+  String? storeLogoFor(String bannerId) => storeLogoData[bannerId];
+  String? storeLogoUrlFor(String bannerId) => storeLogoUrls[bannerId];
 
   factory PromoBannerSettings.defaults() {
     return PromoBannerSettings._(
@@ -91,6 +99,8 @@ class PromoBannerSettings {
       },
       imageData: const {},
       imageUrls: const {},
+      storeLogoData: const {},
+      storeLogoUrls: const {},
       imageOnlyBannerIds: const {},
       titles: const {},
       descriptions: const {},
@@ -108,11 +118,7 @@ class PromoBannerSettings {
         'offers': 'Lojas do Centro',
         'chat': 'Parceiros eTem',
       },
-      prioritySlots: const {
-        'local': 1,
-        'offers': 2,
-        'chat': 3,
-      },
+      prioritySlots: const {'local': 1, 'offers': 2, 'chat': 3},
       startDatesIso: const {},
       endDatesIso: const {},
       targetCities: const {
@@ -129,6 +135,8 @@ class PromoBannerSettings {
     Map<String, int>? backgroundColorsArgb,
     Map<String, String>? imageData,
     Map<String, String>? imageUrls,
+    Map<String, String>? storeLogoData,
+    Map<String, String>? storeLogoUrls,
     Set<String>? imageOnlyBannerIds,
     Map<String, String>? titles,
     Map<String, String>? descriptions,
@@ -155,6 +163,8 @@ class PromoBannerSettings {
     final durations = {for (final id in allIds) id: 5, ...durationsSeconds};
     final images = imageData ?? const <String, String>{};
     final urls = imageUrls ?? const <String, String>{};
+    final logos = storeLogoData ?? const <String, String>{};
+    final logoUrls = storeLogoUrls ?? const <String, String>{};
     final imageOnly = imageOnlyBannerIds ?? const <String>{};
     final actions = {
       'local': 'Confira agora',
@@ -179,16 +189,12 @@ class PromoBannerSettings {
       'local': 1,
       'offers': 2,
       'chat': 3,
-      for (var i = 0; i < customBanners.length; i++)
-        customBanners[i].id: 4 + i,
+      for (var i = 0; i < customBanners.length; i++) customBanners[i].id: 4 + i,
       ...?prioritySlots,
     };
     final starts = startDatesIso ?? const <String, String>{};
     final ends = endDatesIso ?? const <String, String>{};
-    final cities = {
-      for (final id in allIds) id: 'Todas',
-      ...?targetCities,
-    };
+    final cities = {for (final id in allIds) id: 'Todas', ...?targetCities};
 
     final availableImageKeys = {...images.keys, ...urls.keys};
 
@@ -205,6 +211,8 @@ class PromoBannerSettings {
         colors.keys.toSet().difference(allIds).isNotEmpty ||
         images.keys.toSet().difference(allIds).isNotEmpty ||
         urls.keys.toSet().difference(allIds).isNotEmpty ||
+        logos.keys.toSet().difference(allIds).isNotEmpty ||
+        logoUrls.keys.toSet().difference(allIds).isNotEmpty ||
         !availableImageKeys.containsAll(imageOnly) ||
         imageOnly.difference(allIds).isNotEmpty ||
         (titles?.keys.toSet().difference(allIds).isNotEmpty ?? false) ||
@@ -219,7 +227,10 @@ class PromoBannerSettings {
         images.values.any(
           (image) => base64Decode(image).length > maximumStoredImageBytes,
         ) ||
-        images.values.fold<int>(
+        logos.values.any(
+          (image) => base64Decode(image).length > maximumStoredImageBytes,
+        ) ||
+        [...images.values, ...logos.values].fold<int>(
               0,
               (total, image) => total + base64Decode(image).length,
             ) >
@@ -233,6 +244,8 @@ class PromoBannerSettings {
       backgroundColorsArgb: colors,
       imageData: images,
       imageUrls: urls,
+      storeLogoData: logos,
+      storeLogoUrls: logoUrls,
       imageOnlyBannerIds: imageOnly,
       titles: titles ?? const {},
       descriptions: descriptions ?? const {},
@@ -327,6 +340,8 @@ class PromoBannerSettings {
     Map<String, int>? backgroundColorsArgb,
     Map<String, String>? imageData,
     Map<String, String>? imageUrls,
+    Map<String, String>? storeLogoData,
+    Map<String, String>? storeLogoUrls,
     Set<String>? imageOnlyBannerIds,
     Map<String, String>? titles,
     Map<String, String>? descriptions,
@@ -347,6 +362,8 @@ class PromoBannerSettings {
       backgroundColorsArgb: backgroundColorsArgb ?? this.backgroundColorsArgb,
       imageData: imageData ?? this.imageData,
       imageUrls: imageUrls ?? this.imageUrls,
+      storeLogoData: storeLogoData ?? this.storeLogoData,
+      storeLogoUrls: storeLogoUrls ?? this.storeLogoUrls,
       imageOnlyBannerIds: imageOnlyBannerIds ?? this.imageOnlyBannerIds,
       titles: titles ?? this.titles,
       descriptions: descriptions ?? this.descriptions,
@@ -369,6 +386,8 @@ class PromoBannerSettings {
     'backgroundColorsArgb': backgroundColorsArgb,
     'imageData': imageData,
     'imageUrls': imageUrls,
+    'storeLogoData': storeLogoData,
+    'storeLogoUrls': storeLogoUrls,
     'imageOnlyBannerIds': imageOnlyBannerIds.toList(),
     'titles': titles,
     'descriptions': descriptions,
@@ -394,6 +413,8 @@ class PromoBannerSettings {
     final colors = value['backgroundColorsArgb'];
     final images = value['imageData'];
     final imageUrls = value['imageUrls'];
+    final storeLogoData = value['storeLogoData'];
+    final storeLogoUrls = value['storeLogoUrls'];
     final imageOnly = value['imageOnlyBannerIds'];
     final titles = value['titles'];
     final descriptions = value['descriptions'];
@@ -427,6 +448,12 @@ class PromoBannerSettings {
         (imageUrls != null &&
             (imageUrls is! Map<String, dynamic> ||
                 imageUrls.values.any((image) => image is! String))) ||
+        (storeLogoData != null &&
+            (storeLogoData is! Map<String, dynamic> ||
+                storeLogoData.values.any((image) => image is! String))) ||
+        (storeLogoUrls != null &&
+            (storeLogoUrls is! Map<String, dynamic> ||
+                storeLogoUrls.values.any((image) => image is! String))) ||
         (imageOnly != null &&
             (imageOnly is! List || imageOnly.any((id) => id is! String))) ||
         (titles != null &&
@@ -463,6 +490,12 @@ class PromoBannerSettings {
       imageUrls: imageUrls == null
           ? null
           : (imageUrls as Map<String, dynamic>).cast<String, String>(),
+      storeLogoData: storeLogoData == null
+          ? null
+          : (storeLogoData as Map<String, dynamic>).cast<String, String>(),
+      storeLogoUrls: storeLogoUrls == null
+          ? null
+          : (storeLogoUrls as Map<String, dynamic>).cast<String, String>(),
       imageOnlyBannerIds: imageOnly == null
           ? null
           : (imageOnly as List).cast<String>().toSet(),
@@ -697,6 +730,8 @@ class PromoBannerSettingsStore {
       backgroundColorsArgb: mergeMap((value) => value.backgroundColorsArgb),
       imageData: mergeMap((value) => value.imageData),
       imageUrls: mergeMap((value) => value.imageUrls),
+      storeLogoData: mergeMap((value) => value.storeLogoData),
+      storeLogoUrls: mergeMap((value) => value.storeLogoUrls),
       imageOnlyBannerIds: imageOnly,
       titles: mergeMap((value) => value.titles),
       descriptions: mergeMap((value) => value.descriptions),
@@ -746,6 +781,8 @@ class PromoBannerSettingsStore {
         final bytes = base64Decode(entry.value);
         final uploadResult = await CloudinaryImageUploader.upload(
           bytes: bytes,
+          folder: 'etem/banners/$ownerUid',
+          tags: ['banner', 'userId_$ownerUid'],
         );
         imageUrls[entry.key] = uploadResult.secureUrl;
 
@@ -764,9 +801,36 @@ class PromoBannerSettingsStore {
           debugPrint('Falha ao registrar ativo na galeria: $e');
         }
       }
+      final storeLogoUrls = Map<String, String>.of(value.storeLogoUrls);
+      for (final entry in value.storeLogoData.entries) {
+        final bytes = base64Decode(entry.value);
+        final uploadResult = await CloudinaryImageUploader.upload(
+          bytes: bytes,
+          folder: 'etem/store-logos/$ownerUid',
+          tags: ['store-logo', 'userId_$ownerUid'],
+        );
+        storeLogoUrls[entry.key] = uploadResult.secureUrl;
+
+        try {
+          await MediaAssetRepository.saveAsset(
+            MediaAsset(
+              id: '',
+              imageUrl: uploadResult.secureUrl,
+              publicId: uploadResult.publicId,
+              userId: ownerUid,
+              type: 'perfil',
+              createdAt: DateTime.now(),
+            ),
+          );
+        } catch (e) {
+          debugPrint('Falha ao registrar logo na galeria: $e');
+        }
+      }
       final cloudValue = value.copyWith(
         imageData: const {},
         imageUrls: imageUrls,
+        storeLogoData: const {},
+        storeLogoUrls: storeLogoUrls,
       );
       final firestore = FirebaseFirestore.instance;
       final privateDocument = firestore

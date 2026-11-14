@@ -18,7 +18,7 @@ class PromoBannersSection extends StatefulWidget {
 }
 
 class _PromoBannersSectionState extends State<PromoBannersSection> {
-  static const _bannerHeight = 168.0;
+  static const _bannerHeight = 160.0;
 
   late final PageController _pageController;
   Timer? _autoPlayTimer;
@@ -30,7 +30,7 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
   void initState() {
     super.initState();
     // viewportFraction controlado para criar o efeito Peek Carousel com prévia do próximo card
-    _pageController = PageController(viewportFraction: 0.92);
+    _pageController = PageController(viewportFraction: 0.90);
     PromoBannerSettingsStore.settings.addListener(_onSettingsChanged);
     _loadSettings();
   }
@@ -225,17 +225,17 @@ class _PromoBannersSectionState extends State<PromoBannersSection> {
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(24),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x18173738),
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
+                        color: Color(0x1E073B3A),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
                       ),
                     ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(24),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [

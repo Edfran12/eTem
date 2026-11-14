@@ -36,8 +36,15 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _currentIndex = widget.initialIndex;
     _pages = [
-      MainPage(loadPublishedPromos: widget.authGateway is FirebaseAuthGateway),
-      SearchExplorePage(initialCategory: widget.initialSearchCategory),
+      MainPage(
+        loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
+        onNavigateToSearch: () => setState(() => _currentIndex = 1),
+        onNavigateToFavorites: () => setState(() => _currentIndex = 2),
+        onNavigateToProfile: () => setState(() => _currentIndex = 3),
+      ),
+      SearchExplorePage(
+        initialCategory: widget.initialSearchCategory,
+      ),
       const FavoritesPage(),
       ProfilePage(
         authGateway: widget.authGateway,
@@ -49,25 +56,29 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    // Barra de navegação inferior fixa em todas as telas principais
+    // (Início, Busca, Favoritos, Perfil) garantindo previsibilidade e rapidez.
+    // Fica oculta automaticamente ao abrir os Detalhes do Produto.
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Color(0xFFE9EFED), width: 1)),
+          color: AppColors.white,
+          border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1.5)),
         ),
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: (index) {
             setState(() => _currentIndex = index);
           },
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.white,
           surfaceTintColor: Colors.transparent,
-          indicatorColor: const Color(0xFFD6F5E8),
+          indicatorColor: AppColors.softMint,
           elevation: 0,
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
+              icon: Icon(Icons.home_outlined, color: AppColors.textMuted),
               selectedIcon: Icon(
                 Icons.home_rounded,
                 color: AppColors.primaryGreen,
@@ -75,7 +86,7 @@ class _HomePageState extends State<HomePage> {
               label: 'Início',
             ),
             NavigationDestination(
-              icon: Icon(Icons.search_rounded),
+              icon: Icon(Icons.search_rounded, color: AppColors.textMuted),
               selectedIcon: Icon(
                 Icons.search_rounded,
                 color: AppColors.primaryGreen,
@@ -83,7 +94,7 @@ class _HomePageState extends State<HomePage> {
               label: 'Busca',
             ),
             NavigationDestination(
-              icon: Icon(Icons.favorite_border_rounded),
+              icon: Icon(Icons.favorite_border_rounded, color: AppColors.textMuted),
               selectedIcon: Icon(
                 Icons.favorite_rounded,
                 color: AppColors.primaryGreen,
@@ -91,7 +102,7 @@ class _HomePageState extends State<HomePage> {
               label: 'Favoritos',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
+              icon: Icon(Icons.person_outline_rounded, color: AppColors.textMuted),
               selectedIcon: Icon(
                 Icons.person_rounded,
                 color: AppColors.primaryGreen,

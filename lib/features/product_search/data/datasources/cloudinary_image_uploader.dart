@@ -33,6 +33,8 @@ class CloudinaryImageUploader {
   static Future<CloudinaryUploadResult> upload({
     required List<int> bytes,
     String? fileName,
+    String? folder,
+    List<String>? tags,
   }) async {
     if (_cloudName.isEmpty || _uploadPreset.isEmpty) {
       throw StateError(
@@ -49,14 +51,22 @@ class CloudinaryImageUploader {
             'POST',
             Uri.https('api.cloudinary.com', '/v1_1/$_cloudName/image/upload'),
           )
-          ..fields['upload_preset'] = _uploadPreset
-          ..files.add(
-            http.MultipartFile.fromBytes(
-              'file',
-              bytes,
-              filename: effectiveFileName,
-            ),
-          );
+          ..fields['upload_preset'] = _uploadPreset;
+
+    if (folder != null && folder.trim().isNotEmpty) {
+      request.fields['folder'] = folder.trim();
+    }
+    if (tags != null && tags.isNotEmpty) {
+      request.fields['tags'] = tags.join(',');
+    }
+
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: effectiveFileName,
+      ),
+    );
 
     final client = http.Client();
     try {

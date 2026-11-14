@@ -14,6 +14,7 @@ import 'package:etem/features/product_search/data/datasources/demo_products.dart
 import 'package:etem/features/product_search/data/datasources/promo_banner_settings_store.dart';
 import 'package:etem/features/product_search/domain/entities/product.dart';
 import 'package:etem/features/product_search/presentation/widgets/nearby_stores_section.dart';
+import 'package:etem/features/product_search/presentation/widgets/etem_drawer.dart';
 import 'package:etem/features/product_search/presentation/widgets/product_card.dart';
 import 'package:etem/features/product_search/presentation/widgets/promo_banners_section.dart';
 
@@ -48,6 +49,10 @@ void main() {
       imageData: {
         'ad_test': base64Encode([1, 2, 3]),
       },
+      storeLogoData: {
+        'ad_test': base64Encode([4, 5, 6]),
+      },
+      storeLogoUrls: {'ad_test': 'https://example.com/store-logo.png'},
       imageOnlyBannerIds: {'ad_test'},
       titles: {'ad_test': 'Oferta especial'},
       descriptions: {'ad_test': 'Confira a promoção'},
@@ -78,6 +83,11 @@ void main() {
     expect(restored.durationFor('ad_test'), 8);
     expect(restored.colorFor('ad_test'), 0xFF2855A6);
     expect(restored.imageFor('ad_test'), base64Encode([1, 2, 3]));
+    expect(restored.storeLogoFor('ad_test'), base64Encode([4, 5, 6]));
+    expect(
+      restored.storeLogoUrlFor('ad_test'),
+      'https://example.com/store-logo.png',
+    );
     expect(restored.isImageOnly('ad_test'), isTrue);
     expect(restored.titleFor('ad_test', ''), 'Oferta especial');
     expect(restored.actionLabelFor('ad_test'), 'Ver Casa');
@@ -289,6 +299,66 @@ void main() {
     expect(find.text('Produtos de Vitrine Calçados'), findsOneWidget);
     expect(find.text('Tênis casual branco'), findsOneWidget);
     expect(find.text('Tênis urbano branco'), findsOneWidget);
+  });
+
+  testWidgets('menu promotion invokes its store-profile action', (
+    WidgetTester tester,
+  ) async {
+    var openedStoreProfile = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EtemSideMenu(
+          sponsoredAd: EtemSponsoredAd(
+            initials: 'VC',
+            storeName: 'Vitrine Calçados',
+            distance: '1,2 km',
+            title: 'Semana de ofertas',
+            offerText: 'Produtos selecionados com desconto.',
+            actionLabel: 'Ver loja',
+            onTap: () => openedStoreProfile = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Semana de ofertas'), findsOneWidget);
+    expect(find.text('Produtos selecionados com desconto.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Ver loja'));
+    await tester.tap(find.text('Ver loja'));
+    expect(openedStoreProfile, isTrue);
+  });
+
+  testWidgets('campaign can choose the store linked from the menu', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    PromoBannerSettingsStore.settings.value = PromoBannerSettings.defaults();
+    await tester.pumpWidget(
+      const MaterialApp(home: AdminCarouselSettingsPage()),
+    );
+    await tester.pumpAndSettle();
+
+    final storeDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    await tester.ensureVisible(storeDropdown);
+    await tester.tap(storeDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conecta Eletrônicos').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar alterações'));
+    await tester.pumpAndSettle();
+
+    final preferences = await SharedPreferences.getInstance();
+    final savedSettings = jsonDecode(
+      preferences.getString('promo_banner_settings_v1')!,
+    ) as Map<String, dynamic>;
+    expect(
+      (savedSettings['clientStoreNames'] as Map<String, dynamic>)['local'],
+      'Conecta Eletrônicos',
+    );
   });
 
   testWidgets('admin saves carousel visibility and per-card duration', (

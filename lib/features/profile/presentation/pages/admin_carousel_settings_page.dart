@@ -56,6 +56,9 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     ...demoProducts.map((product) => product.category).toSet().toList()..sort(),
   ];
 
+  List<String> get _storeNames =>
+      demoProducts.map((product) => product.store).toSet().toList()..sort();
+
   @override
   void initState() {
     super.initState();
@@ -136,15 +139,75 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     final image = await _pickImage();
     if (!mounted || image == null) return;
     try {
+      final imageUrls = Map<String, String>.of(_settings.imageUrls)
+        ..remove(bannerId);
       setState(() {
         _settings = _settings.copyWith(
           imageData: {..._settings.imageData, bannerId: image},
+          imageUrls: imageUrls,
         );
         _saveError = null;
       });
     } on FormatException catch (error) {
       _showMessage(error.message);
     }
+  }
+
+  Future<void> _setStoreLogoImage(String bannerId) async {
+    final image = await _pickImage();
+    if (!mounted || image == null) return;
+    try {
+      final logoUrls = Map<String, String>.of(_settings.storeLogoUrls)
+        ..remove(bannerId);
+      setState(() {
+        _settings = _settings.copyWith(
+          storeLogoData: {..._settings.storeLogoData, bannerId: image},
+          storeLogoUrls: logoUrls,
+        );
+        _saveError = null;
+      });
+    } on FormatException catch (error) {
+      _showMessage(error.message);
+    }
+  }
+
+  Future<void> _pickStoreLogoFromGallery(String bannerId) async {
+    final uid = _ownerUid ?? widget.authGateway?.currentUid;
+    if (uid == null) {
+      _showMessage('Faça login para acessar a galeria de mídia.');
+      return;
+    }
+
+    final selectedUrl = await MediaGalleryDialog.show(
+      context,
+      userId: uid,
+      isAdmin: widget.isAdmin,
+      initialType: 'perfil',
+    );
+    if (!mounted || selectedUrl == null) return;
+
+    final logoData = Map<String, String>.of(_settings.storeLogoData)
+      ..remove(bannerId);
+    setState(() {
+      _settings = _settings.copyWith(
+        storeLogoData: logoData,
+        storeLogoUrls: {..._settings.storeLogoUrls, bannerId: selectedUrl},
+      );
+      _saveError = null;
+    });
+  }
+
+  void _removeStoreLogo(String bannerId) {
+    final logoData = Map<String, String>.of(_settings.storeLogoData)
+      ..remove(bannerId);
+    final logoUrls = Map<String, String>.of(_settings.storeLogoUrls)
+      ..remove(bannerId);
+    setState(() {
+      _settings = _settings.copyWith(
+        storeLogoData: logoData,
+        storeLogoUrls: logoUrls,
+      );
+    });
   }
 
   Future<void> _pickFromGallery(String bannerId) async {
@@ -158,18 +221,21 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
       context,
       userId: uid,
       isAdmin: widget.isAdmin,
-      initialType: 'banner',
+      initialType: 'all',
     );
 
     if (!mounted || selectedUrl == null) return;
 
-    final images = Map<String, String>.of(_settings.imageData)
+    final imageData = Map<String, String>.of(_settings.imageData)
       ..remove(bannerId);
     final imageUrls = Map<String, String>.of(_settings.imageUrls)
       ..[bannerId] = selectedUrl;
 
     setState(() {
-      _settings = _settings.copyWith(imageData: images, imageUrls: imageUrls);
+      _settings = _settings.copyWith(
+        imageData: imageData,
+        imageUrls: imageUrls,
+      );
       _saveError = null;
     });
   }
@@ -185,7 +251,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
       context,
       userId: uid,
       isAdmin: widget.isAdmin,
-      initialType: 'banner',
+      initialType: 'all',
     );
 
     if (!mounted || selectedUrl == null) return;
@@ -216,7 +282,10 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
           id: demoProducts.first.category,
         },
         imageFitModes: {..._settings.imageFitModes, id: 'cover'},
-        clientStoreNames: {..._settings.clientStoreNames, id: ''},
+        clientStoreNames: {
+          ..._settings.clientStoreNames,
+          id: demoProducts.first.store,
+        },
         prioritySlots: {
           ..._settings.prioritySlots,
           id:
@@ -263,7 +332,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
           imageFitModes: {..._settings.imageFitModes, id: 'cover'},
           clientStoreNames: {
             ..._settings.clientStoreNames,
-            id: 'Novo Cliente Anunciante',
+            id: demoProducts.first.store,
           },
           prioritySlots: {
             ..._settings.prioritySlots,
@@ -344,6 +413,14 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     });
   }
 
+  void _setClientStoreName(String bannerId, String storeName) {
+    setState(() {
+      _settings = _settings.copyWith(
+        clientStoreNames: {..._settings.clientStoreNames, bannerId: storeName},
+      );
+    });
+  }
+
   void _setImageFit(String bannerId, String fit) {
     setState(() {
       _settings = _settings.copyWith(
@@ -415,6 +492,12 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
         ..remove(bannerId);
       final images = Map<String, String>.of(_settings.imageData)
         ..remove(bannerId);
+      final imageUrls = Map<String, String>.of(_settings.imageUrls)
+        ..remove(bannerId);
+      final storeLogoData = Map<String, String>.of(_settings.storeLogoData)
+        ..remove(bannerId);
+      final storeLogoUrls = Map<String, String>.of(_settings.storeLogoUrls)
+        ..remove(bannerId);
       final imageOnly = Set<String>.of(_settings.imageOnlyBannerIds)
         ..remove(bannerId);
       final titles = Map<String, String>.of(_settings.titles)..remove(bannerId);
@@ -434,6 +517,9 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
         durationsSeconds: durations,
         backgroundColorsArgb: colors,
         imageData: images,
+        imageUrls: imageUrls,
+        storeLogoData: storeLogoData,
+        storeLogoUrls: storeLogoUrls,
         imageOnlyBannerIds: imageOnly,
         titles: titles,
         descriptions: descriptions,
@@ -478,6 +564,8 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
         _sameMap(first.backgroundColorsArgb, second.backgroundColorsArgb) &&
         _sameMap(first.imageData, second.imageData) &&
         _sameMap(first.imageUrls, second.imageUrls) &&
+        _sameMap(first.storeLogoData, second.storeLogoData) &&
+        _sameMap(first.storeLogoUrls, second.storeLogoUrls) &&
         _sameMap(first.titles, second.titles) &&
         _sameMap(first.descriptions, second.descriptions) &&
         _sameMap(first.badges, second.badges) &&
@@ -486,6 +574,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
         _sameMap(first.imageFitModes, second.imageFitModes) &&
         first.imageOnlyBannerIds.length == second.imageOnlyBannerIds.length &&
         first.imageOnlyBannerIds.containsAll(second.imageOnlyBannerIds) &&
+        _sameMap(first.clientStoreNames, second.clientStoreNames) &&
         first.customBanners.length == second.customBanners.length &&
         first.customBanners.asMap().entries.every(
           (entry) =>
@@ -637,6 +726,8 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
     final image = _settings.imageFor(banner.id);
     final imageUrl = _settings.imageUrlFor(banner.id);
     final hasImage = image != null || imageUrl != null;
+    final storeLogo = _settings.storeLogoFor(banner.id);
+    final storeLogoUrl = _settings.storeLogoUrlFor(banner.id);
     final title = _settings.titleFor(banner.id, banner.title);
     final description = _settings.descriptionFor(banner.id, banner.description);
     final badge = _settings.badgeFor(banner.id, banner.badge);
@@ -740,6 +831,48 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
               ),
             ],
             const SizedBox(height: 8),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 19,
+                  backgroundColor: const Color(0xFFD6F5E8),
+                  child: ClipOval(
+                    child: storeLogoUrl != null
+                        ? Image.network(
+                            storeLogoUrl,
+                            width: 38,
+                            height: 38,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.storefront_rounded,
+                              color: AppColors.primaryGreen,
+                              size: 20,
+                            ),
+                          )
+                        : storeLogo != null
+                        ? Image.memory(
+                            base64Decode(storeLogo),
+                            width: 38,
+                            height: 38,
+                            fit: BoxFit.cover,
+                          )
+                        : const Icon(
+                            Icons.storefront_rounded,
+                            color: AppColors.primaryGreen,
+                            size: 20,
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Logo exibido junto ao nome da loja no menu',
+                    style: TextStyle(color: Color(0xFF788685), fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             Wrap(
               spacing: 8,
               runSpacing: 4,
@@ -749,7 +882,11 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
                       ? null
                       : () => _setBannerImage(banner.id),
                   icon: const Icon(Icons.upload_file_outlined, size: 18),
-                  label: Text(!hasImage ? 'Nova foto' : 'Trocar foto'),
+                  label: Text(
+                    !hasImage
+                        ? 'Imagem do produto'
+                        : 'Trocar imagem do produto',
+                  ),
                 ),
                 OutlinedButton.icon(
                   onPressed: _isSaving
@@ -758,10 +895,35 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
                   icon: const Icon(Icons.photo_library_outlined, size: 18),
                   label: const Text('Galeria salva'),
                 ),
+                OutlinedButton.icon(
+                  onPressed: _isSaving
+                      ? null
+                      : () => _setStoreLogoImage(banner.id),
+                  icon: const Icon(Icons.storefront_outlined, size: 18),
+                  label: Text(
+                    storeLogo == null && storeLogoUrl == null
+                        ? 'Adicionar logo'
+                        : 'Trocar logo',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _isSaving
+                      ? null
+                      : () => _pickStoreLogoFromGallery(banner.id),
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('Galeria de perfis'),
+                ),
                 if (hasImage)
                   TextButton(
                     onPressed: _isSaving ? null : () => _removeImage(banner.id),
                     child: const Text('Remover foto'),
+                  ),
+                if (storeLogo != null || storeLogoUrl != null)
+                  TextButton(
+                    onPressed: _isSaving
+                        ? null
+                        : () => _removeStoreLogo(banner.id),
+                    child: const Text('Remover logo'),
                   ),
                 if (isCustom)
                   TextButton.icon(
@@ -862,7 +1024,7 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
               initialValue: _settings.actionLabelFor(banner.id),
               decoration: const InputDecoration(
                 labelText: 'Texto do botão',
-                helperText: 'O botão abre a categoria escolhida abaixo.',
+                helperText: 'No menu, o botão abre o perfil da loja.',
               ),
               onChanged: (value) => _setActionLabel(banner.id, value),
             ),
@@ -885,6 +1047,27 @@ class _AdminCarouselSettingsPageState extends State<AdminCarouselSettingsPage> {
                   : (category) {
                       if (category != null) {
                         _setProductCategory(banner.id, category);
+                      }
+                    },
+            ),
+            DropdownButtonFormField<String>(
+              initialValue:
+                  _storeNames.contains(_settings.clientStoreNameFor(banner.id))
+                  ? _settings.clientStoreNameFor(banner.id)
+                  : null,
+              decoration: const InputDecoration(
+                labelText: 'Loja aberta pelo botão “Conferir”',
+              ),
+              hint: const Text('Selecione uma loja'),
+              items: [
+                for (final storeName in _storeNames)
+                  DropdownMenuItem(value: storeName, child: Text(storeName)),
+              ],
+              onChanged: _isSaving
+                  ? null
+                  : (storeName) {
+                      if (storeName != null) {
+                        _setClientStoreName(banner.id, storeName);
                       }
                     },
             ),
