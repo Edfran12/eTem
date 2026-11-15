@@ -113,6 +113,14 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 directorName2: profile.directorName2,
                 directorRole2: profile.directorRole2,
                 directorPhotoUrl2: profile.directorPhotoUrl2,
+                promoCardTitle1: profile.promoCardTitle1,
+                promoCardDescription1: profile.promoCardDescription1,
+                promoCardBadge1: profile.promoCardBadge1,
+                promoCardPhotoUrl1: profile.promoCardPhotoUrl1,
+                promoCardTitle2: profile.promoCardTitle2,
+                promoCardDescription2: profile.promoCardDescription2,
+                promoCardBadge2: profile.promoCardBadge2,
+                promoCardPhotoUrl2: profile.promoCardPhotoUrl2,
               );
             });
           }
@@ -1111,6 +1119,167 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     }
   }
 
+  Future<void> _openPromoCardEditor(int cardIndex) async {
+    final isCard1 = cardIndex == 1;
+    final defaultTitle = isCard1 ? 'ÁUDIO & FONES' : 'ACESSÓRIOS';
+    final defaultDesc = isCard1
+        ? 'Ofertas com até 35% de desconto para retirar hoje.'
+        : 'Cabos, powerbanks e carregadores pelo menor preço do bairro.';
+    final defaultBadge = isCard1 ? 'Oferta Local' : 'Menor Preço';
+
+    final currentTitle = isCard1
+        ? _currentStore.promoCardTitle1
+        : _currentStore.promoCardTitle2;
+    final currentDesc = isCard1
+        ? _currentStore.promoCardDescription1
+        : _currentStore.promoCardDescription2;
+    final currentBadge = isCard1
+        ? _currentStore.promoCardBadge1
+        : _currentStore.promoCardBadge2;
+    final currentPhoto = isCard1
+        ? _currentStore.promoCardPhotoUrl1
+        : _currentStore.promoCardPhotoUrl2;
+
+    final title = TextEditingController(
+      text: currentTitle.trim().isEmpty ? defaultTitle : currentTitle,
+    );
+    final desc = TextEditingController(
+      text: currentDesc.trim().isEmpty ? defaultDesc : currentDesc,
+    );
+    final badge = TextEditingController(
+      text: currentBadge.trim().isEmpty ? defaultBadge : currentBadge,
+    );
+    final photoUrl = TextEditingController(text: currentPhoto);
+
+    final formKey = GlobalKey<FormState>();
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Editar Destaque $cardIndex'),
+        content: Form(
+          key: formKey,
+          child: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFormField(
+                    controller: title,
+                    decoration: const InputDecoration(
+                      labelText: 'Título do Destaque',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Campo obrigatório' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: desc,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Descrição / Subtítulo',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: badge,
+                    decoration: const InputDecoration(
+                      labelText: 'Etiqueta (ex: Oferta Local)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _profileImageUploadField(
+                    context: ctx,
+                    controller: photoUrl,
+                    label: 'Foto do Card de Destaque (Cloudinary)',
+                    folder: 'etem/destaques/${_currentStore.ownerUid}',
+                    assetType: 'perfil',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(ctx, true);
+              }
+            },
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true && _repository != null && _currentStore.ownerUid.isNotEmpty) {
+      final updated = isCard1
+          ? _currentStore.copyWith(
+              promoCardTitle1: title.text.trim(),
+              promoCardDescription1: desc.text.trim(),
+              promoCardBadge1: badge.text.trim(),
+              promoCardPhotoUrl1: photoUrl.text.trim(),
+            )
+          : _currentStore.copyWith(
+              promoCardTitle2: title.text.trim(),
+              promoCardDescription2: desc.text.trim(),
+              promoCardBadge2: badge.text.trim(),
+              promoCardPhotoUrl2: photoUrl.text.trim(),
+            );
+      setState(() => _currentStore = updated);
+
+      try {
+        final profile = await _repository!.getProfile(_currentStore.ownerUid);
+        if (profile != null) {
+          await _repository!.saveProfile(
+            ownerUid: _currentStore.ownerUid,
+            profile: isCard1
+                ? profile.copyWith(
+                    promoCardTitle1: title.text.trim(),
+                    promoCardDescription1: desc.text.trim(),
+                    promoCardBadge1: badge.text.trim(),
+                    promoCardPhotoUrl1: photoUrl.text.trim(),
+                  )
+                : profile.copyWith(
+                    promoCardTitle2: title.text.trim(),
+                    promoCardDescription2: desc.text.trim(),
+                    promoCardBadge2: badge.text.trim(),
+                    promoCardPhotoUrl2: photoUrl.text.trim(),
+                  ),
+          );
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Destaque atualizado com sucesso!'),
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Erro ao salvar destaque: $e'),
+              backgroundColor: Colors.red.shade700,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   void _toggleFollow() {
     setState(() {
       _isFollowing = !_isFollowing;
@@ -1891,17 +2060,23 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
         children: [
           // Cards Promo com Ícones Saltando no Topo
           SizedBox(
-            height: 220,
+            height: 252,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
               physics: const BouncingScrollPhysics(),
               children: [
                 _buildJumpPromoCard(
-                  title: 'ÁUDIO & FONES',
-                  description:
-                      'Ofertas com até 35% de desconto para retirar hoje.',
-                  badgeLabel: 'Oferta Local',
+                  title: _currentStore.promoCardTitle1.trim().isNotEmpty
+                      ? _currentStore.promoCardTitle1
+                      : 'ÁUDIO & FONES',
+                  description: _currentStore.promoCardDescription1.trim().isNotEmpty
+                      ? _currentStore.promoCardDescription1
+                      : 'Ofertas com até 35% de desconto para retirar hoje.',
+                  badgeLabel: _currentStore.promoCardBadge1.trim().isNotEmpty
+                      ? _currentStore.promoCardBadge1
+                      : 'Oferta Local',
+                  photoUrl: _currentStore.promoCardPhotoUrl1,
                   headerGradient: const LinearGradient(
                     colors: [Color(0xFFFF5147), Color(0xFFFF7A45)],
                   ),
@@ -1912,13 +2087,20 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                   iconBoxBg: AppColors.darkTeal,
                   iconColor: AppColors.turquoise,
                   rotationAngle: -12 * math.pi / 180,
+                  onEdit: () => _openPromoCardEditor(1),
                 ),
                 const SizedBox(width: 14),
                 _buildJumpPromoCard(
-                  title: 'ACESSÓRIOS',
-                  description:
-                      'Cabos, powerbanks e carregadores pelo menor preço do bairro.',
-                  badgeLabel: 'Menor Preço',
+                  title: _currentStore.promoCardTitle2.trim().isNotEmpty
+                      ? _currentStore.promoCardTitle2
+                      : 'ACESSÓRIOS',
+                  description: _currentStore.promoCardDescription2.trim().isNotEmpty
+                      ? _currentStore.promoCardDescription2
+                      : 'Cabos, powerbanks e carregadores pelo menor preço do bairro.',
+                  badgeLabel: _currentStore.promoCardBadge2.trim().isNotEmpty
+                      ? _currentStore.promoCardBadge2
+                      : 'Menor Preço',
+                  photoUrl: _currentStore.promoCardPhotoUrl2,
                   headerGradient: const LinearGradient(
                     colors: [AppColors.darkTeal, AppColors.primaryGreen],
                   ),
@@ -1927,6 +2109,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                   iconBoxBg: Colors.white,
                   iconColor: AppColors.primaryGreen,
                   rotationAngle: 6 * math.pi / 180,
+                  onEdit: () => _openPromoCardEditor(2),
                 ),
               ],
             ),
@@ -2147,10 +2330,14 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     required double rotationAngle,
     LinearGradient? badgeGradient,
     Color? badgeColor,
+    String photoUrl = '',
+    VoidCallback? onEdit,
   }) {
+    final hasPhoto = photoUrl.trim().isNotEmpty;
+
     return Container(
       width: 228,
-      margin: const EdgeInsets.only(top: 12),
+      margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -2162,104 +2349,189 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
           ),
         ],
       ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          onTap: widget.isOwnerMode ? onEdit : null,
+          borderRadius: BorderRadius.circular(22),
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              // Cabeçalho Gradiente
-              Container(
-                height: 82,
-                decoration: BoxDecoration(
-                  gradient: headerGradient,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(22),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Cabeçalho (Foto ou Gradiente)
+                  Container(
+                    height: 76,
+                    decoration: BoxDecoration(
+                      gradient: !hasPhoto ? headerGradient : null,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(22),
+                      ),
+                    ),
+                    child: hasPhoto
+                        ? ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(22),
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.network(
+                                  photoUrl.trim(),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    decoration: BoxDecoration(
+                                      gradient: headerGradient,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.35),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : null,
+                  ),
+
+                  // Conteúdo Inferior
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textDark,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: badgeGradient,
+                            color: badgeColor,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            badgeLabel,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              // Ícone Saltando no Topo
+              Positioned(
+                top: -16,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Transform.rotate(
+                    angle: rotationAngle,
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: iconBoxBg,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x2E073B3A),
+                            blurRadius: 14,
+                            offset: Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(icon, color: iconColor, size: 32),
+                    ),
                   ),
                 ),
               ),
 
-              // Conteúdo Inferior
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.textDark,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textMuted,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
+              // Botão Editar se for Lojista
+              if (widget.isOwnerMode)
+                Positioned(
+                  top: 6,
+                  right: 8,
+                  child: InkWell(
+                    onTap: onEdit,
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                        horizontal: 8,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        gradient: badgeGradient,
-                        color: badgeColor,
+                        color: Colors.black.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(
-                        badgeLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.edit_rounded,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 3),
+                          Text(
+                            'Editar',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
             ],
           ),
-
-          // Ícone Saltando no Topo
-          Positioned(
-            top: -16,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Transform.rotate(
-                angle: rotationAngle,
-                child: Container(
-                  width: 68,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    color: iconBoxBg,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x2E073B3A),
-                        blurRadius: 14,
-                        offset: Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(icon, color: iconColor, size: 36),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -267,6 +267,68 @@ void main() {
     },
   );
 
+  testWidgets(
+    'merchant can customize promo cards photo and text without layout overflow',
+    (WidgetTester tester) async {
+      final repository = _FakeStoreRepository()
+        ..products.add(
+          const Product(
+            id: 'prod-1',
+            ownerUid: 'merchant-uid',
+            name: 'Tênis',
+            store: 'Loja Exemplo',
+            category: 'Calçados',
+            neighborhood: 'Centro',
+            distanceInKm: 0,
+            oldPrice: '',
+            price: 'R\$ 99,90',
+            discount: 0,
+            city: 'Feira de Santana',
+          ),
+        );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StorefrontPreviewPage(
+            ownerUid: 'merchant-uid',
+            accountName: 'Loja Exemplo',
+            repository: repository,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Navegar para a aba "Produtos"
+      await tester.tap(find.text('Produtos'));
+      await tester.pumpAndSettle();
+
+      // Verifica exibição dos cards de destaque promocional
+      expect(find.text('ÁUDIO & FONES'), findsOneWidget);
+      expect(find.text('ACESSÓRIOS'), findsOneWidget);
+      expect(find.text('Editar'), findsAtLeastNWidgets(2));
+
+      // Toca em "Editar" do primeiro card de destaque
+      await tester.tap(find.text('Editar').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Editar Destaque 1'), findsOneWidget);
+      expect(find.text('Título do Destaque'), findsOneWidget);
+      expect(find.text('Foto do Card de Destaque (Cloudinary)'), findsOneWidget);
+      expect(find.text('Salvar'), findsOneWidget);
+
+      // Altera o título para "MODA ESPORTIVA"
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Título do Destaque'),
+        'MODA ESPORTIVA',
+      );
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('MODA ESPORTIVA'), findsOneWidget);
+      expect(find.text('Destaque atualizado com sucesso!'), findsOneWidget);
+    },
+  );
+
   testWidgets('merchant can hide a product without deleting it', (
     WidgetTester tester,
   ) async {

@@ -97,6 +97,42 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
     final directorPhotoUrl2 = TextEditingController(
       text: profile.directorPhotoUrl2,
     );
+    final promoCardTitle1 = TextEditingController(
+      text: profile.promoCardTitle1.isEmpty
+          ? 'ÁUDIO & FONES'
+          : profile.promoCardTitle1,
+    );
+    final promoCardDescription1 = TextEditingController(
+      text: profile.promoCardDescription1.isEmpty
+          ? 'Ofertas com até 35% de desconto para retirar hoje.'
+          : profile.promoCardDescription1,
+    );
+    final promoCardBadge1 = TextEditingController(
+      text: profile.promoCardBadge1.isEmpty
+          ? 'Oferta Local'
+          : profile.promoCardBadge1,
+    );
+    final promoCardPhotoUrl1 = TextEditingController(
+      text: profile.promoCardPhotoUrl1,
+    );
+    final promoCardTitle2 = TextEditingController(
+      text: profile.promoCardTitle2.isEmpty
+          ? 'ACESSÓRIOS'
+          : profile.promoCardTitle2,
+    );
+    final promoCardDescription2 = TextEditingController(
+      text: profile.promoCardDescription2.isEmpty
+          ? 'Cabos, powerbanks e carregadores pelo menor preço do bairro.'
+          : profile.promoCardDescription2,
+    );
+    final promoCardBadge2 = TextEditingController(
+      text: profile.promoCardBadge2.isEmpty
+          ? 'Menor Preço'
+          : profile.promoCardBadge2,
+    );
+    final promoCardPhotoUrl2 = TextEditingController(
+      text: profile.promoCardPhotoUrl2,
+    );
 
     final updatedProfile = await showDialog<StoreAccountProfile>(
       context: context,
@@ -120,6 +156,14 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           directorName2,
           directorRole2,
           directorPhotoUrl2,
+          promoCardTitle1,
+          promoCardDescription1,
+          promoCardBadge1,
+          promoCardPhotoUrl1,
+          promoCardTitle2,
+          promoCardDescription2,
+          promoCardBadge2,
+          promoCardPhotoUrl2,
         ],
         child: AlertDialog(
           title: const Text('Personalizar Loja e Perfil'),
@@ -254,6 +298,87 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                         ],
                       ),
                     ),
+
+                    const SizedBox(height: 14),
+                    _dialogSectionHeader('CARDS DE DESTAQUE NA ABA PRODUTOS'),
+                    const Text(
+                      'Personalize os cartões promocionais com foto e texto que aparecem no topo da aba Produtos:',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Card de Destaque 1',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkTeal,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _textField(promoCardTitle1, 'Título do Destaque 1'),
+                          _textField(
+                            promoCardDescription1,
+                            'Descrição / Subtítulo',
+                            maxLines: 2,
+                          ),
+                          _textField(promoCardBadge1, 'Etiqueta (ex: Oferta Local)'),
+                          _imageUploadField(
+                            context: dialogContext,
+                            controller: promoCardPhotoUrl1,
+                            label: 'Foto do Card 1 (Cloudinary)',
+                            folder: 'etem/destaques/${widget.ownerUid}',
+                            assetType: 'perfil',
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Card de Destaque 2',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkTeal,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _textField(promoCardTitle2, 'Título do Destaque 2'),
+                          _textField(
+                            promoCardDescription2,
+                            'Descrição / Subtítulo',
+                            maxLines: 2,
+                          ),
+                          _textField(promoCardBadge2, 'Etiqueta (ex: Menor Preço)'),
+                          _imageUploadField(
+                            context: dialogContext,
+                            controller: promoCardPhotoUrl2,
+                            label: 'Foto do Card 2 (Cloudinary)',
+                            folder: 'etem/destaques/${widget.ownerUid}',
+                            assetType: 'perfil',
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -288,6 +413,14 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     directorName2: directorName2.text.trim(),
                     directorRole2: directorRole2.text.trim(),
                     directorPhotoUrl2: directorPhotoUrl2.text.trim(),
+                    promoCardTitle1: promoCardTitle1.text.trim(),
+                    promoCardDescription1: promoCardDescription1.text.trim(),
+                    promoCardBadge1: promoCardBadge1.text.trim(),
+                    promoCardPhotoUrl1: promoCardPhotoUrl1.text.trim(),
+                    promoCardTitle2: promoCardTitle2.text.trim(),
+                    promoCardDescription2: promoCardDescription2.text.trim(),
+                    promoCardBadge2: promoCardBadge2.text.trim(),
+                    promoCardPhotoUrl2: promoCardPhotoUrl2.text.trim(),
                   ),
                 );
               },
@@ -434,6 +567,20 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     storeBannerTitle: profile.bannerTitle,
                     storeBannerDescription: profile.bannerDescription,
                     storeCategoryOrder: profile.categoryOrder,
+                    storeDirectorName1: profile.directorName1,
+                    storeDirectorRole1: profile.directorRole1,
+                    storeDirectorPhotoUrl1: profile.directorPhotoUrl1,
+                    storeDirectorName2: profile.directorName2,
+                    storeDirectorRole2: profile.directorRole2,
+                    storeDirectorPhotoUrl2: profile.directorPhotoUrl2,
+                    storePromoCardTitle1: profile.promoCardTitle1,
+                    storePromoCardDescription1: profile.promoCardDescription1,
+                    storePromoCardBadge1: profile.promoCardBadge1,
+                    storePromoCardPhotoUrl1: profile.promoCardPhotoUrl1,
+                    storePromoCardTitle2: profile.promoCardTitle2,
+                    storePromoCardDescription2: profile.promoCardDescription2,
+                    storePromoCardBadge2: profile.promoCardBadge2,
+                    storePromoCardPhotoUrl2: profile.promoCardPhotoUrl2,
                     published: product?.published ?? true,
                     sortOrder: product?.sortOrder ?? sortOrder,
                   ),

@@ -31,6 +31,14 @@ class Product {
     this.storeDirectorName2 = '',
     this.storeDirectorRole2 = '',
     this.storeDirectorPhotoUrl2 = '',
+    this.storePromoCardTitle1 = '',
+    this.storePromoCardDescription1 = '',
+    this.storePromoCardBadge1 = '',
+    this.storePromoCardPhotoUrl1 = '',
+    this.storePromoCardTitle2 = '',
+    this.storePromoCardDescription2 = '',
+    this.storePromoCardBadge2 = '',
+    this.storePromoCardPhotoUrl2 = '',
     this.published = true,
     this.sortOrder = 0,
   });
@@ -66,6 +74,14 @@ class Product {
   final String storeDirectorName2;
   final String storeDirectorRole2;
   final String storeDirectorPhotoUrl2;
+  final String storePromoCardTitle1;
+  final String storePromoCardDescription1;
+  final String storePromoCardBadge1;
+  final String storePromoCardPhotoUrl1;
+  final String storePromoCardTitle2;
+  final String storePromoCardDescription2;
+  final String storePromoCardBadge2;
+  final String storePromoCardPhotoUrl2;
   final bool published;
   final int sortOrder;
 
@@ -154,6 +170,14 @@ class Product {
       storeDirectorName2: optionalString('storeDirectorName2'),
       storeDirectorRole2: optionalString('storeDirectorRole2'),
       storeDirectorPhotoUrl2: optionalString('storeDirectorPhotoUrl2'),
+      storePromoCardTitle1: optionalString('storePromoCardTitle1'),
+      storePromoCardDescription1: optionalString('storePromoCardDescription1'),
+      storePromoCardBadge1: optionalString('storePromoCardBadge1'),
+      storePromoCardPhotoUrl1: optionalString('storePromoCardPhotoUrl1'),
+      storePromoCardTitle2: optionalString('storePromoCardTitle2'),
+      storePromoCardDescription2: optionalString('storePromoCardDescription2'),
+      storePromoCardBadge2: optionalString('storePromoCardBadge2'),
+      storePromoCardPhotoUrl2: optionalString('storePromoCardPhotoUrl2'),
       published: published as bool? ?? true,
       sortOrder: (sortOrder as num?)?.toInt() ?? 0,
     );
@@ -190,6 +214,14 @@ class Product {
     'storeDirectorName2': storeDirectorName2,
     'storeDirectorRole2': storeDirectorRole2,
     'storeDirectorPhotoUrl2': storeDirectorPhotoUrl2,
+    'storePromoCardTitle1': storePromoCardTitle1,
+    'storePromoCardDescription1': storePromoCardDescription1,
+    'storePromoCardBadge1': storePromoCardBadge1,
+    'storePromoCardPhotoUrl1': storePromoCardPhotoUrl1,
+    'storePromoCardTitle2': storePromoCardTitle2,
+    'storePromoCardDescription2': storePromoCardDescription2,
+    'storePromoCardBadge2': storePromoCardBadge2,
+    'storePromoCardPhotoUrl2': storePromoCardPhotoUrl2,
     'published': published,
     'sortOrder': sortOrder,
   };
@@ -226,6 +258,14 @@ class Product {
     String? storeDirectorName2,
     String? storeDirectorRole2,
     String? storeDirectorPhotoUrl2,
+    String? storePromoCardTitle1,
+    String? storePromoCardDescription1,
+    String? storePromoCardBadge1,
+    String? storePromoCardPhotoUrl1,
+    String? storePromoCardTitle2,
+    String? storePromoCardDescription2,
+    String? storePromoCardBadge2,
+    String? storePromoCardPhotoUrl2,
     bool? published,
     int? sortOrder,
   }) {
@@ -267,6 +307,18 @@ class Product {
       storeDirectorRole2: storeDirectorRole2 ?? this.storeDirectorRole2,
       storeDirectorPhotoUrl2:
           storeDirectorPhotoUrl2 ?? this.storeDirectorPhotoUrl2,
+      storePromoCardTitle1: storePromoCardTitle1 ?? this.storePromoCardTitle1,
+      storePromoCardDescription1:
+          storePromoCardDescription1 ?? this.storePromoCardDescription1,
+      storePromoCardBadge1: storePromoCardBadge1 ?? this.storePromoCardBadge1,
+      storePromoCardPhotoUrl1:
+          storePromoCardPhotoUrl1 ?? this.storePromoCardPhotoUrl1,
+      storePromoCardTitle2: storePromoCardTitle2 ?? this.storePromoCardTitle2,
+      storePromoCardDescription2:
+          storePromoCardDescription2 ?? this.storePromoCardDescription2,
+      storePromoCardBadge2: storePromoCardBadge2 ?? this.storePromoCardBadge2,
+      storePromoCardPhotoUrl2:
+          storePromoCardPhotoUrl2 ?? this.storePromoCardPhotoUrl2,
       published: published ?? this.published,
       sortOrder: sortOrder ?? this.sortOrder,
     );

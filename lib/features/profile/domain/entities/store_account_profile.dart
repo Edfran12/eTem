@@ -20,6 +20,14 @@ class StoreAccountProfile {
     this.directorName2 = '',
     this.directorRole2 = '',
     this.directorPhotoUrl2 = '',
+    this.promoCardTitle1 = '',
+    this.promoCardDescription1 = '',
+    this.promoCardBadge1 = '',
+    this.promoCardPhotoUrl1 = '',
+    this.promoCardTitle2 = '',
+    this.promoCardDescription2 = '',
+    this.promoCardBadge2 = '',
+    this.promoCardPhotoUrl2 = '',
   });
 
   final String name;
@@ -44,6 +52,14 @@ class StoreAccountProfile {
   final String directorName2;
   final String directorRole2;
   final String directorPhotoUrl2;
+  final String promoCardTitle1;
+  final String promoCardDescription1;
+  final String promoCardBadge1;
+  final String promoCardPhotoUrl1;
+  final String promoCardTitle2;
+  final String promoCardDescription2;
+  final String promoCardBadge2;
+  final String promoCardPhotoUrl2;
 
   factory StoreAccountProfile.fromMap(Map<String, dynamic> data) {
     String stringValue(String key) {
@@ -107,6 +123,14 @@ class StoreAccountProfile {
       directorName2: stringValue('directorName2'),
       directorRole2: stringValue('directorRole2'),
       directorPhotoUrl2: stringValue('directorPhotoUrl2'),
+      promoCardTitle1: stringValue('promoCardTitle1'),
+      promoCardDescription1: stringValue('promoCardDescription1'),
+      promoCardBadge1: stringValue('promoCardBadge1'),
+      promoCardPhotoUrl1: stringValue('promoCardPhotoUrl1'),
+      promoCardTitle2: stringValue('promoCardTitle2'),
+      promoCardDescription2: stringValue('promoCardDescription2'),
+      promoCardBadge2: stringValue('promoCardBadge2'),
+      promoCardPhotoUrl2: stringValue('promoCardPhotoUrl2'),
     );
   }
 
@@ -131,6 +155,14 @@ class StoreAccountProfile {
     String? directorName2,
     String? directorRole2,
     String? directorPhotoUrl2,
+    String? promoCardTitle1,
+    String? promoCardDescription1,
+    String? promoCardBadge1,
+    String? promoCardPhotoUrl1,
+    String? promoCardTitle2,
+    String? promoCardDescription2,
+    String? promoCardBadge2,
+    String? promoCardPhotoUrl2,
   }) => StoreAccountProfile(
     name: name ?? this.name,
     description: description ?? this.description,
@@ -152,6 +184,14 @@ class StoreAccountProfile {
     directorName2: directorName2 ?? this.directorName2,
     directorRole2: directorRole2 ?? this.directorRole2,
     directorPhotoUrl2: directorPhotoUrl2 ?? this.directorPhotoUrl2,
+    promoCardTitle1: promoCardTitle1 ?? this.promoCardTitle1,
+    promoCardDescription1: promoCardDescription1 ?? this.promoCardDescription1,
+    promoCardBadge1: promoCardBadge1 ?? this.promoCardBadge1,
+    promoCardPhotoUrl1: promoCardPhotoUrl1 ?? this.promoCardPhotoUrl1,
+    promoCardTitle2: promoCardTitle2 ?? this.promoCardTitle2,
+    promoCardDescription2: promoCardDescription2 ?? this.promoCardDescription2,
+    promoCardBadge2: promoCardBadge2 ?? this.promoCardBadge2,
+    promoCardPhotoUrl2: promoCardPhotoUrl2 ?? this.promoCardPhotoUrl2,
   );
 
   Map<String, dynamic> toMap() => {
@@ -175,5 +215,13 @@ class StoreAccountProfile {
     'directorName2': directorName2,
     'directorRole2': directorRole2,
     'directorPhotoUrl2': directorPhotoUrl2,
+    'promoCardTitle1': promoCardTitle1,
+    'promoCardDescription1': promoCardDescription1,
+    'promoCardBadge1': promoCardBadge1,
+    'promoCardPhotoUrl1': promoCardPhotoUrl1,
+    'promoCardTitle2': promoCardTitle2,
+    'promoCardDescription2': promoCardDescription2,
+    'promoCardBadge2': promoCardBadge2,
+    'promoCardPhotoUrl2': promoCardPhotoUrl2,
   };
 }

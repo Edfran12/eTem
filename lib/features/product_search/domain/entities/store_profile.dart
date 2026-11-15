@@ -26,6 +26,14 @@ class StoreProfile {
     this.directorName2 = '',
     this.directorRole2 = '',
     this.directorPhotoUrl2 = '',
+    this.promoCardTitle1 = '',
+    this.promoCardDescription1 = '',
+    this.promoCardBadge1 = '',
+    this.promoCardPhotoUrl1 = '',
+    this.promoCardTitle2 = '',
+    this.promoCardDescription2 = '',
+    this.promoCardBadge2 = '',
+    this.promoCardPhotoUrl2 = '',
   });
 
   final String name;
@@ -52,6 +60,14 @@ class StoreProfile {
   final String directorName2;
   final String directorRole2;
   final String directorPhotoUrl2;
+  final String promoCardTitle1;
+  final String promoCardDescription1;
+  final String promoCardBadge1;
+  final String promoCardPhotoUrl1;
+  final String promoCardTitle2;
+  final String promoCardDescription2;
+  final String promoCardBadge2;
+  final String promoCardPhotoUrl2;
 
   List<String> get categories {
     final cats = products.map((p) => p.category).toSet();
@@ -114,6 +130,14 @@ class StoreProfile {
         directorName2: d.storeDirectorName2,
         directorRole2: d.storeDirectorRole2,
         directorPhotoUrl2: d.storeDirectorPhotoUrl2,
+        promoCardTitle1: d.storePromoCardTitle1,
+        promoCardDescription1: d.storePromoCardDescription1,
+        promoCardBadge1: d.storePromoCardBadge1,
+        promoCardPhotoUrl1: d.storePromoCardPhotoUrl1,
+        promoCardTitle2: d.storePromoCardTitle2,
+        promoCardDescription2: d.storePromoCardDescription2,
+        promoCardBadge2: d.storePromoCardBadge2,
+        promoCardPhotoUrl2: d.storePromoCardPhotoUrl2,
     );
   }).toList()
     ..sort((a, b) => a.distanceInKm.compareTo(b.distanceInKm));
@@ -144,6 +168,14 @@ StoreProfile copyWith({
   String? directorName2,
   String? directorRole2,
   String? directorPhotoUrl2,
+  String? promoCardTitle1,
+  String? promoCardDescription1,
+  String? promoCardBadge1,
+  String? promoCardPhotoUrl1,
+  String? promoCardTitle2,
+  String? promoCardDescription2,
+  String? promoCardBadge2,
+  String? promoCardPhotoUrl2,
 }) {
   return StoreProfile(
     name: name ?? this.name,
@@ -170,6 +202,14 @@ StoreProfile copyWith({
     directorName2: directorName2 ?? this.directorName2,
     directorRole2: directorRole2 ?? this.directorRole2,
     directorPhotoUrl2: directorPhotoUrl2 ?? this.directorPhotoUrl2,
+    promoCardTitle1: promoCardTitle1 ?? this.promoCardTitle1,
+    promoCardDescription1: promoCardDescription1 ?? this.promoCardDescription1,
+    promoCardBadge1: promoCardBadge1 ?? this.promoCardBadge1,
+    promoCardPhotoUrl1: promoCardPhotoUrl1 ?? this.promoCardPhotoUrl1,
+    promoCardTitle2: promoCardTitle2 ?? this.promoCardTitle2,
+    promoCardDescription2: promoCardDescription2 ?? this.promoCardDescription2,
+    promoCardBadge2: promoCardBadge2 ?? this.promoCardBadge2,
+    promoCardPhotoUrl2: promoCardPhotoUrl2 ?? this.promoCardPhotoUrl2,
   );
 }
 }
