@@ -45,6 +45,7 @@ Fortalecer o comércio local por meio da tecnologia, ampliando a presença digit
 
 ## Documentação Técnica Adicional
 
+- [Modelagem e Arquitetura de Dados](README_DATA_MODEL.md): Estrutura de coleções Firestore, entidades de domínio, desnormalização e organização da loja em 3 abas.
 - [Arquitetura de Mídia e Integração Cloudinary](README_MEDIA.md): Estrutura de pastas, segurança multi-tenant, upload unsigned e galeria paginada de imagens.
 
 O código Flutter segue uma organização por funcionalidade, com recursos globais compartilhados em `core/`:
