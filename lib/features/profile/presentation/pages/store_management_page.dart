@@ -342,10 +342,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           title: Text(product == null ? 'Publicar produto' : 'Editar produto'),
           content: Form(
             key: _productFormKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            child: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   _textField(name, 'Nome do produto', required: true),
                   _textField(category, 'Categoria', required: true),
                   _textField(description, 'Descrição', maxLines: 3),
@@ -385,6 +387,7 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     assetType: 'produto',
                   ),
                 ],
+                ),
               ),
             ),
           ),
@@ -1046,16 +1049,6 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                               ),
                             ],
                           ),
-                        // Campo técnico oculto para manter sincronização com controller e testes
-                        Offstage(
-                          offstage: true,
-                          child: _textField(
-                            controller,
-                            'URL da imagem',
-                            keyboardType: TextInputType.url,
-                            isUrl: true,
-                          ),
-                        ),
                       ],
                     ),
                   ),

@@ -1010,19 +1010,11 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                             ),
                           ],
                         ),
-                      // URL escondida do usuário (não precisa digitar link)
-                      Offstage(
-                        offstage: true,
-                        child: TextFormField(
-                          controller: controller,
-                          keyboardType: TextInputType.url,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
+                ],
+              );
           },
         );
       },
@@ -1036,20 +1028,23 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Editar Destaque da Vitrine'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: title,
-              decoration: const InputDecoration(labelText: 'Título do Destaque', border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: desc,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Descrição do Destaque', border: OutlineInputBorder()),
-            ),
-          ],
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: title,
+                decoration: const InputDecoration(labelText: 'Título do Destaque', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: desc,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Descrição do Destaque', border: OutlineInputBorder()),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -1084,12 +1079,15 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('História da Loja'),
-        content: TextField(
-          controller: story,
-          maxLines: 5,
-          decoration: const InputDecoration(
-            labelText: 'Conte a história e diferenciais da sua loja',
-            border: OutlineInputBorder(),
+        content: SizedBox(
+          width: 400,
+          child: TextField(
+            controller: story,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              labelText: 'Conte a história e diferenciais da sua loja',
+              border: OutlineInputBorder(),
+            ),
           ),
         ),
         actions: [
