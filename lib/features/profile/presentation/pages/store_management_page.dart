@@ -762,11 +762,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
     required String folder,
     required String assetType,
     required void Function(bool) setLoading,
+    ImageSource source = ImageSource.gallery,
   }) async {
     try {
       final picker = ImagePicker();
       final pickedFile = await picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 1600,
         maxHeight: 1600,
         imageQuality: 85,
@@ -839,6 +840,20 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           animation: controller,
           builder: (context, _) {
             final hasImage = controller.text.trim().isNotEmpty;
+
+            void pickFromSource(ImageSource source) {
+              _uploadImageToCloudinary(
+                context: context,
+                controller: controller,
+                folder: folder,
+                assetType: assetType,
+                source: source,
+                setLoading: (loading) {
+                  setFieldState(() => isUploading = loading);
+                },
+              );
+            }
+
             return Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: Column(
@@ -876,7 +891,7 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                               children: [
                                 Image.network(
                                   controller.text.trim(),
-                                  height: 120,
+                                  height: 130,
                                   width: double.infinity,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) => Container(
@@ -889,6 +904,41 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                                     ),
                                   ),
                                 ),
+                                Positioned(
+                                  bottom: 8,
+                                  left: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.65,
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.cloud_done_rounded,
+                                          size: 13,
+                                          color: Color(0xFF4ADE80),
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Cloudinary',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                                 Padding(
                                   padding: const EdgeInsets.all(6),
                                   child: InkWell(
@@ -897,7 +947,7 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                                       setFieldState(() {});
                                     },
                                     child: Container(
-                                      padding: const EdgeInsets.all(4),
+                                      padding: const EdgeInsets.all(5),
                                       decoration: const BoxDecoration(
                                         color: Colors.black54,
                                         shape: BoxShape.circle,
@@ -917,7 +967,7 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                         ],
                         if (isUploading)
                           const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
+                            padding: EdgeInsets.symmetric(vertical: 10),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -945,30 +995,38 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                             children: [
                               Expanded(
                                 child: FilledButton.tonalIcon(
-                                  onPressed: () => _uploadImageToCloudinary(
-                                    context: context,
-                                    controller: controller,
-                                    folder: folder,
-                                    assetType: assetType,
-                                    setLoading: (loading) {
-                                      setFieldState(() => isUploading = loading);
-                                    },
+                                  onPressed: () => pickFromSource(
+                                    ImageSource.gallery,
                                   ),
                                   icon: const Icon(
-                                    Icons.add_photo_alternate_rounded,
-                                    size: 18,
+                                    Icons.photo_library_outlined,
+                                    size: 17,
                                   ),
                                   label: Text(
-                                    hasImage
-                                        ? 'Trocar Imagem'
-                                        : 'Escolher da Galeria',
+                                    hasImage ? 'Trocar Foto' : 'Galeria',
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => pickFromSource(
+                                    ImageSource.camera,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.photo_camera_outlined,
+                                    size: 17,
+                                  ),
+                                  label: const Text(
+                                    'Câmera',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
                               IconButton.outlined(
-                                tooltip: 'Ver fotos salvas no Cloudinary',
+                                tooltip: 'Minhas fotos salvas no Cloudinary',
                                 icon: const Icon(
                                   Icons.cloud_queue_rounded,
                                   size: 20,
@@ -988,12 +1046,15 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                               ),
                             ],
                           ),
-                        const SizedBox(height: 8),
-                        _textField(
-                          controller,
-                          'URL da imagem (preenchida automaticamente)',
-                          keyboardType: TextInputType.url,
-                          isUrl: true,
+                        // Campo técnico oculto para manter sincronização com controller e testes
+                        Offstage(
+                          offstage: true,
+                          child: _textField(
+                            controller,
+                            'URL da imagem',
+                            keyboardType: TextInputType.url,
+                            isUrl: true,
+                          ),
                         ),
                       ],
                     ),

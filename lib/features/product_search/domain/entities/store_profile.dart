@@ -114,8 +114,62 @@ class StoreProfile {
         directorName2: d.storeDirectorName2,
         directorRole2: d.storeDirectorRole2,
         directorPhotoUrl2: d.storeDirectorPhotoUrl2,
-      );
-    }).toList()
-      ..sort((a, b) => a.distanceInKm.compareTo(b.distanceInKm));
-  }
+    );
+  }).toList()
+    ..sort((a, b) => a.distanceInKm.compareTo(b.distanceInKm));
+}
+
+StoreProfile copyWith({
+  String? name,
+  List<Product>? products,
+  String? neighborhood,
+  String? city,
+  double? distanceInKm,
+  bool? hasDistance,
+  String? description,
+  String? storeStory,
+  String? phone,
+  String? address,
+  String? logoUrl,
+  String? ownerUid,
+  int? primaryColorValue,
+  int? secondaryColorValue,
+  String? bannerTitle,
+  String? bannerDescription,
+  List<String>? categoryOrder,
+  List<String>? featuredProductIds,
+  String? directorName1,
+  String? directorRole1,
+  String? directorPhotoUrl1,
+  String? directorName2,
+  String? directorRole2,
+  String? directorPhotoUrl2,
+}) {
+  return StoreProfile(
+    name: name ?? this.name,
+    products: products ?? this.products,
+    neighborhood: neighborhood ?? this.neighborhood,
+    city: city ?? this.city,
+    distanceInKm: distanceInKm ?? this.distanceInKm,
+    hasDistance: hasDistance ?? this.hasDistance,
+    description: description ?? this.description,
+    storeStory: storeStory ?? this.storeStory,
+    phone: phone ?? this.phone,
+    address: address ?? this.address,
+    logoUrl: logoUrl ?? this.logoUrl,
+    ownerUid: ownerUid ?? this.ownerUid,
+    primaryColorValue: primaryColorValue ?? this.primaryColorValue,
+    secondaryColorValue: secondaryColorValue ?? this.secondaryColorValue,
+    bannerTitle: bannerTitle ?? this.bannerTitle,
+    bannerDescription: bannerDescription ?? this.bannerDescription,
+    categoryOrder: categoryOrder ?? this.categoryOrder,
+    featuredProductIds: featuredProductIds ?? this.featuredProductIds,
+    directorName1: directorName1 ?? this.directorName1,
+    directorRole1: directorRole1 ?? this.directorRole1,
+    directorPhotoUrl1: directorPhotoUrl1 ?? this.directorPhotoUrl1,
+    directorName2: directorName2 ?? this.directorName2,
+    directorRole2: directorRole2 ?? this.directorRole2,
+    directorPhotoUrl2: directorPhotoUrl2 ?? this.directorPhotoUrl2,
+  );
+}
 }

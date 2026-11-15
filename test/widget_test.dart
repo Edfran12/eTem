@@ -220,6 +220,53 @@ void main() {
     expect(find.text('Gerente Geral'), findsOneWidget);
   });
 
+  testWidgets(
+    'merchant store profile displays in-place edit options and visual non-url upload',
+    (WidgetTester tester) async {
+      final repository = _FakeStoreRepository()
+        ..products.add(
+          const Product(
+            id: 'prod-1',
+            ownerUid: 'merchant-uid',
+            name: 'Tênis Esportivo',
+            store: 'Loja Exemplo',
+            category: 'Calçados',
+            neighborhood: 'Centro',
+            distanceInKm: 0,
+            oldPrice: '',
+            price: 'R\$ 99,90',
+            discount: 0,
+            city: 'Feira de Santana',
+          ),
+        );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StorefrontPreviewPage(
+            ownerUid: 'merchant-uid',
+            accountName: 'Loja Exemplo',
+            repository: repository,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verifica exibição do produto na vitrine com botão + Foto direto
+      expect(find.text('Tênis Esportivo'), findsOneWidget);
+      expect(find.text('+ Foto'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_rounded), findsAtLeastNWidgets(1));
+
+      // Ao tocar em + Foto, abre o seletor visual de imagem Cloudinary sem exigir URL
+      await tester.tap(find.text('+ Foto'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Foto de Tênis Esportivo'), findsOneWidget);
+      expect(find.text('Escolher da Galeria'), findsOneWidget);
+      expect(find.text('Tirar Foto com a Câmera'), findsOneWidget);
+      expect(find.text('Minhas Fotos no Cloudinary'), findsOneWidget);
+    },
+  );
+
   testWidgets('merchant can hide a product without deleting it', (
     WidgetTester tester,
   ) async {
@@ -843,6 +890,10 @@ class _FakeStoreRepository implements StoreManagementRepository {
 
   @override
   Future<StoreAccountProfile?> getProfile(String ownerUid) async => profile;
+
+  @override
+  Stream<StoreAccountProfile?> watchProfile(String ownerUid) =>
+      Stream.value(profile);
 
   @override
   Stream<List<Product>> watchProductsForOwner(String ownerUid) =>

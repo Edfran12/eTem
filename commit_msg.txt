@@ -1,0 +1,1 @@
+feat: edicao visual Cloudinary e sincronizacao no perfil da loja

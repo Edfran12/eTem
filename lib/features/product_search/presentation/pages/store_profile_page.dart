@@ -1,11 +1,18 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../media/data/repositories/media_asset_repository.dart';
+import '../../../media/domain/entities/media_asset.dart';
+import '../../../media/presentation/widgets/media_gallery_dialog.dart';
+import '../../data/datasources/cloudinary_image_uploader.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
 import '../../../profile/data/repositories/store_repository.dart';
+import '../../../profile/domain/entities/store_account_profile.dart';
 import '../../../profile/presentation/pages/store_management_page.dart';
 import 'product_detail_page.dart';
 
@@ -35,6 +42,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   String _selectedCategory = 'Todos';
   StoreManagementRepository? _repository;
   Stream<List<Product>>? _storeProductsStream;
+  late StoreProfile _currentStore;
+  StreamSubscription<StoreAccountProfile?>? _profileSubscription;
 
   final List<String> _sortOptions = [
     'Popularidade',
@@ -44,8 +53,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   int _sortIndex = 0;
 
   String get _currentSortLabel => _sortOptions[_sortIndex];
-  Color get _primaryColor => Color(widget.store.primaryColorValue);
-  Color get _secondaryColor => Color(widget.store.secondaryColorValue);
+  Color get _primaryColor => Color(_currentStore.primaryColorValue);
+  Color get _secondaryColor => Color(_currentStore.secondaryColorValue);
   Color get _secondaryTextColor => _secondaryColor.computeLuminance() > 0.5
       ? AppColors.textDark
       : _secondaryColor;
@@ -62,41 +71,114 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   @override
   void initState() {
     super.initState();
+    _currentStore = widget.store;
     if (widget.repository != null) {
       _repository = widget.repository;
-      if (widget.store.ownerUid.isNotEmpty) {
-        _storeProductsStream = widget.repository!.watchPublishedProductsForOwner(
-          widget.store.ownerUid,
-        );
-      }
     } else if (widget.store.ownerUid.isNotEmpty) {
       try {
-        final repo = StoreRepository();
-        _repository = repo;
-        _storeProductsStream = repo.watchPublishedProductsForOwner(
-          widget.store.ownerUid,
-        );
+        _repository = StoreRepository();
       } catch (_) {
         // Firebase not initialized in tests or offline
       }
     }
+
+    if (_repository != null && widget.store.ownerUid.isNotEmpty) {
+      _storeProductsStream = _repository!.watchPublishedProductsForOwner(
+        widget.store.ownerUid,
+      );
+      try {
+        _profileSubscription = _repository!
+            .watchProfile(widget.store.ownerUid)
+            .listen((profile) {
+          if (profile != null && mounted) {
+            setState(() {
+              _currentStore = _currentStore.copyWith(
+                name: profile.name,
+                neighborhood: profile.neighborhood,
+                city: profile.city,
+                description: profile.description,
+                storeStory: profile.storeStory,
+                phone: profile.phone,
+                address: profile.address,
+                logoUrl: profile.logoUrl,
+                primaryColorValue: profile.primaryColorValue,
+                secondaryColorValue: profile.secondaryColorValue,
+                bannerTitle: profile.bannerTitle,
+                bannerDescription: profile.bannerDescription,
+                categoryOrder: profile.categoryOrder,
+                featuredProductIds: profile.featuredProductIds,
+                directorName1: profile.directorName1,
+                directorRole1: profile.directorRole1,
+                directorPhotoUrl1: profile.directorPhotoUrl1,
+                directorName2: profile.directorName2,
+                directorRole2: profile.directorRole2,
+                directorPhotoUrl2: profile.directorPhotoUrl2,
+              );
+            });
+          }
+        });
+      } catch (_) {}
+    }
   }
 
-  void _openStoreManagement() {
+  @override
+  void dispose() {
+    _profileSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reloadStoreProfile() async {
+    if (_repository == null || _currentStore.ownerUid.isEmpty) return;
+    try {
+      final updated = await _repository!.getProfile(_currentStore.ownerUid);
+      if (updated != null && mounted) {
+        setState(() {
+          _currentStore = _currentStore.copyWith(
+            name: updated.name,
+            neighborhood: updated.neighborhood,
+            city: updated.city,
+            description: updated.description,
+            storeStory: updated.storeStory,
+            phone: updated.phone,
+            address: updated.address,
+            logoUrl: updated.logoUrl,
+            primaryColorValue: updated.primaryColorValue,
+            secondaryColorValue: updated.secondaryColorValue,
+            bannerTitle: updated.bannerTitle,
+            bannerDescription: updated.bannerDescription,
+            categoryOrder: updated.categoryOrder,
+            featuredProductIds: updated.featuredProductIds,
+            directorName1: updated.directorName1,
+            directorRole1: updated.directorRole1,
+            directorPhotoUrl1: updated.directorPhotoUrl1,
+            directorName2: updated.directorName2,
+            directorRole2: updated.directorRole2,
+            directorPhotoUrl2: updated.directorPhotoUrl2,
+          );
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openStoreManagement() async {
     if (widget.onEditProfile != null) {
       widget.onEditProfile!();
+      await _reloadStoreProfile();
       return;
     }
-    if (widget.store.ownerUid.isNotEmpty) {
-      Navigator.of(context).push(
+    if (_currentStore.ownerUid.isNotEmpty) {
+      await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => StoreManagementPage(
-            ownerUid: widget.store.ownerUid,
-            accountName: widget.store.name,
+            ownerUid: _currentStore.ownerUid,
+            accountName: _currentStore.name,
             repository: _repository,
           ),
         ),
       );
+      if (mounted) {
+        await _reloadStoreProfile();
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -112,6 +194,925 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     });
   }
 
+  Future<String?> _uploadImageToCloudinary({
+    required BuildContext context,
+    required String folder,
+    required String assetType,
+    ImageSource source = ImageSource.gallery,
+  }) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (picked == null) return null;
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(width: 12),
+                Text('Enviando imagem para o Cloudinary...'),
+              ],
+            ),
+            duration: Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+
+      final bytes = await picked.readAsBytes();
+      final result = await CloudinaryImageUploader.upload(
+        bytes: bytes,
+        fileName: picked.name,
+        folder: folder,
+        tags: [assetType, 'userId_${_currentStore.ownerUid}'],
+      );
+
+      try {
+        await MediaAssetRepository.saveAsset(
+          MediaAsset(
+            id: '',
+            imageUrl: result.secureUrl,
+            publicId: result.publicId,
+            userId: _currentStore.ownerUid,
+            type: assetType,
+            createdAt: DateTime.now(),
+            fileName: picked.name,
+          ),
+        );
+      } catch (_) {}
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Foto enviada para o Cloudinary com sucesso!'),
+            duration: Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+
+      return result.secureUrl;
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erro no upload para Cloudinary: $e'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<String?> _pickImageSource({
+    required String title,
+    required String folder,
+    required String assetType,
+  }) async {
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Upload direto para o Cloudinary (sem precisar digitar link):',
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.photo_library_rounded,
+                    color: Color(0xFF0284C7),
+                  ),
+                ),
+                title: const Text('Escolher da Galeria',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Fotos salvas no seu aparelho'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final url = await _uploadImageToCloudinary(
+                    context: context,
+                    folder: folder,
+                    assetType: assetType,
+                    source: ImageSource.gallery,
+                  );
+                  if (url != null && mounted) {
+                    Navigator.maybePop(context, url);
+                  }
+                },
+              ),
+              const SizedBox(height: 6),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.photo_camera_rounded,
+                    color: Color(0xFF16A34A),
+                  ),
+                ),
+                title: const Text('Tirar Foto com a Câmera',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Tirar foto na hora'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final url = await _uploadImageToCloudinary(
+                    context: context,
+                    folder: folder,
+                    assetType: assetType,
+                    source: ImageSource.camera,
+                  );
+                  if (url != null && mounted) {
+                    Navigator.maybePop(context, url);
+                  }
+                },
+              ),
+              const SizedBox(height: 6),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3E8FF),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.cloud_queue_rounded,
+                    color: Color(0xFF7C3AED),
+                  ),
+                ),
+                title: const Text('Minhas Fotos no Cloudinary',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Escolher foto enviada anteriormente'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final selected = await MediaGalleryDialog.show(
+                    context,
+                    userId: _currentStore.ownerUid,
+                    initialType: assetType,
+                  );
+                  if (selected != null && selected.isNotEmpty && mounted) {
+                    Navigator.maybePop(context, selected);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changeStoreLogo() async {
+    final newUrl = await _pickImageSource(
+      title: 'Logotipo da Loja',
+      folder: 'etem/perfis/${_currentStore.ownerUid}',
+      assetType: 'perfil',
+    );
+    if (newUrl == null || newUrl.isEmpty) return;
+
+    setState(() {
+      _currentStore = _currentStore.copyWith(logoUrl: newUrl);
+    });
+
+    if (_repository != null && _currentStore.ownerUid.isNotEmpty) {
+      try {
+        final profile = await _repository!.getProfile(_currentStore.ownerUid);
+        if (profile != null) {
+          await _repository!.saveProfile(
+            ownerUid: _currentStore.ownerUid,
+            profile: profile.copyWith(logoUrl: newUrl),
+          );
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _quickUploadProductImage(Product product) async {
+    final newUrl = await _pickImageSource(
+      title: 'Foto de ${product.name}',
+      folder: 'etem/produtos/${_currentStore.ownerUid}',
+      assetType: 'produto',
+    );
+    if (newUrl == null || newUrl.isEmpty) return;
+
+    if (_repository != null) {
+      try {
+        await _repository!.saveProduct(
+          product.copyWith(imageUrl: newUrl),
+          productId: product.id,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Foto de "${product.name}" atualizada!'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Não foi possível salvar produto: $e')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _changeDirectorPhoto(int directorNumber) async {
+    final title = directorNumber == 1
+        ? 'Foto de ${_currentStore.directorName1.isNotEmpty ? _currentStore.directorName1 : "Responsável 1"}'
+        : 'Foto de ${_currentStore.directorName2.isNotEmpty ? _currentStore.directorName2 : "Responsável 2"}';
+    final newUrl = await _pickImageSource(
+      title: title,
+      folder: 'etem/diretores/${_currentStore.ownerUid}',
+      assetType: 'perfil',
+    );
+    if (newUrl == null || newUrl.isEmpty) return;
+
+    setState(() {
+      _currentStore = directorNumber == 1
+          ? _currentStore.copyWith(directorPhotoUrl1: newUrl)
+          : _currentStore.copyWith(directorPhotoUrl2: newUrl);
+    });
+
+    if (_repository != null && _currentStore.ownerUid.isNotEmpty) {
+      try {
+        final profile = await _repository!.getProfile(_currentStore.ownerUid);
+        if (profile != null) {
+          final updated = directorNumber == 1
+              ? profile.copyWith(directorPhotoUrl1: newUrl)
+              : profile.copyWith(directorPhotoUrl2: newUrl);
+          await _repository!.saveProfile(
+            ownerUid: _currentStore.ownerUid,
+            profile: updated,
+          );
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _toggleProductFeatured(String productId) async {
+    final list = [..._currentStore.featuredProductIds];
+    final isFeatured = list.contains(productId);
+    if (isFeatured) {
+      list.remove(productId);
+    } else {
+      list.add(productId);
+    }
+    setState(() {
+      _currentStore = _currentStore.copyWith(featuredProductIds: list);
+    });
+    if (_repository != null && _currentStore.ownerUid.isNotEmpty) {
+      try {
+        final profile = await _repository!.getProfile(_currentStore.ownerUid);
+        if (profile != null) {
+          await _repository!.saveProfile(
+            ownerUid: _currentStore.ownerUid,
+            profile: profile.copyWith(featuredProductIds: list),
+          );
+        }
+      } catch (_) {}
+    }
+  }
+
+  void _openProductActions(Product product) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      color: const Color(0xFFF1F5F9),
+                      child: product.imageUrl.isNotEmpty
+                          ? Image.network(product.imageUrl, fit: BoxFit.cover)
+                          : const Icon(Icons.shopping_bag_outlined, color: AppColors.textMuted),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.name,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          product.price,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.add_a_photo_outlined, color: AppColors.primaryGreen),
+                ),
+                title: const Text('Trocar Foto no Cloudinary', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Envie foto direto da galeria ou câmera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _quickUploadProductImage(product);
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.edit_outlined, color: Color(0xFF0284C7)),
+                ),
+                title: const Text('Editar Dados do Produto', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Nome, categoria, preço e detalhes'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openProductEditor(product);
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    _currentStore.featuredProductIds.contains(product.id)
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: const Color(0xFFD97706),
+                  ),
+                ),
+                title: Text(
+                  _currentStore.featuredProductIds.contains(product.id)
+                      ? 'Remover dos Destaques'
+                      : 'Colocar em Destaque na Vitrine',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('Aparece no carrossel de destaques da vitrine'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await _toggleProductFeatured(product.id);
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.compare_arrows_rounded, color: AppColors.darkTeal),
+                ),
+                title: const Text('Comparador eTem (Visão do Cliente)', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Veja a comparação de preços no bairro'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openCompareModal(product);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openProductEditor(Product? product) async {
+    final name = TextEditingController(text: product?.name ?? '');
+    final category = TextEditingController(text: product?.category ?? '');
+    final description = TextEditingController(text: product?.description ?? '');
+    final price = TextEditingController(text: product?.price.replaceAll('R\$', '').trim() ?? '');
+    final oldPrice = TextEditingController(text: product?.oldPrice.replaceAll('R\$', '').trim() ?? '');
+    final imageUrl = TextEditingController(text: product?.imageUrl ?? '');
+
+    final formKey = GlobalKey<FormState>();
+
+    final updatedProduct = await showDialog<Product>(
+      context: context,
+      builder: (dialogCtx) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(product == null ? 'Publicar Novo Produto' : 'Editar Produto'),
+          content: Form(
+            key: formKey,
+            child: SizedBox(
+              width: 400,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      controller: name,
+                      decoration: const InputDecoration(labelText: 'Nome do produto', border: OutlineInputBorder()),
+                      validator: (v) => v == null || v.trim().isEmpty ? 'Campo obrigatório' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: category,
+                      decoration: const InputDecoration(labelText: 'Categoria (ex: Calçados, Roupas)', border: OutlineInputBorder()),
+                      validator: (v) => v == null || v.trim().isEmpty ? 'Campo obrigatório' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: price,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: const InputDecoration(labelText: 'Preço (ex: 49,90)', border: OutlineInputBorder()),
+                            validator: (v) => v == null || v.trim().isEmpty ? 'Obrigatório' : null,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: oldPrice,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: const InputDecoration(labelText: 'Preço Antigo', border: OutlineInputBorder()),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _profileImageUploadField(
+                      context: dialogCtx,
+                      controller: imageUrl,
+                      label: 'Foto do Produto (Cloudinary)',
+                      folder: 'etem/produtos/${_currentStore.ownerUid}',
+                      assetType: 'produto',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                final cleanPrice = price.text.trim().replaceAll('R\$', '').trim();
+                final cleanOldPrice = oldPrice.text.trim().replaceAll('R\$', '').trim();
+                final cur = double.tryParse(cleanPrice.replaceAll(',', '.'));
+                final old = double.tryParse(cleanOldPrice.replaceAll(',', '.'));
+                final discount = (old != null && cur != null && old > cur)
+                    ? ((old - cur) / old * 100).round()
+                    : 0;
+
+                Navigator.pop(
+                  dialogCtx,
+                  Product(
+                    id: product?.id ?? '',
+                    ownerUid: _currentStore.ownerUid,
+                    name: name.text.trim(),
+                    store: _currentStore.name,
+                    category: category.text.trim(),
+                    neighborhood: _currentStore.neighborhood,
+                    distanceInKm: _currentStore.distanceInKm,
+                    hasDistance: _currentStore.hasDistance,
+                    oldPrice: cleanOldPrice.isEmpty ? '' : 'R\$ $cleanOldPrice',
+                    price: 'R\$ $cleanPrice',
+                    discount: discount,
+                    city: _currentStore.city,
+                    description: description.text.trim(),
+                    imageUrl: imageUrl.text.trim(),
+                    storePhone: _currentStore.phone,
+                    storeAddress: _currentStore.address,
+                    storeDescription: _currentStore.description,
+                    storeStory: _currentStore.storeStory,
+                    storeLogoUrl: _currentStore.logoUrl,
+                    storePrimaryColorValue: _currentStore.primaryColorValue,
+                    storeSecondaryColorValue: _currentStore.secondaryColorValue,
+                    storeBannerTitle: _currentStore.bannerTitle,
+                    storeBannerDescription: _currentStore.bannerDescription,
+                    storeCategoryOrder: _currentStore.categoryOrder,
+                    storeFeaturedProductIds: _currentStore.featuredProductIds,
+                    published: product?.published ?? true,
+                    sortOrder: product?.sortOrder ?? 0,
+                  ),
+                );
+              },
+              child: const Text('Salvar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (updatedProduct == null || _repository == null) return;
+    try {
+      await _repository!.saveProduct(
+        updatedProduct,
+        productId: product?.id,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(product == null ? 'Produto publicado!' : 'Produto salvo!'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao salvar produto: $e')),
+        );
+      }
+    }
+  }
+
+  Widget _profileImageUploadField({
+    required BuildContext context,
+    required TextEditingController controller,
+    required String label,
+    required String folder,
+    required String assetType,
+  }) {
+    return StatefulBuilder(
+      builder: (context, setFieldState) {
+        bool isUploading = false;
+
+        return AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            final hasImage = controller.text.trim().isNotEmpty;
+
+            void pickFrom(ImageSource source) async {
+              setFieldState(() => isUploading = true);
+              final url = await _uploadImageToCloudinary(
+                context: context,
+                folder: folder,
+                assetType: assetType,
+                source: source,
+              );
+              if (url != null) {
+                controller.text = url;
+              }
+              setFieldState(() => isUploading = false);
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: hasImage ? AppColors.primaryGreen : const Color(0xFFE2E8F0),
+                      width: hasImage ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      if (hasImage) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Stack(
+                            alignment: Alignment.topRight,
+                            children: [
+                              Image.network(
+                                controller.text.trim(),
+                                height: 120,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  height: 80,
+                                  color: const Color(0xFFE2E8F0),
+                                  alignment: Alignment.center,
+                                  child: const Icon(Icons.broken_image_rounded, color: Color(0xFF94A3B8)),
+                                ),
+                              ),
+                              Positioned(
+                                bottom: 6,
+                                left: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.65),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.cloud_done_rounded, size: 12, color: Color(0xFF4ADE80)),
+                                      SizedBox(width: 4),
+                                      Text('Cloudinary', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: InkWell(
+                                  onTap: () {
+                                    controller.clear();
+                                    setFieldState(() {});
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.close_rounded, size: 16, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (isUploading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                'Enviando para o Cloudinary...',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.tonalIcon(
+                                onPressed: () => pickFrom(ImageSource.gallery),
+                                icon: const Icon(Icons.photo_library_outlined, size: 16),
+                                label: Text(hasImage ? 'Trocar Foto' : 'Galeria', style: const TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => pickFrom(ImageSource.camera),
+                                icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                                label: const Text('Câmera', style: TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton.outlined(
+                              tooltip: 'Minhas Fotos no Cloudinary',
+                              icon: const Icon(Icons.cloud_queue_rounded, size: 19),
+                              onPressed: () async {
+                                final selected = await MediaGalleryDialog.show(
+                                  context,
+                                  userId: _currentStore.ownerUid,
+                                  initialType: assetType,
+                                );
+                                if (selected != null && selected.isNotEmpty) {
+                                  controller.text = selected;
+                                  setFieldState(() {});
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      // URL escondida do usuário (não precisa digitar link)
+                      Offstage(
+                        offstage: true,
+                        child: TextFormField(
+                          controller: controller,
+                          keyboardType: TextInputType.url,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _openBannerEditor() async {
+    final title = TextEditingController(text: _currentStore.bannerTitle);
+    final desc = TextEditingController(text: _currentStore.bannerDescription);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Editar Destaque da Vitrine'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: title,
+              decoration: const InputDecoration(labelText: 'Título do Destaque', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: desc,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Descrição do Destaque', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    if (saved == true && _repository != null && _currentStore.ownerUid.isNotEmpty) {
+      final updated = _currentStore.copyWith(
+        bannerTitle: title.text.trim(),
+        bannerDescription: desc.text.trim(),
+      );
+      setState(() => _currentStore = updated);
+      try {
+        final profile = await _repository!.getProfile(_currentStore.ownerUid);
+        if (profile != null) {
+          await _repository!.saveProfile(
+            ownerUid: _currentStore.ownerUid,
+            profile: profile.copyWith(
+              bannerTitle: title.text.trim(),
+              bannerDescription: desc.text.trim(),
+            ),
+          );
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _openStoreStoryEditor() async {
+    final story = TextEditingController(text: _currentStore.storeStory);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('História da Loja'),
+        content: TextField(
+          controller: story,
+          maxLines: 5,
+          decoration: const InputDecoration(
+            labelText: 'Conte a história e diferenciais da sua loja',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    if (saved == true && _repository != null && _currentStore.ownerUid.isNotEmpty) {
+      final updated = _currentStore.copyWith(storeStory: story.text.trim());
+      setState(() => _currentStore = updated);
+      try {
+        final profile = await _repository!.getProfile(_currentStore.ownerUid);
+        if (profile != null) {
+          await _repository!.saveProfile(
+            ownerUid: _currentStore.ownerUid,
+            profile: profile.copyWith(storeStory: story.text.trim()),
+          );
+        }
+      } catch (_) {}
+    }
+  }
+
   void _toggleFollow() {
     setState(() {
       _isFollowing = !_isFollowing;
@@ -121,8 +1122,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       SnackBar(
         content: Text(
           _isFollowing
-              ? 'Você agora segue ${widget.store.name} e receberá notificações de promoções!'
-              : 'Você deixou de seguir ${widget.store.name}.',
+              ? 'Você agora segue ${_currentStore.name} e receberá notificações de promoções!'
+              : 'Você deixou de seguir ${_currentStore.name}.',
         ),
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
@@ -207,7 +1208,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${widget.store.name} (Esta loja)',
+                          '${_currentStore.name} (Esta loja)',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
@@ -216,8 +1217,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          widget.store.hasDistance
-                              ? '${widget.store.distanceInKm.toStringAsFixed(1)} km • Melhor preço perto de você'
+                          _currentStore.hasDistance
+                              ? '${_currentStore.distanceInKm.toStringAsFixed(1)} km • Melhor preço perto de você'
                               : 'Preço disponível na loja',
                           style: const TextStyle(
                             fontSize: 11,
@@ -351,7 +1352,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final store = widget.store;
+    final store = _currentStore;
     final initials = _getStoreInitials(store.name);
 
     return Scaffold(
@@ -477,42 +1478,75 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         Expanded(
                           child: Row(
                             children: [
-                              // Avatar estilizado
-                              Container(
-                                width: 52,
-                                height: 52,
-                                clipBehavior: Clip.antiAlias,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(18),
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      AppColors.darkTeal,
-                                      Color(0xFF0F4C4A),
-                                    ],
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x33073B3A),
-                                      blurRadius: 14,
-                                      offset: Offset(0, 6),
-                                    ),
-                                  ],
-                                ),
-                                alignment: Alignment.center,
-                                child: store.logoUrl.isEmpty
-                                    ? _StoreInitialsMark(initials: initials)
-                                    : Image.network(
-                                        store.logoUrl,
-                                        width: 52,
-                                        height: 52,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) =>
-                                            _StoreInitialsMark(
-                                              initials: initials,
-                                            ),
+                              // Avatar estilizado (com clique para upload no Cloudinary em modo lojista)
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  InkWell(
+                                    onTap: widget.isOwnerMode ? _changeStoreLogo : null,
+                                    borderRadius: BorderRadius.circular(18),
+                                    child: Container(
+                                      width: 52,
+                                      height: 52,
+                                      clipBehavior: Clip.antiAlias,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(18),
+                                        gradient: const LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [
+                                            AppColors.darkTeal,
+                                            Color(0xFF0F4C4A),
+                                          ],
+                                        ),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0x33073B3A),
+                                            blurRadius: 14,
+                                            offset: Offset(0, 6),
+                                          ),
+                                        ],
                                       ),
+                                      alignment: Alignment.center,
+                                      child: store.logoUrl.isEmpty
+                                          ? _StoreInitialsMark(initials: initials)
+                                          : Image.network(
+                                              store.logoUrl,
+                                              width: 52,
+                                              height: 52,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, _, _) =>
+                                                  _StoreInitialsMark(
+                                                    initials: initials,
+                                                  ),
+                                            ),
+                                    ),
+                                  ),
+                                  if (widget.isOwnerMode)
+                                    Positioned(
+                                      bottom: -2,
+                                      right: -2,
+                                      child: GestureDetector(
+                                        onTap: _changeStoreLogo,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primaryGreen,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.camera_alt_rounded,
+                                            size: 11,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -737,7 +1771,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   Widget _buildStoreTabs() {
     final stream = _storeProductsStream;
     if (stream == null) {
-      return _storeTabs(widget.store.products);
+      return _storeTabs(_currentStore.products);
     }
 
     return StreamBuilder<List<Product>>(
@@ -759,7 +1793,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                     onPressed: () => setState(
                       () => _storeProductsStream = _repository
                           ?.watchPublishedProductsForOwner(
-                            widget.store.ownerUid,
+                            _currentStore.ownerUid,
                           ),
                     ),
                     child: const Text('Tentar novamente'),
@@ -900,16 +1934,46 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
             ),
           ),
 
-          // Título da Seção
+          // Título da Seção + Botão Adicionar Produto (Lojista)
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
-            child: Text(
-              'Produtos de ${widget.store.name}',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textDark,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Produtos de ${_currentStore.name}',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                ),
+                if (widget.isOwnerMode)
+                  FilledButton.icon(
+                    onPressed: () => _openProductEditor(null),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryGreen,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text(
+                      'Novo Produto',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
 
@@ -1219,7 +2283,9 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => _openCompareModal(product),
+          onTap: () => widget.isOwnerMode
+              ? _openProductActions(product)
+              : _openCompareModal(product),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -1238,11 +2304,35 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                       clipBehavior: Clip.antiAlias,
                       child: product.imageUrl.isEmpty
                           ? Center(
-                              child: Icon(
-                                Icons.devices_rounded,
-                                color: _secondaryTextColor,
-                                size: 38,
-                              ),
+                              child: widget.isOwnerMode
+                                  ? InkWell(
+                                      onTap: () =>
+                                          _quickUploadProductImage(product),
+                                      child: const Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.add_a_photo_outlined,
+                                            color: AppColors.primaryGreen,
+                                            size: 26,
+                                          ),
+                                          SizedBox(height: 3),
+                                          Text(
+                                            '+ Foto',
+                                            style: TextStyle(
+                                              color: AppColors.primaryGreen,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.devices_rounded,
+                                      color: _secondaryTextColor,
+                                      size: 38,
+                                    ),
                             )
                           : Image.network(
                               product.imageUrl,
@@ -1282,6 +2372,33 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         ),
                       ),
                     ),
+                    if (widget.isOwnerMode)
+                      Positioned(
+                        top: 5,
+                        right: 5,
+                        child: InkWell(
+                          onTap: () => _openProductActions(product),
+                          child: Container(
+                            padding: const EdgeInsets.all(4.5),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Color(0x33000000),
+                                  blurRadius: 4,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.edit_rounded,
+                              size: 13,
+                              color: AppColors.primaryGreen,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -1344,17 +2461,17 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   // ================= ABA 2: VITRINE =================
   Widget _buildVitrineView(List<Product> products) {
     final categorySet = products.map((product) => product.category).toSet();
-    final categories = widget.store.categoryOrder
+    final categories = _currentStore.categoryOrder
         .where(categorySet.remove)
         .toList();
     final remainingCategories = categorySet.toList()..sort();
     categories.addAll(remainingCategories);
-    final bannerTitle = widget.store.bannerTitle.trim().isEmpty
+    final bannerTitle = _currentStore.bannerTitle.trim().isEmpty
         ? 'Top 1 em ${categories.isNotEmpty ? categories.first : 'Produtos'}\ncom Menor Preço'
-        : widget.store.bannerTitle.trim();
-    final bannerDescription = widget.store.bannerDescription.trim().isEmpty
-        ? 'Mais de 70% dos produtos de ${widget.store.name} estão abaixo da média de preços da região.'
-        : widget.store.bannerDescription.trim();
+        : _currentStore.bannerTitle.trim();
+    final bannerDescription = _currentStore.bannerDescription.trim().isEmpty
+        ? 'Mais de 70% dos produtos de ${_currentStore.name} estão abaixo da média de preços da região.'
+        : _currentStore.bannerDescription.trim();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
@@ -1383,14 +2500,52 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'DESTAQUE DO BAIRRO',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                    color: Color.lerp(_bannerTextColor, _primaryColor, 0.28)!,
-                    letterSpacing: 0.8,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'DESTAQUE DO BAIRRO',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color.lerp(_bannerTextColor, _primaryColor, 0.28)!,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    if (widget.isOwnerMode)
+                      InkWell(
+                        onTap: _openBannerEditor,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 12,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Editar',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -1418,11 +2573,11 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
           const SizedBox(height: 16),
 
           // Destaques da Vitrine selecionados pelo Lojista
-          if (widget.store.featuredProductIds.isNotEmpty) ...[
+          if (_currentStore.featuredProductIds.isNotEmpty) ...[
             Builder(
               builder: (context) {
                 final featuredProducts = products
-                    .where((p) => widget.store.featuredProductIds.contains(p.id))
+                    .where((p) => _currentStore.featuredProductIds.contains(p.id))
                     .toList();
                 if (featuredProducts.isEmpty) return const SizedBox.shrink();
 
@@ -1571,7 +2726,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Produtos de ${widget.store.name}',
+                  'Produtos de ${_currentStore.name}',
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -1621,7 +2776,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
 
   // ================= ABA 3: SOBRE A LOJA =================
   Widget _buildSobreView() {
-    final store = widget.store;
+    final store = _currentStore;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
@@ -1650,28 +2805,70 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Color.lerp(_primaryColor, Colors.white, 0.88)!,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.auto_stories_rounded,
-                          color: _primaryColor,
-                          size: 20,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Color.lerp(
+                                _primaryColor,
+                                Colors.white,
+                                0.88,
+                              )!,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.auto_stories_rounded,
+                              color: _primaryColor,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Nossa História',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: _secondaryTextColor,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Nossa História',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: _secondaryTextColor,
+                      if (widget.isOwnerMode)
+                        InkWell(
+                          onTap: _openStoreStoryEditor,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 12,
+                                  color: AppColors.darkTeal,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Editar',
+                                  style: TextStyle(
+                                    color: AppColors.darkTeal,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -1745,6 +2942,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                             name: store.directorName1.trim(),
                             role: store.directorRole1.trim(),
                             photoUrl: store.directorPhotoUrl1.trim(),
+                            directorIndex: 1,
                           ),
                         ),
                       if (store.directorName1.trim().isNotEmpty &&
@@ -1756,6 +2954,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                             name: store.directorName2.trim(),
                             role: store.directorRole2.trim(),
                             photoUrl: store.directorPhotoUrl2.trim(),
+                            directorIndex: 2,
                           ),
                         ),
                     ],
@@ -2071,6 +3270,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     required String name,
     required String role,
     required String photoUrl,
+    int directorIndex = 1,
   }) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -2081,18 +3281,51 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       ),
       child: Column(
         children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: Color.lerp(_primaryColor, Colors.white, 0.85),
-            backgroundImage:
-                photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
-            child: photoUrl.isEmpty
-                ? Icon(
-                    Icons.person_rounded,
-                    color: _primaryColor,
-                    size: 30,
-                  )
-                : null,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              InkWell(
+                onTap: widget.isOwnerMode
+                    ? () => _changeDirectorPhoto(directorIndex)
+                    : null,
+                borderRadius: BorderRadius.circular(999),
+                child: CircleAvatar(
+                  radius: 28,
+                  backgroundColor:
+                      Color.lerp(_primaryColor, Colors.white, 0.85),
+                  backgroundImage:
+                      photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+                  child: photoUrl.isEmpty
+                      ? Icon(
+                          Icons.person_rounded,
+                          color: _primaryColor,
+                          size: 30,
+                        )
+                      : null,
+                ),
+              ),
+              if (widget.isOwnerMode)
+                Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: GestureDetector(
+                    onTap: () => _changeDirectorPhoto(directorIndex),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryGreen,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_rounded,
+                        size: 10,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           Text(

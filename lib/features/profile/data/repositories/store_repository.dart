@@ -6,6 +6,8 @@ import '../../domain/entities/store_account_profile.dart';
 abstract interface class StoreManagementRepository {
   Future<StoreAccountProfile?> getProfile(String ownerUid);
 
+  Stream<StoreAccountProfile?> watchProfile(String ownerUid);
+
   Stream<List<Product>> watchProductsForOwner(String ownerUid);
 
   Stream<List<Product>> watchPublishedProductsForOwner(String ownerUid);
@@ -47,6 +49,13 @@ class StoreRepository implements StoreManagementRepository {
     final data = snapshot.data();
     return data == null ? null : StoreAccountProfile.fromMap(data);
   }
+
+  @override
+  Stream<StoreAccountProfile?> watchProfile(String ownerUid) =>
+      _profiles.doc(ownerUid).snapshots().map((snapshot) {
+        final data = snapshot.data();
+        return data == null ? null : StoreAccountProfile.fromMap(data);
+      });
 
   @override
   Stream<List<Product>> watchProductsForOwner(String ownerUid) => _products

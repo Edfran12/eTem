@@ -24,19 +24,19 @@ class StorefrontPreviewPage extends StatefulWidget {
 
 class _StorefrontPreviewPageState extends State<StorefrontPreviewPage> {
   late final StoreManagementRepository _repository;
-  late Future<StoreAccountProfile?> _profileFuture;
+  late Stream<StoreAccountProfile?> _profileStream;
 
   @override
   void initState() {
     super.initState();
     _repository = widget.repository ?? StoreRepository();
-    _profileFuture = _repository.getProfile(widget.ownerUid);
+    _profileStream = _repository.watchProfile(widget.ownerUid);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<StoreAccountProfile?>(
-      future: _profileFuture,
+    return StreamBuilder<StoreAccountProfile?>(
+      stream: _profileStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Scaffold(
@@ -56,7 +56,7 @@ class _StorefrontPreviewPageState extends State<StorefrontPreviewPage> {
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: () => setState(
-                        () => _profileFuture = _repository.getProfile(
+                        () => _profileStream = _repository.watchProfile(
                           widget.ownerUid,
                         ),
                       ),
@@ -69,7 +69,7 @@ class _StorefrontPreviewPageState extends State<StorefrontPreviewPage> {
           );
         }
         if (!snapshot.hasData &&
-            snapshot.connectionState != ConnectionState.done) {
+            snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -85,15 +85,17 @@ class _StorefrontPreviewPageState extends State<StorefrontPreviewPage> {
         return StoreProfilePage(
           repository: _repository,
           isOwnerMode: true,
-          onEditProfile: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => StoreManagementPage(
-                ownerUid: widget.ownerUid,
-                accountName: widget.accountName,
-                repository: _repository,
+          onEditProfile: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StoreManagementPage(
+                  ownerUid: widget.ownerUid,
+                  accountName: widget.accountName,
+                  repository: _repository,
+                ),
               ),
-            ),
-          ),
+            );
+          },
           store: StoreProfile(
             name: profile.name,
             products: const [],
