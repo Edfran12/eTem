@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
 import '../../../profile/data/repositories/store_repository.dart';
+import '../../../profile/presentation/pages/store_management_page.dart';
 import 'product_detail_page.dart';
 
 class StoreProfilePage extends StatefulWidget {
@@ -78,6 +79,30 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
       } catch (_) {
         // Firebase not initialized in tests or offline
       }
+    }
+  }
+
+  void _openStoreManagement() {
+    if (widget.onEditProfile != null) {
+      widget.onEditProfile!();
+      return;
+    }
+    if (widget.store.ownerUid.isNotEmpty) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => StoreManagementPage(
+            ownerUid: widget.store.ownerUid,
+            accountName: widget.store.name,
+            repository: _repository,
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Acesse seu perfil para gerenciar sua loja.'),
+        ),
+      );
     }
   }
 
@@ -435,15 +460,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                                 ),
                                 color: AppColors.primaryGreen,
                                 tooltip: 'Editar perfil da loja',
-                                onPressed: widget.onEditProfile ??
-                                    () => ScaffoldMessenger.of(context)
-                                        .showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Acesse "Gerenciar loja e produtos" para editar.',
-                                        ),
-                                      ),
-                                    ),
+                                onPressed: _openStoreManagement,
                               ),
                           ],
                         ),
@@ -628,15 +645,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                               ),
                             ] else
                               InkWell(
-                                onTap: widget.onEditProfile ??
-                                    () => ScaffoldMessenger.of(context)
-                                        .showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Use "Gerenciar loja" para editar.',
-                                        ),
-                                      ),
-                                    ),
+                                onTap: _openStoreManagement,
                                 borderRadius: BorderRadius.circular(999),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -1795,7 +1804,7 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                     ),
                   ),
                   TextButton(
-                    onPressed: widget.onEditProfile,
+                    onPressed: _openStoreManagement,
                     child: const Text('Adicionar'),
                   ),
                 ],

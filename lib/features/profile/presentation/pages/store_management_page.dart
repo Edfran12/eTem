@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../media/data/repositories/media_asset_repository.dart';
+import '../../../media/domain/entities/media_asset.dart';
+import '../../../media/presentation/widgets/media_gallery_dialog.dart';
+import '../../../product_search/data/datasources/cloudinary_image_uploader.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../data/repositories/store_repository.dart';
 import '../../domain/entities/store_account_profile.dart';
@@ -134,11 +139,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     _textField(address, 'Endereço comercial'),
                     _textField(neighborhood, 'Bairro', required: true),
                     _textField(city, 'Cidade', required: true),
-                    _textField(
-                      logoUrl,
-                      'URL da logo da loja',
-                      keyboardType: TextInputType.url,
-                      isUrl: true,
+                    _imageUploadField(
+                      context: dialogContext,
+                      controller: logoUrl,
+                      label: 'Logotipo da Loja',
+                      folder: 'etem/perfis/${widget.ownerUid}',
+                      assetType: 'perfil',
                     ),
 
                     const SizedBox(height: 14),
@@ -203,11 +209,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                             directorRole1,
                             'Cargo (ex.: Fundadora, Diretor Comercial)',
                           ),
-                          _textField(
-                            directorPhotoUrl1,
-                            'URL da foto',
-                            keyboardType: TextInputType.url,
-                            isUrl: true,
+                          _imageUploadField(
+                            context: dialogContext,
+                            controller: directorPhotoUrl1,
+                            label: 'Foto do Responsável 1',
+                            folder: 'etem/diretores/${widget.ownerUid}',
+                            assetType: 'perfil',
                           ),
                         ],
                       ),
@@ -237,11 +244,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                             directorRole2,
                             'Cargo (ex.: Gerente de Atendimento)',
                           ),
-                          _textField(
-                            directorPhotoUrl2,
-                            'URL da foto',
-                            keyboardType: TextInputType.url,
-                            isUrl: true,
+                          _imageUploadField(
+                            context: dialogContext,
+                            controller: directorPhotoUrl2,
+                            label: 'Foto do Responsável 2',
+                            folder: 'etem/diretores/${widget.ownerUid}',
+                            assetType: 'perfil',
                           ),
                         ],
                       ),
@@ -369,11 +377,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                       return null;
                     },
                   ),
-                  _textField(
-                    imageUrl,
-                    'URL da imagem',
-                    keyboardType: TextInputType.url,
-                    isUrl: true,
+                  _imageUploadField(
+                    context: dialogContext,
+                    controller: imageUrl,
+                    label: 'Foto do Produto',
+                    folder: 'etem/produtos/${widget.ownerUid}',
+                    assetType: 'produto',
                   ),
                 ],
               ),
@@ -744,6 +753,257 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           );
         },
       ),
+    );
+  }
+
+  Future<void> _uploadImageToCloudinary({
+    required BuildContext context,
+    required TextEditingController controller,
+    required String folder,
+    required String assetType,
+    required void Function(bool) setLoading,
+  }) async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (pickedFile == null) return;
+
+      setLoading(true);
+      final bytes = await pickedFile.readAsBytes();
+
+      final result = await CloudinaryImageUploader.upload(
+        bytes: bytes,
+        fileName: pickedFile.name,
+        folder: folder,
+        tags: [assetType, 'userId_${widget.ownerUid}'],
+      );
+
+      controller.text = result.secureUrl;
+
+      try {
+        await MediaAssetRepository.saveAsset(
+          MediaAsset(
+            id: '',
+            imageUrl: result.secureUrl,
+            publicId: result.publicId,
+            userId: widget.ownerUid,
+            type: assetType,
+            createdAt: DateTime.now(),
+            fileName: pickedFile.name,
+          ),
+        );
+      } catch (_) {
+        // Ignora erro caso Firebase Firestore não esteja ativo no ambiente local
+      }
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Foto enviada com sucesso para o Cloudinary!'),
+            duration: Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erro no upload para Cloudinary: $error'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  Widget _imageUploadField({
+    required BuildContext context,
+    required TextEditingController controller,
+    required String label,
+    required String folder,
+    required String assetType,
+  }) {
+    return StatefulBuilder(
+      builder: (context, setFieldState) {
+        bool isUploading = false;
+
+        return AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            final hasImage = controller.text.trim().isNotEmpty;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: hasImage
+                            ? AppColors.primaryGreen
+                            : const Color(0xFFE2E8F0),
+                        width: hasImage ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        if (hasImage) ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Stack(
+                              alignment: Alignment.topRight,
+                              children: [
+                                Image.network(
+                                  controller.text.trim(),
+                                  height: 120,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    height: 80,
+                                    color: const Color(0xFFE2E8F0),
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.broken_image_rounded,
+                                      color: Color(0xFF94A3B8),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: InkWell(
+                                    onTap: () {
+                                      controller.clear();
+                                      setFieldState(() {});
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.black54,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        if (isUploading)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Enviando para o Cloudinary...',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primaryGreen,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.tonalIcon(
+                                  onPressed: () => _uploadImageToCloudinary(
+                                    context: context,
+                                    controller: controller,
+                                    folder: folder,
+                                    assetType: assetType,
+                                    setLoading: (loading) {
+                                      setFieldState(() => isUploading = loading);
+                                    },
+                                  ),
+                                  icon: const Icon(
+                                    Icons.add_photo_alternate_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    hasImage
+                                        ? 'Trocar Imagem'
+                                        : 'Escolher da Galeria',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton.outlined(
+                                tooltip: 'Ver fotos salvas no Cloudinary',
+                                icon: const Icon(
+                                  Icons.cloud_queue_rounded,
+                                  size: 20,
+                                ),
+                                onPressed: () async {
+                                  final selected =
+                                      await MediaGalleryDialog.show(
+                                    context,
+                                    userId: widget.ownerUid,
+                                    initialType: assetType,
+                                  );
+                                  if (selected != null && selected.isNotEmpty) {
+                                    controller.text = selected;
+                                    setFieldState(() {});
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 8),
+                        _textField(
+                          controller,
+                          'URL da imagem (preenchida automaticamente)',
+                          keyboardType: TextInputType.url,
+                          isUrl: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
