@@ -172,3 +172,4 @@ A modelagem de dados foi desenhada para atender diretamente à estrutura visual 
 4. **Contratos Imutáveis e `copyWith`:**
    * Todas as entidades são imutáveis (`const` constructors).
    * Atualizações parciais utilizam o padrão `copyWith`, preservando integridade de dados e facilitando testes automatizados.
+
