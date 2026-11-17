@@ -21,6 +21,8 @@ import 'package:etem/features/product_search/presentation/widgets/nearby_stores_
 import 'package:etem/features/product_search/presentation/widgets/etem_drawer.dart';
 import 'package:etem/features/product_search/presentation/widgets/product_card.dart';
 import 'package:etem/features/product_search/presentation/widgets/promo_banners_section.dart';
+import 'package:etem/features/campaigns/domain/entities/campaign.dart';
+import 'package:etem/features/campaigns/data/datasources/campaigns_store.dart';
 
 void main() {
   late _FakeAuthGateway authGateway;
@@ -867,6 +869,50 @@ void main() {
     expect(find.text('Loja Centro'), findsOneWidget);
     expect(find.textContaining('Centro · 1.2 km'), findsOneWidget);
     expect(find.text('Perguntar na loja'), findsOneWidget);
+  });
+
+  test('admin can create, toggle active state, configure banner and categories for seasonal campaign', () async {
+    await CampaignsStore.init();
+    expect(CampaignsStore.campaignsNotifier.value.isNotEmpty, isTrue);
+
+    // Criação de temporada com opção de NÃO usar imagem e categorias definidas
+    const newSeason = Campaign(
+      id: 'campaign-primavera',
+      title: 'Primavera',
+      subtitle: 'Flores e moda',
+      description: 'Ofertas da estação das flores',
+      tag: 'Temporada de Primavera',
+      headline: 'A Primavera chegou no eTem!',
+      actionLabel: 'Ver flores',
+      iconEmoji: '🌸',
+      iconData: Icons.local_florist_rounded,
+      accentColor: Color(0xFFEC4899),
+      backgroundColor: Color(0xFFFDECEE),
+      useBannerImage: false, // Não usar imagem (usa gradiente temático)
+      bannerImageUrl: '',
+      cardImageUrl: '',
+      relatedCategories: ['Moda & Estilo', 'Beleza & Cuidados'],
+      isActive: true,
+    );
+
+    await CampaignsStore.addCampaign(newSeason);
+    expect(CampaignsStore.campaignsNotifier.value.any((c) => c.id == 'campaign-primavera'), isTrue);
+
+    // Teste de desativação rápida pelo admin
+    await CampaignsStore.toggleActive('campaign-primavera', false);
+    final deactivated = CampaignsStore.campaignsNotifier.value.firstWhere((c) => c.id == 'campaign-primavera');
+    expect(deactivated.isActive, isFalse);
+    expect(CampaignsStore.activeCampaigns.any((c) => c.id == 'campaign-primavera'), isFalse);
+
+    // Teste de reativação rápida pelo admin
+    await CampaignsStore.toggleActive('campaign-primavera', true);
+    final reactivated = CampaignsStore.campaignsNotifier.value.firstWhere((c) => c.id == 'campaign-primavera');
+    expect(reactivated.isActive, isTrue);
+    expect(reactivated.useBannerImage, isFalse);
+    expect(reactivated.relatedCategories, contains('Moda & Estilo'));
+
+    // Limpeza
+    await CampaignsStore.deleteCampaign('campaign-primavera');
   });
 }
 

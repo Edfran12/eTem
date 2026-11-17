@@ -1,125 +1,214 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../data/datasources/prebuilt_seasonal_campaigns.dart';
+import '../../data/datasources/campaigns_store.dart';
 import '../../domain/entities/campaign.dart';
 import '../pages/campaign_page.dart';
+import '../pages/seasonal_campaigns_management_page.dart';
 
 class SeasonalCampaignsSection extends StatelessWidget {
   const SeasonalCampaignsSection({
     super.key,
     this.onTapCampaign,
     this.onTapViewAll,
+    this.showAdminManageButton = true,
   });
 
   final ValueChanged<Campaign>? onTapCampaign;
   final VoidCallback? onTapViewAll;
+  final bool showAdminManageButton;
 
   @override
   Widget build(BuildContext context) {
-    final seasons = PrebuiltSeasonalCampaigns.seasonalList;
+    return ValueListenableBuilder<List<Campaign>>(
+      valueListenable: CampaignsStore.campaignsNotifier,
+      builder: (context, allCampaigns, _) {
+        final seasons = allCampaigns.where((c) => c.isActive).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Cabeçalho da Seção com Ícone de Estrela
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE6F7F0),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.star_outline_rounded,
-                        color: AppColors.primaryGreen,
-                        size: 20,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Cabeçalho da Seção com Ícone de Estrela e Botões
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE6F7F0),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.star_outline_rounded,
+                            color: AppColors.primaryGreen,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Flexible(
+                          child: Text(
+                            'Explore as Temporadas',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.darkTeal,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Botão de Gestão / Criação de Temporadas para o Administrador
+                  if (showAdminManageButton) ...[
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const SeasonalCampaignsManagementPage(),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE6F7F0),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.primaryGreen.withValues(alpha: 0.3)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.tune_rounded, size: 13, color: AppColors.primaryGreen),
+                              SizedBox(width: 3),
+                              Text(
+                                'Gerenciar',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primaryGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Flexible(
-                      child: Text(
-                        'Explore as Temporadas',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.darkTeal,
-                          letterSpacing: -0.3,
-                        ),
+                  ],
+
+                  // Link Ver Todas
+                  InkWell(
+                    onTap: onTapViewAll ??
+                        () {
+                          if (seasons.isNotEmpty) {
+                            _openCampaign(context, seasons.first);
+                          }
+                        },
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Ver todas',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.darkTeal,
+                            ),
+                          ),
+                          SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 15,
+                            color: AppColors.darkTeal,
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: onTapViewAll ?? () => _openCampaign(context, seasons.first),
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            ),
+
+            const SizedBox(height: 12),
+
+            if (seasons.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Ver todas',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.darkTeal,
+                      const Icon(Icons.info_outline_rounded, color: Color(0xFF64748B), size: 20),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Nenhuma temporada ativa no momento.',
+                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ),
-                      SizedBox(width: 2),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 15,
-                        color: AppColors.darkTeal,
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const SeasonalCampaignsManagementPage(),
+                            ),
+                          );
+                        },
+                        child: const Text('Ativar'),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // 3 Cards de Temporada Lado a Lado
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: seasons.map((season) {
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: season.id != seasons.last.id ? 8 : 0,
-                  ),
-                  child: _SeasonCard(
-                    campaign: season,
-                    onTap: () {
-                      if (onTapCampaign != null) {
-                        onTapCampaign!(season);
-                      } else {
-                        _openCampaign(context, season);
-                      }
-                    },
-                  ),
+              )
+            else
+              // Cards de Temporadas Lado a Lado (Até 3 em destaque)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: seasons.take(3).map((season) {
+                    final isLast = season.id == seasons.take(3).last.id;
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: isLast ? 0 : 8),
+                        child: _SeasonCard(
+                          campaign: season,
+                          onTap: () {
+                            if (onTapCampaign != null) {
+                              onTapCampaign!(season);
+                            } else {
+                              _openCampaign(context, season);
+                            }
+                          },
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -163,35 +252,39 @@ class _SeasonCard extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Imagem Superior com Cantos Arredondados
+              // Imagem Superior ou Gradiente com Ícone
               SizedBox(
-                height: 78,
+                height: 74,
                 width: double.infinity,
-                child: Image.network(
-                  campaign.cardImageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => _FallbackHeader(campaign: campaign),
-                  loadingBuilder: (context, child, progress) {
-                    if (progress == null) return child;
-                    return _FallbackHeader(campaign: campaign);
-                  },
-                ),
+                child: campaign.useBannerImage && campaign.cardImageUrl.isNotEmpty
+                    ? Image.network(
+                        campaign.cardImageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _FallbackHeader(campaign: campaign),
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return _FallbackHeader(campaign: campaign);
+                        },
+                      )
+                    : _FallbackHeader(campaign: campaign),
               ),
 
               // Conteúdo Inferior: Ícone + Título e Subtítulo
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          campaign.iconData,
-                          size: 15,
-                          color: campaign.accentColor,
+                        Text(
+                          campaign.iconEmoji,
+                          style: const TextStyle(fontSize: 13),
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -200,7 +293,7 @@ class _SeasonCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.darkTeal,
                             ),
@@ -250,10 +343,9 @@ class _FallbackHeader extends StatelessWidget {
         ),
       ),
       alignment: Alignment.center,
-      child: Icon(
-        campaign.iconData,
-        size: 32,
-        color: Colors.white.withValues(alpha: 0.9),
+      child: Text(
+        campaign.iconEmoji,
+        style: const TextStyle(fontSize: 28),
       ),
     );
   }

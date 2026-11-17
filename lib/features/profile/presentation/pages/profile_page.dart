@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/data/auth_gateway.dart';
+import '../../../campaigns/presentation/pages/seasonal_campaigns_management_page.dart';
 import 'admin_carousel_settings_page.dart';
 import 'store_management_page.dart';
 import 'storefront_preview_page.dart';
@@ -186,6 +187,23 @@ class ProfilePage extends StatelessWidget {
                           ownerUid: user?.uid,
                           isAdmin: userRole == 'admin',
                         ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.calendar_month_rounded,
+                  label: 'Gestão de Temporadas',
+                  subtitle: 'Criar temporadas, ativar/desativar e definir produtos',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SeasonalCampaignsManagementPage(),
                       ),
                     );
                   },

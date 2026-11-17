@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
 import 'features/authentication/data/auth_gateway.dart';
 import 'features/authentication/screens/login_page.dart';
+import 'features/campaigns/data/datasources/campaigns_store.dart';
 import 'features/home/presentation/pages/home_page.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await CampaignsStore.init();
 
   // Tratamento contra o bug de insets negativos transitórios no Flutter Web
   FlutterError.onError = (FlutterErrorDetails details) {

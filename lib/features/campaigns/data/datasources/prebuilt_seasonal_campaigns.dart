@@ -93,3 +93,4 @@ class PrebuiltSeasonalCampaigns {
 
   static List<Campaign> get all => [conscienciaNegra, verao, inverno, natal];
 }
+
