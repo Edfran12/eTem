@@ -1,18 +1,31 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../product_search/data/datasources/demo_products.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../../product_search/presentation/widgets/product_card.dart';
+import '../../../profile/data/repositories/store_repository.dart';
 import '../../domain/entities/campaign.dart';
+import 'black_awareness_campaign_layout.dart';
 
 class CampaignPage extends StatefulWidget {
   const CampaignPage({
     super.key,
     required this.campaign,
+    this.onOpenMenu,
+    this.onSelectLocation,
+    this.onNavigateToSearch,
+    this.onNavigateToFavorites,
+    this.onNavigateToOffers,
+    this.onNavigateToProfile,
   });
 
   final Campaign campaign;
+  final VoidCallback? onOpenMenu;
+  final VoidCallback? onSelectLocation;
+  final VoidCallback? onNavigateToSearch;
+  final VoidCallback? onNavigateToFavorites;
+  final VoidCallback? onNavigateToOffers;
+  final VoidCallback? onNavigateToProfile;
 
   @override
   State<CampaignPage> createState() => _CampaignPageState();
@@ -20,34 +33,133 @@ class CampaignPage extends StatefulWidget {
 
 class _CampaignPageState extends State<CampaignPage> {
   String? _selectedCategoryFilter;
+  Stream<List<Product>>? _publishedProductsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      _publishedProductsStream = StoreRepository().watchPublishedProducts();
+    } catch (_) {
+      _publishedProductsStream = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final stream = _publishedProductsStream;
+    if (stream == null) {
+      return _buildCampaignPage(context, const []);
+    }
+
+    return StreamBuilder<List<Product>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            backgroundColor: AppColors.iceBackground,
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Não foi possível carregar os produtos da campanha.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => setState(
+                        () => _publishedProductsStream = StoreRepository()
+                            .watchPublishedProducts(),
+                      ),
+                      child: const Text('Tentar novamente'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            backgroundColor: AppColors.iceBackground,
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _buildCampaignPage(context, snapshot.data!);
+      },
+    );
+  }
+
+  Widget _buildCampaignPage(
+    BuildContext context,
+    List<Product> publishedProducts,
+  ) {
     final campaign = widget.campaign;
+    if (campaign.id == 'campaign-consciencia-negra') {
+      final selectedProductIds = {
+        ...campaign.participantProductIds,
+        ...campaign.featuredProductIds,
+      };
+      final participatingStores = campaign.participantStoreNames
+          .map((store) => store.trim().toLowerCase())
+          .where((store) => store.isNotEmpty)
+          .toSet();
+      final campaignProducts = publishedProducts
+          .where((product) => product.ownerUid.trim().isNotEmpty)
+          .where((product) {
+            if (selectedProductIds.isNotEmpty) {
+              return selectedProductIds.contains(product.id);
+            }
+            return participatingStores.isEmpty ||
+                participatingStores.contains(
+                  product.store.trim().toLowerCase(),
+                );
+          })
+          .toList();
 
-    // Filtra produtos relevantes com base nas categorias selecionadas para a temporada
-    List<Product> filteredProducts = demoProducts.where((p) {
-      if (campaign.relatedCategories.isEmpty) return true;
+      return BlackAwarenessCampaignLayout(
+        campaign: campaign,
+        products: campaignProducts,
+        onOpenMenu: widget.onOpenMenu,
+        onSelectLocation: widget.onSelectLocation,
+        onNavigateToSearch: widget.onNavigateToSearch,
+        onNavigateToFavorites: widget.onNavigateToFavorites,
+        onNavigateToOffers: widget.onNavigateToOffers,
+        onNavigateToProfile: widget.onNavigateToProfile,
+      );
+    }
 
-      // Se o usuário clicou em uma categoria específica no topo
-      if (_selectedCategoryFilter != null) {
-        return p.category.toLowerCase().contains(_selectedCategoryFilter!.toLowerCase()) ||
-            p.name.toLowerCase().contains(_selectedCategoryFilter!.toLowerCase());
+    final participatingStores = campaign.participantStoreNames
+        .map((store) => store.trim().toLowerCase())
+        .where((store) => store.isNotEmpty)
+        .toSet();
+
+    final filteredProducts = publishedProducts.where((product) {
+      if (product.ownerUid.trim().isEmpty) return false;
+      if (participatingStores.isNotEmpty &&
+          !participatingStores.contains(product.store.trim().toLowerCase())) {
+        return false;
       }
-
-      // Filtro geral da temporada
-      return campaign.relatedCategories.any((cat) {
-        final c = cat.toLowerCase();
-        return p.category.toLowerCase().contains(c) ||
-            p.name.toLowerCase().contains(c) ||
-            p.description.toLowerCase().contains(c);
+      if (_selectedCategoryFilter != null) {
+        final category = _selectedCategoryFilter!.toLowerCase();
+        return product.category.toLowerCase().contains(category) ||
+            product.name.toLowerCase().contains(category) ||
+            product.description.toLowerCase().contains(category);
+      }
+      if (campaign.relatedCategories.isEmpty) return true;
+      return campaign.relatedCategories.any((category) {
+        final normalizedCategory = category.toLowerCase();
+        return product.category.toLowerCase().contains(normalizedCategory) ||
+            product.name.toLowerCase().contains(normalizedCategory) ||
+            product.description.toLowerCase().contains(normalizedCategory);
       });
     }).toList();
-
-    // Se nenhum produto coincidir com as categorias da temporada, usa uma amostra para a vitrine não ficar vazia
-    if (filteredProducts.isEmpty) {
-      filteredProducts = demoProducts.take(4).toList();
-    }
+    final participatingStoreNames =
+        filteredProducts.map((product) => product.store).toSet().toList()
+          ..sort();
 
     return Scaffold(
       backgroundColor: AppColors.iceBackground,
@@ -77,10 +189,7 @@ class _CampaignPageState extends State<CampaignPage> {
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF042633),
-                    Color(0xFF0A4E49),
-                  ],
+                  colors: [Color(0xFF042633), Color(0xFF0A4E49)],
                 ),
                 border: Border.all(color: const Color(0xFF34D399), width: 1.5),
               ),
@@ -93,8 +202,14 @@ class _CampaignPageState extends State<CampaignPage> {
                     letterSpacing: -0.5,
                   ),
                   children: [
-                    TextSpan(text: 'e', style: TextStyle(color: Colors.white)),
-                    TextSpan(text: 'T', style: TextStyle(color: Color(0xFF86EFAC))),
+                    TextSpan(
+                      text: 'e',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    TextSpan(
+                      text: 'T',
+                      style: TextStyle(color: Color(0xFF86EFAC)),
+                    ),
                   ],
                 ),
               ),
@@ -194,7 +309,8 @@ class _CampaignPageState extends State<CampaignPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
                   itemCount: campaign.relatedCategories.length + 1,
-                  separatorBuilder: (context, index) => const SizedBox(width: 8),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       final isAll = _selectedCategoryFilter == null;
@@ -207,7 +323,8 @@ class _CampaignPageState extends State<CampaignPage> {
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
-                        onSelected: (_) => setState(() => _selectedCategoryFilter = null),
+                        onSelected: (_) =>
+                            setState(() => _selectedCategoryFilter = null),
                       );
                     }
                     final cat = campaign.relatedCategories[index - 1];
@@ -234,7 +351,7 @@ class _CampaignPageState extends State<CampaignPage> {
             ],
 
             // Lojas Participantes
-            if (campaign.participantStoreNames.isNotEmpty) ...[
+            if (participatingStoreNames.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -262,12 +379,16 @@ class _CampaignPageState extends State<CampaignPage> {
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
-                  itemCount: campaign.participantStoreNames.length,
-                  separatorBuilder: (context, index) => const SizedBox(width: 10),
+                  itemCount: participatingStoreNames.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(width: 10),
                   itemBuilder: (context, index) {
-                    final store = campaign.participantStoreNames[index];
+                    final store = participatingStoreNames[index];
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
@@ -285,7 +406,9 @@ class _CampaignPageState extends State<CampaignPage> {
                         children: [
                           CircleAvatar(
                             radius: 12,
-                            backgroundColor: campaign.accentColor.withValues(alpha: 0.15),
+                            backgroundColor: campaign.accentColor.withValues(
+                              alpha: 0.15,
+                            ),
                             child: Text(
                               store.substring(0, 1).toUpperCase(),
                               style: TextStyle(
@@ -341,21 +464,38 @@ class _CampaignPageState extends State<CampaignPage> {
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: GridView.builder(
-                physics: const NeverScrollableScrollPhysics(),
-                shrinkWrap: true,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 0.72,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                itemCount: filteredProducts.length,
-                itemBuilder: (context, index) {
-                  final prod = filteredProducts[index];
-                  return ProductCard(product: prod);
-                },
-              ),
+              child: filteredProducts.isEmpty
+                  ? Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: const Text(
+                        'As lojas participantes ainda não publicaram produtos nesta campanha.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    )
+                  : GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      shrinkWrap: true,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            childAspectRatio: 0.72,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                          ),
+                      itemCount: filteredProducts.length,
+                      itemBuilder: (context, index) {
+                        return ProductCard(product: filteredProducts[index]);
+                      },
+                    ),
             ),
           ],
         ),
@@ -365,19 +505,22 @@ class _CampaignPageState extends State<CampaignPage> {
 
   /// Ícone temático que aparece no topo branco ao lado do logo "eTem"
   Widget _buildTopThematicIcon(Campaign campaign) {
-    if (campaign.id == 'campaign-inverno' || campaign.title.toLowerCase().contains('inverno')) {
+    if (campaign.id == 'campaign-inverno' ||
+        campaign.title.toLowerCase().contains('inverno')) {
       return const Icon(
         Icons.ac_unit_rounded,
         size: 16,
         color: Color(0xFF67B5CC),
       );
-    } else if (campaign.id == 'campaign-verao' || campaign.title.toLowerCase().contains('verão')) {
+    } else if (campaign.id == 'campaign-verao' ||
+        campaign.title.toLowerCase().contains('verão')) {
       return const Icon(
         Icons.wb_sunny_rounded,
         size: 16,
         color: Color(0xFFF59E0B),
       );
-    } else if (campaign.id == 'campaign-natal' || campaign.title.toLowerCase().contains('natal')) {
+    } else if (campaign.id == 'campaign-natal' ||
+        campaign.title.toLowerCase().contains('natal')) {
       return const Icon(
         Icons.card_giftcard_rounded,
         size: 16,
@@ -389,29 +532,32 @@ class _CampaignPageState extends State<CampaignPage> {
 
   /// Constrói o banner temático fiel à imagem de referência
   Widget _buildThematicBanner(Campaign campaign) {
-    final isInverno = campaign.id == 'campaign-inverno' ||
+    final isInverno =
+        campaign.id == 'campaign-inverno' ||
         campaign.title.toLowerCase().contains('inverno');
-    final isVerao = campaign.id == 'campaign-verao' ||
+    final isVerao =
+        campaign.id == 'campaign-verao' ||
         campaign.title.toLowerCase().contains('verão');
-    final isNatal = campaign.id == 'campaign-natal' ||
+    final isNatal =
+        campaign.id == 'campaign-natal' ||
         campaign.title.toLowerCase().contains('natal');
 
     // Paleta de fundo de acordo com a temporada
     final Color bgStart = isInverno
         ? const Color(0xFF03222D)
         : isVerao
-            ? const Color(0xFF063F47)
-            : isNatal
-                ? const Color(0xFF550E18)
-                : const Color(0xFF073B3A);
+        ? const Color(0xFF063F47)
+        : isNatal
+        ? const Color(0xFF550E18)
+        : const Color(0xFF073B3A);
 
     final Color bgEnd = isInverno
         ? const Color(0xFF09394A)
         : isVerao
-            ? const Color(0xFF0B5864)
-            : isNatal
-                ? const Color(0xFF731422)
-                : campaign.accentColor;
+        ? const Color(0xFF0B5864)
+        : isNatal
+        ? const Color(0xFF731422)
+        : campaign.accentColor;
 
     return Container(
       width: double.infinity,
@@ -531,7 +677,10 @@ class _CampaignPageState extends State<CampaignPage> {
               children: [
                 // Tag / Selo Superior (ex: TEMPORADA DE INVERNO)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(16),
@@ -590,7 +739,9 @@ class _CampaignPageState extends State<CampaignPage> {
                     onTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Explorando ofertas da ${campaign.title}!'),
+                          content: Text(
+                            'Explorando ofertas da ${campaign.title}!',
+                          ),
                           behavior: SnackBarBehavior.floating,
                           backgroundColor: AppColors.darkTeal,
                           duration: const Duration(seconds: 2),
@@ -599,7 +750,10 @@ class _CampaignPageState extends State<CampaignPage> {
                     },
                     borderRadius: BorderRadius.circular(24),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(24),

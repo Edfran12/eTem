@@ -1,62 +1,41 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../domain/entities/product.dart';
 
 class FeaturedOfferItem {
-  const FeaturedOfferItem({
-    required this.id,
-    required this.name,
-    required this.price,
-    required this.oldPrice,
-    required this.discountPercent,
-    required this.imageUrl,
-    required this.storeName,
-  });
+  const FeaturedOfferItem(this.product);
 
-  final String id;
-  final String name;
-  final String price;
-  final String oldPrice;
-  final int discountPercent;
-  final String imageUrl;
-  final String storeName;
+  final Product product;
+
+  String get name => product.name;
+  String get price => product.price;
+  String get oldPrice => product.oldPrice;
+  int get discountPercent => product.discount;
+  String get imageUrl => product.imageUrl;
+  String get storeName => product.store;
 }
 
 class FeaturedOffersSection extends StatelessWidget {
   const FeaturedOffersSection({
     super.key,
+    required this.products,
     this.onTapProduct,
-    this.onTapAddToCart,
     this.onTapViewAll,
   });
 
-  final ValueChanged<String>? onTapProduct;
-  final ValueChanged<FeaturedOfferItem>? onTapAddToCart;
+  final List<Product> products;
+  final ValueChanged<Product>? onTapProduct;
   final VoidCallback? onTapViewAll;
-
-  static const List<FeaturedOfferItem> defaultOffers = [
-    FeaturedOfferItem(
-      id: 'offer-fone-bt',
-      name: 'Fone Bluetooth\nSem Fio',
-      price: 'R\$ 139,90',
-      oldPrice: 'R\$ 199,90',
-      discountPercent: 30,
-      imageUrl: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?auto=format&fit=crop&w=500&q=80',
-      storeName: 'Eletrônicos Feira',
-    ),
-    FeaturedOfferItem(
-      id: 'offer-smartwatch',
-      name: 'Smartwatch Esportivo',
-      price: 'R\$ 299,90',
-      oldPrice: 'R\$ 399,90',
-      discountPercent: 25,
-      imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=500&q=80',
-      storeName: 'TechStore Feira',
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
+    final offers = products
+        .where((product) => product.discount > 0)
+        .take(2)
+        .map(FeaturedOfferItem.new)
+        .toList(growable: false);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -132,43 +111,56 @@ class FeaturedOffersSection extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // Grid com os 2 Produtos em Destaque
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: defaultOffers.map((offer) {
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: offer.id != defaultOffers.last.id ? 10 : 0,
-                  ),
-                  child: _FeaturedProductCard(
-                    offer: offer,
-                    onTap: () {
-                      if (onTapProduct != null) {
-                        onTapProduct!(offer.name);
-                      }
-                    },
-                    onAddToCart: () {
-                      if (onTapAddToCart != null) {
-                        onTapAddToCart!(offer);
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${offer.name.replaceAll('\n', ' ')} adicionado ao carrinho!'),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: AppColors.darkTeal,
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      }
-                    },
+        if (offers.isEmpty)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE8EEF0)),
+            ),
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.local_offer_outlined,
+                  color: AppColors.primaryGreen,
+                  size: 20,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'As lojas da região ainda não publicaram ofertas.',
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              );
-            }).toList(),
+              ],
+            ),
           ),
-        ),
+        if (offers.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: offers.asMap().entries.map((entry) {
+                final index = entry.key;
+                final offer = entry.value;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: index < offers.length - 1 ? 10 : 0,
+                    ),
+                    child: _FeaturedProductCard(
+                      offer: offer,
+                      onTap: () => onTapProduct?.call(offer.product),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
       ],
     );
   }
@@ -178,12 +170,10 @@ class _FeaturedProductCard extends StatelessWidget {
   const _FeaturedProductCard({
     required this.offer,
     required this.onTap,
-    required this.onAddToCart,
   });
 
   final FeaturedOfferItem offer;
   final VoidCallback onTap;
-  final VoidCallback onAddToCart;
 
   @override
   Widget build(BuildContext context) {
@@ -227,9 +217,9 @@ class _FeaturedProductCard extends StatelessWidget {
                         fit: BoxFit.contain,
                         height: 85,
                         errorBuilder: (context, error, stackTrace) => Icon(
-                          offer.id.contains('fone')
+                          offer.product.category.toLowerCase().contains('áudio')
                               ? Icons.headphones_rounded
-                              : Icons.watch_rounded,
+                              : Icons.inventory_2_outlined,
                           size: 48,
                           color: AppColors.darkTeal.withValues(alpha: 0.6),
                         ),
@@ -275,6 +265,17 @@ class _FeaturedProductCard extends StatelessWidget {
                   ),
                 ),
 
+                const SizedBox(height: 2),
+                Text(
+                  offer.storeName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted,
+                  ),
+                ),
                 const SizedBox(height: 6),
 
                 // Preço Promocional + Preço Riscado e Botão de Carrinho
@@ -299,29 +300,30 @@ class _FeaturedProductCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              offer.oldPrice,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF94A3B8),
-                                decoration: TextDecoration.lineThrough,
+                          if (offer.oldPrice.trim().isNotEmpty)
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                offer.oldPrice,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF94A3B8),
+                                  decoration: TextDecoration.lineThrough,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 4),
 
-                    // Botão Redondo Verde com Carrinho
+                    // Abre os detalhes do produto anunciado pela loja.
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: onAddToCart,
+                        onTap: onTap,
                         borderRadius: BorderRadius.circular(999),
                         child: Container(
                           width: 32,
@@ -339,7 +341,7 @@ class _FeaturedProductCard extends StatelessWidget {
                           ),
                           alignment: Alignment.center,
                           child: const Icon(
-                            Icons.shopping_cart_outlined,
+                            Icons.arrow_forward_rounded,
                             size: 16,
                             color: Colors.white,
                           ),

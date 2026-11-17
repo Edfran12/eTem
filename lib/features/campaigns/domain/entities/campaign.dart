@@ -2,6 +2,23 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+/// Define como a foto da temporada é apresentada na vitrine.
+enum CampaignImageLayout {
+  /// Foto dividindo espaço com o texto (texto ao lado ou acima).
+  split,
+
+  /// Foto ocupando toda a área, com texto e botão sobrepostos.
+  full;
+
+  static CampaignImageLayout fromValue(String? value) {
+    return value == 'full'
+        ? CampaignImageLayout.full
+        : CampaignImageLayout.split;
+  }
+}
+
+enum CampaignStatus { active, upcoming, ended }
+
 /// Representa uma campanha ou temporada comercial no eTem.
 class Campaign {
   const Campaign({
@@ -23,6 +40,8 @@ class Campaign {
     required this.cardImageUrl,
     this.bannerImageData,
     this.cardImageData,
+    this.bannerImageLayout = CampaignImageLayout.split,
+    this.cardImageLayout = CampaignImageLayout.split,
     this.participantProductIds = const [],
     this.featuredProductIds = const [],
     this.relatedCategories = const [],
@@ -49,10 +68,18 @@ class Campaign {
   final bool useBannerImage;
   final String bannerImageUrl;
   final String cardImageUrl;
+
   /// Base64-encoded bytes para o banner principal (device photo picker).
   final String? bannerImageData;
+
   /// Base64-encoded bytes para a foto do card da home (device photo picker).
   final String? cardImageData;
+
+  /// Layout da foto do banner principal na vitrine.
+  final CampaignImageLayout bannerImageLayout;
+
+  /// Layout da foto do card da tela inicial.
+  final CampaignImageLayout cardImageLayout;
   final List<String> participantProductIds;
   final List<String> featuredProductIds;
   final List<String> relatedCategories;
@@ -70,12 +97,23 @@ class Campaign {
   List<int>? get cardImageBytes =>
       cardImageData != null ? base64Decode(cardImageData!) : null;
 
-  bool get isCurrentlyValid {    if (!isActive) return false;
+  CampaignStatus get status {
     final now = DateTime.now();
-    if (startDate != null && now.isBefore(startDate!)) return false;
-    if (endDate != null && now.isAfter(endDate!)) return false;
-    return true;
+    final today = DateTime(now.year, now.month, now.day);
+    final start = startDate == null
+        ? null
+        : DateTime(startDate!.year, startDate!.month, startDate!.day);
+    final end = endDate == null
+        ? null
+        : DateTime(endDate!.year, endDate!.month, endDate!.day);
+
+    if (end != null && today.isAfter(end)) return CampaignStatus.ended;
+    if (start != null && today.isBefore(start)) return CampaignStatus.upcoming;
+    if (!isActive) return CampaignStatus.ended;
+    return CampaignStatus.active;
   }
+
+  bool get isCurrentlyValid => status == CampaignStatus.active;
 
   Campaign copyWith({
     String? id,
@@ -96,6 +134,8 @@ class Campaign {
     String? cardImageUrl,
     String? bannerImageData,
     String? cardImageData,
+    CampaignImageLayout? bannerImageLayout,
+    CampaignImageLayout? cardImageLayout,
     List<String>? participantProductIds,
     List<String>? featuredProductIds,
     List<String>? relatedCategories,
@@ -124,6 +164,8 @@ class Campaign {
       cardImageUrl: cardImageUrl ?? this.cardImageUrl,
       bannerImageData: bannerImageData ?? this.bannerImageData,
       cardImageData: cardImageData ?? this.cardImageData,
+      bannerImageLayout: bannerImageLayout ?? this.bannerImageLayout,
+      cardImageLayout: cardImageLayout ?? this.cardImageLayout,
       participantProductIds:
           participantProductIds ?? this.participantProductIds,
       featuredProductIds: featuredProductIds ?? this.featuredProductIds,
@@ -156,6 +198,8 @@ class Campaign {
       'cardImageUrl': cardImageUrl,
       'bannerImageData': bannerImageData,
       'cardImageData': cardImageData,
+      'bannerImageLayout': bannerImageLayout.name,
+      'cardImageLayout': cardImageLayout.name,
       'participantProductIds': participantProductIds,
       'featuredProductIds': featuredProductIds,
       'relatedCategories': relatedCategories,
@@ -188,6 +232,12 @@ class Campaign {
       cardImageUrl: map['cardImageUrl'] as String? ?? '',
       bannerImageData: map['bannerImageData'] as String?,
       cardImageData: map['cardImageData'] as String?,
+      bannerImageLayout: CampaignImageLayout.fromValue(
+        map['bannerImageLayout'] as String?,
+      ),
+      cardImageLayout: CampaignImageLayout.fromValue(
+        map['cardImageLayout'] as String?,
+      ),
       participantProductIds: List<String>.from(
         map['participantProductIds'] as List? ?? const [],
       ),

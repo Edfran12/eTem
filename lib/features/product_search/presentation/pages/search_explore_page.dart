@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../data/datasources/demo_products.dart';
 import '../../../profile/data/repositories/store_repository.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_categories.dart';
@@ -44,9 +43,8 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
     if (widget.loadPublishedProducts) {
       _publishedProductsStream = StoreRepository().watchPublishedProducts();
     }
-    _selectedCategory =
-        productCategories(demoProducts).contains(widget.initialCategory)
-        ? widget.initialCategory!
+    _selectedCategory = widget.initialCategory?.trim().isNotEmpty == true
+        ? widget.initialCategory!.trim()
         : 'Todos';
   }
 
@@ -467,7 +465,7 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
   @override
   Widget build(BuildContext context) {
     final stream = _publishedProductsStream;
-    if (stream == null) return _buildSearchPage(demoProducts);
+    if (stream == null) return _buildSearchPage(const []);
 
     return StreamBuilder<List<Product>>(
       stream: stream,
@@ -503,7 +501,7 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        return _buildSearchPage([...demoProducts, ...snapshot.data!]);
+        return _buildSearchPage(snapshot.data!);
       },
     );
   }

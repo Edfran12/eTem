@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../favorites/data/favorites_manager.dart';
-import '../../data/datasources/demo_products.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
 import '../product_search_styles.dart';
@@ -162,46 +161,39 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   StoreProfile _storeProfileForProduct(Product product) {
-    if (product.ownerUid.isNotEmpty) {
-      return StoreProfile(
-        name: product.store,
-        products: [product],
-        neighborhood: product.neighborhood,
-        city: product.city,
-        distanceInKm: product.distanceInKm,
-        hasDistance: product.hasDistance,
-        description: product.storeDescription,
-        phone: product.storePhone,
-        address: product.storeAddress,
-        logoUrl: product.storeLogoUrl,
-        ownerUid: product.ownerUid,
-        primaryColorValue: product.storePrimaryColorValue,
-        secondaryColorValue: product.storeSecondaryColorValue,
-        bannerTitle: product.storeBannerTitle,
-        bannerDescription: product.storeBannerDescription,
-        categoryOrder: product.storeCategoryOrder,
-      );
-    }
-
-    return StoreProfile.fromProducts(demoProducts).firstWhere(
-      (store) => store.name.toLowerCase() == product.store.toLowerCase(),
-      orElse: () => StoreProfile(
-        name: product.store,
-        products: [product],
-        neighborhood: product.neighborhood,
-        city: product.city,
-        distanceInKm: product.distanceInKm,
-        hasDistance: product.hasDistance,
-        description: product.storeDescription,
-        phone: product.storePhone,
-        address: product.storeAddress,
-        logoUrl: product.storeLogoUrl,
-        primaryColorValue: product.storePrimaryColorValue,
-        secondaryColorValue: product.storeSecondaryColorValue,
-        bannerTitle: product.storeBannerTitle,
-        bannerDescription: product.storeBannerDescription,
-        categoryOrder: product.storeCategoryOrder,
-      ),
+    return StoreProfile(
+      name: product.store,
+      products: [product],
+      neighborhood: product.neighborhood,
+      city: product.city,
+      distanceInKm: product.distanceInKm,
+      hasDistance: product.hasDistance,
+      description: product.storeDescription,
+      storeStory: product.storeStory,
+      phone: product.storePhone,
+      address: product.storeAddress,
+      logoUrl: product.storeLogoUrl,
+      ownerUid: product.ownerUid,
+      primaryColorValue: product.storePrimaryColorValue,
+      secondaryColorValue: product.storeSecondaryColorValue,
+      bannerTitle: product.storeBannerTitle,
+      bannerDescription: product.storeBannerDescription,
+      categoryOrder: product.storeCategoryOrder,
+      featuredProductIds: product.storeFeaturedProductIds,
+      directorName1: product.storeDirectorName1,
+      directorRole1: product.storeDirectorRole1,
+      directorPhotoUrl1: product.storeDirectorPhotoUrl1,
+      directorName2: product.storeDirectorName2,
+      directorRole2: product.storeDirectorRole2,
+      directorPhotoUrl2: product.storeDirectorPhotoUrl2,
+      promoCardTitle1: product.storePromoCardTitle1,
+      promoCardDescription1: product.storePromoCardDescription1,
+      promoCardBadge1: product.storePromoCardBadge1,
+      promoCardPhotoUrl1: product.storePromoCardPhotoUrl1,
+      promoCardTitle2: product.storePromoCardTitle2,
+      promoCardDescription2: product.storePromoCardDescription2,
+      promoCardBadge2: product.storePromoCardBadge2,
+      promoCardPhotoUrl2: product.storePromoCardPhotoUrl2,
     );
   }
 

@@ -103,6 +103,7 @@ class StoreRepository implements StoreManagementRepository {
       .map(
         (snapshot) => snapshot.docs
             .map((document) => Product.fromMap(document.id, document.data()))
+            .where((product) => product.ownerUid.trim().isNotEmpty)
             .toList(),
       );
 

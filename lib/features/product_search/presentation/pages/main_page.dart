@@ -7,18 +7,14 @@ import '../../../campaigns/domain/entities/campaign.dart';
 import '../../../campaigns/presentation/pages/campaign_page.dart';
 import '../../../campaigns/presentation/widgets/campaign_hero_banner.dart';
 import '../../../campaigns/presentation/widgets/seasonal_campaigns_section.dart';
-import '../../data/datasources/demo_products.dart';
-import '../../data/datasources/promo_banner_settings_store.dart';
-import '../../domain/entities/store_profile.dart';
+import '../../domain/entities/product.dart';
+import '../../../profile/data/repositories/store_repository.dart';
 import 'product_detail_page.dart';
-import 'store_profile_page.dart';
 import '../widgets/etem_drawer.dart';
-import '../widgets/etem_masonry_grid.dart';
-import '../widgets/etem_tabs_and_filter_bar.dart';
 import '../widgets/etem_top_bar.dart';
 import '../widgets/featured_offers_section.dart';
 import '../widgets/location_filter_sheet.dart';
-import '../widgets/promo_banner_data.dart';
+import '../widgets/nearby_stores_carousel.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({
@@ -27,12 +23,14 @@ class MainPage extends StatefulWidget {
     this.onNavigateToSearch,
     this.onNavigateToFavorites,
     this.onNavigateToProfile,
+    this.onNavigateToOffers,
   });
 
   final bool loadPublishedPromos;
   final VoidCallback? onNavigateToSearch;
   final VoidCallback? onNavigateToFavorites;
   final VoidCallback? onNavigateToProfile;
+  final VoidCallback? onNavigateToOffers;
 
   @override
   State<MainPage> createState() => _MainPageState();
@@ -40,37 +38,31 @@ class MainPage extends StatefulWidget {
 
 class _MainPageState extends State<MainPage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _nearbyStoresKey = GlobalKey();
+  final GlobalKey _featuredOffersKey = GlobalKey();
+  final PageController _heroPageController = PageController();
   final _cityController = TextEditingController(text: 'Feira de Santana - BA');
   final _postalCodeController = TextEditingController();
 
-  int _selectedTabIndex = 0;
-  final List<String> _sortOptions = [
-    'Menor preço',
-    'Mais próximo',
-    'Melhor avaliado',
-  ];
-  int _sortIndex = 0;
-
-  String get _currentSortLabel => _sortOptions[_sortIndex];
+  int _heroPage = 0;
+  Stream<List<Product>>? _publishedProductsStream;
 
   @override
   void initState() {
     super.initState();
-    PromoBannerSettingsStore.settings.addListener(_onPromoSettingsChanged);
-  }
-
-  void _onPromoSettingsChanged() {
-    if (mounted) setState(() {});
-  }
-
-  void _cycleSort() {
-    setState(() {
-      _sortIndex = (_sortIndex + 1) % _sortOptions.length;
-    });
+    if (widget.loadPublishedPromos) {
+      _publishedProductsStream = StoreRepository().watchPublishedProducts();
+    }
   }
 
   void _openLocationRadiusPicker() {
-    final options = ['Feira de Santana - BA', 'Centro • 2 km', 'Centro • 5 km', 'Toda a cidade'];
+    final options = [
+      'Feira de Santana - BA',
+      'Centro • 2 km',
+      'Centro • 5 km',
+      'Toda a cidade',
+    ];
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.white,
@@ -174,22 +166,121 @@ class _MainPageState extends State<MainPage> {
     if (mounted) setState(() {});
   }
 
-  void _onProductTapped(String productName) {
-    final search = productName.toLowerCase();
-    final matched = demoProducts.firstWhere(
-      (p) =>
-          p.name.toLowerCase().contains(search) ||
-          search.contains(p.name.toLowerCase()),
-      orElse: () => demoProducts.first,
+  void _scrollToSection(GlobalKey key) {
+    final targetContext = key.currentContext;
+    if (targetContext == null) return;
+    Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeInOutCubic,
+      alignment: 0.04,
     );
+  }
+
+  Widget _buildNearbyStoresSection() {
+    final stream = _publishedProductsStream;
+    if (stream == null) return _buildNearbyStoresCarousel(const []);
+
+    return StreamBuilder<List<Product>>(
+      key: _nearbyStoresKey,
+      stream: stream,
+      builder: (context, snapshot) {
+        final products = snapshot.hasData
+            ? _productsInSelectedRegion(snapshot.data!)
+            : const <Product>[];
+        return _buildNearbyStoresCarousel(products);
+      },
+    );
+  }
+
+  NearbyStoresCarousel _buildNearbyStoresCarousel(List<Product> products) =>
+      NearbyStoresCarousel(
+        products: products,
+        city: _cityController.text,
+        onMapTap: _openAdvancedLocationFilters,
+      );
+
+  Widget _buildFeaturedOffersSection() {
+    final stream = _publishedProductsStream;
+    if (stream == null) {
+      return FeaturedOffersSection(
+        products: const [],
+        onTapProduct: _onProductTapped,
+        onTapViewAll: widget.onNavigateToSearch,
+      );
+    }
+
+    return StreamBuilder<List<Product>>(
+      stream: stream,
+      builder: (context, snapshot) => FeaturedOffersSection(
+        products: snapshot.hasData
+            ? _productsInSelectedRegion(snapshot.data!)
+            : const [],
+        onTapProduct: _onProductTapped,
+        onTapViewAll: widget.onNavigateToSearch,
+      ),
+    );
+  }
+
+  List<Product> _productsInSelectedRegion(Iterable<Product> products) {
+    final selection = _cityController.text.trim().toLowerCase();
+    if (selection.isEmpty || selection.contains('toda')) {
+      return products
+          .where((product) => product.ownerUid.trim().isNotEmpty)
+          .toList();
+    }
+
+    final region = selection.split('•').first.trim();
+    final cityOrNeighborhood = region.split(' - ').first.trim();
+    final radiusMatch = RegExp(r'(\d+(?:[.,]\d+)?)\s*km').firstMatch(selection);
+    final radius = radiusMatch == null
+        ? null
+        : double.tryParse(radiusMatch.group(1)!.replaceAll(',', '.'));
+
+    return products.where((product) {
+      if (product.ownerUid.trim().isEmpty) return false;
+      final city = product.city.trim().toLowerCase();
+      final neighborhood = product.neighborhood.trim().toLowerCase();
+      final matchesRegion =
+          city.contains(cityOrNeighborhood) ||
+          cityOrNeighborhood.contains(city) ||
+          neighborhood.contains(cityOrNeighborhood);
+      final matchesRadius =
+          radius == null ||
+          (product.hasDistance && product.distanceInKm <= radius);
+      return matchesRegion && matchesRadius;
+    }).toList();
+  }
+
+  void _onProductTapped(Product product) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ProductDetailPage(product: matched)),
+      MaterialPageRoute(builder: (_) => ProductDetailPage(product: product)),
+    );
+  }
+
+  void _openCampaignPage(Campaign campaign) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CampaignPage(
+          campaign: campaign,
+          onOpenMenu: () async {
+            await Navigator.of(context).maybePop();
+            _openSideMenu();
+          },
+          onSelectLocation: _openAdvancedLocationFilters,
+          onNavigateToSearch: widget.onNavigateToSearch,
+          onNavigateToFavorites: widget.onNavigateToFavorites,
+          onNavigateToOffers: widget.onNavigateToOffers,
+          onNavigateToProfile: widget.onNavigateToProfile,
+        ),
+      ),
     );
   }
 
   @override
   void dispose() {
-    PromoBannerSettingsStore.settings.removeListener(_onPromoSettingsChanged);
+    _scrollController.dispose();
+    _heroPageController.dispose();
     _cityController.dispose();
     _postalCodeController.dispose();
     super.dispose();
@@ -198,12 +289,10 @@ class _MainPageState extends State<MainPage> {
   void _openSideMenu() {
     abrirMenuEtem(
       context,
-      sponsoredAd: _buildSponsoredAd(),
+      sponsoredAd: null,
       onNavigateToAccount: widget.onNavigateToProfile,
       onNavigateToComparisons: widget.onNavigateToFavorites,
-      onNavigateToStores: () {
-        setState(() => _selectedTabIndex = 2);
-      },
+      onNavigateToStores: () => _scrollToSection(_nearbyStoresKey),
       onNavigateToAlerts: () {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -231,117 +320,16 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  EtemSponsoredAd _buildSponsoredAd() {
-    final settings = PromoBannerSettingsStore.settings.value;
-    final stores = StoreProfile.fromProducts(demoProducts);
-    final bannerIds = settings.allBannerIds.toList()
-      ..sort(
-        (first, second) => settings
-            .prioritySlotFor(first)
-            .compareTo(settings.prioritySlotFor(second)),
-      );
-
-    for (final bannerId in bannerIds) {
-      if (!settings.isScheduledActive(bannerId)) continue;
-
-      final storeName = settings.clientStoreNameFor(bannerId).trim();
-      if (storeName.isEmpty) continue;
-      final matchingStores = stores
-          .where((store) => store.name.toLowerCase() == storeName.toLowerCase())
-          .toList();
-      if (matchingStores.isEmpty) continue;
-
-      final imageUrl = settings.imageUrlFor(bannerId);
-      final imageData = settings.imageFor(bannerId);
-      final storeLogoUrl = settings.storeLogoUrlFor(bannerId);
-      final storeLogoData = settings.storeLogoFor(bannerId);
-
-      final store = matchingStores.first;
-      final configuredTitle = settings
-          .titleFor(bannerId, _defaultPromoTitle(settings, bannerId))
-          .trim();
-      return EtemSponsoredAd(
-        initials: _storeInitials(store.name),
-        storeName: store.name,
-        distance: '${store.distanceInKm.toStringAsFixed(1)} km',
-        title: configuredTitle.isEmpty
-            ? 'Ofertas incríveis para você!'
-            : configuredTitle,
-        offerText: settings.descriptionFor(
-          bannerId,
-          _defaultPromoDescription(settings, bannerId),
-        ),
-        actionLabel: settings.actionLabelFor(bannerId),
-        storeLogoUrl: storeLogoUrl,
-        storeLogoData: storeLogoData,
-        imageUrl: imageUrl,
-        imageData: imageData,
-        onTap: () => _openSponsoredStore(store),
-      );
-    }
-
-    final store = stores.first;
-    return EtemSponsoredAd(
-      initials: _storeInitials(store.name),
-      storeName: store.name,
-      distance: '${store.distanceInKm.toStringAsFixed(1)} km',
-      title: 'Ofertas incríveis para você!',
-      offerText: 'Tudo o que você precisa, em um só lugar.',
-      onTap: () => _openSponsoredStore(store),
-    );
-  }
-
-  String _defaultPromoTitle(PromoBannerSettings settings, String bannerId) {
-    for (final banner in promoBannerItems) {
-      if (banner.id == bannerId) return banner.title;
-    }
-    for (final banner in settings.customBanners) {
-      if (banner.id == bannerId) return banner.title;
-    }
-    return 'Ofertas incríveis para você!';
-  }
-
-  String _defaultPromoDescription(
-    PromoBannerSettings settings,
-    String bannerId,
-  ) {
-    for (final banner in promoBannerItems) {
-      if (banner.id == bannerId) return banner.description;
-    }
-    for (final banner in settings.customBanners) {
-      if (banner.id == bannerId) return banner.description;
-    }
-    return 'Tudo o que você precisa, em um só lugar.';
-  }
-
-  String _storeInitials(String storeName) {
-    return storeName
-        .split(' ')
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part[0].toUpperCase())
-        .join();
-  }
-
-  void _openSponsoredStore(StoreProfile store) {
-    Navigator.of(context).pop();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => StoreProfilePage(store: store)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: Colors.white,
       drawer: EtemSideMenu(
-        sponsoredAd: _buildSponsoredAd(),
+        sponsoredAd: null,
         onNavigateToAccount: widget.onNavigateToProfile,
         onNavigateToComparisons: widget.onNavigateToFavorites,
-        onNavigateToStores: () {
-          setState(() => _selectedTabIndex = 2);
-        },
+        onNavigateToStores: () => _scrollToSection(_nearbyStoresKey),
         onNavigateToAlerts: () {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -360,7 +348,8 @@ class _MainPageState extends State<MainPage> {
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 28),
+          controller: _scrollController,
+          padding: const EdgeInsets.only(bottom: 96),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -371,13 +360,13 @@ class _MainPageState extends State<MainPage> {
                     ? 'Feira de Santana - BA'
                     : _cityController.text,
                 onSelectLocation: _openLocationRadiusPicker,
-                compareCount: 2,
-                cartCount: 2,
+                compareCount: 0,
+                cartCount: 0,
                 onTapCompare: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: const Text(
-                        'Você tem 2 itens no seu carrinho de compras.',
+                        'Adicione produtos para comparar preços.',
                       ),
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
@@ -390,9 +379,7 @@ class _MainPageState extends State<MainPage> {
                 onTapCart: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: const Text(
-                        'Carrinho de compras: 2 itens prontos para retirada local.',
-                      ),
+                      content: const Text('Seu carrinho ainda está vazio.'),
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -403,73 +390,135 @@ class _MainPageState extends State<MainPage> {
                 },
               ),
 
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
 
-              // 2. Campo de Busca Estilo Cápsula
+              // Busca e filtros em linha, como ponto principal de descoberta.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: widget.onNavigateToSearch,
-                    borderRadius: BorderRadius.circular(26),
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(26),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.search_rounded,
-                            color: Color(0xFF0F5A56),
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          const Expanded(
-                            child: Text(
-                              'Buscar produtos, lojas ou categorias...',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: Color(0xFF94A3B8),
-                                fontWeight: FontWeight.w500,
-                              ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Material(
+                        color: const Color(0xFFF1F3F5),
+                        borderRadius: BorderRadius.circular(30),
+                        child: InkWell(
+                          onTap: widget.onNavigateToSearch,
+                          borderRadius: BorderRadius.circular(30),
+                          child: SizedBox(
+                            height: 56,
+                            child: Row(
+                              children: [
+                                const SizedBox(width: 17),
+                                const Icon(
+                                  Icons.search_rounded,
+                                  color: Color(0xFF475569),
+                                  size: 25,
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text(
+                                    'Buscar produtos, lojas ou categorias...',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: Color(0xFF64748B),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Material(
+                      color: const Color(0xFFE6F7F0),
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        onTap: _openAdvancedLocationFilters,
+                        borderRadius: BorderRadius.circular(20),
+                        child: const SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: Icon(
+                            Icons.tune_rounded,
+                            color: Color(0xFF07845E),
+                            size: 27,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
-              const SizedBox(height: 14),
+              SizedBox(
+                height: MediaQuery.sizeOf(context).width < 360 ? 12 : 16,
+              ),
 
-              // 3. Hero Banner (campanha ativa em destaque — imagem editável)
+              _HomeQuickActions(
+                onNearbyStores: () => _scrollToSection(_nearbyStoresKey),
+                onComparePrices: () => _scrollToSection(_featuredOffersKey),
+                onSpecialOffers: () {
+                  if (widget.onNavigateToOffers != null) {
+                    widget.onNavigateToOffers!();
+                  } else {
+                    _scrollToSection(_featuredOffersKey);
+                  }
+                },
+                onCategories: widget.onNavigateToSearch,
+                onFavorites: widget.onNavigateToFavorites,
+              ),
+
+              SizedBox(
+                height: MediaQuery.sizeOf(context).width < 360 ? 12 : 18,
+              ),
+
+              // Campanhas em destaque em carrossel horizontal.
               ValueListenableBuilder<List<Campaign>>(
                 valueListenable: CampaignsStore.campaignsNotifier,
                 builder: (context, campaigns, _) {
-                  final active = campaigns
-                      .where((c) => c.isActive)
-                      .toList()
+                  final active = campaigns.where((c) => c.isActive).toList()
                     ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-                  // Prioriza a campanha Consciência Negra quando ativa;
-                  // senão usa a primeira campanha ativa por ordem de exibição.
-                  final featured = active.firstWhere(
-                    (c) => c.id == PrebuiltSeasonalCampaigns.conscienciaNegra.id,
-                    orElse: () =>
-                        active.isNotEmpty
-                            ? active.first
-                            : PrebuiltSeasonalCampaigns.conscienciaNegra,
-                  );
-                  return CampaignHeroBanner(
-                    campaign: featured,
-                    onTapExplore: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => CampaignPage(campaign: featured),
+                  final slides = active.isEmpty
+                      ? [PrebuiltSeasonalCampaigns.conscienciaNegra]
+                      : active;
+                  if (_heroPage >= slides.length) _heroPage = 0;
+
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final availableWidth = constraints.maxWidth;
+                      final bannerWidth = (availableWidth - 32)
+                          .clamp(0.0, availableWidth)
+                          .toDouble();
+                      final bannerHeight = campaignHeroBannerHeight(
+                        context,
+                        availableWidth: bannerWidth,
+                      );
+
+                      return SizedBox(
+                        height: bannerHeight,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: PageView.builder(
+                            controller: _heroPageController,
+                            itemCount: slides.length,
+                            onPageChanged: (index) =>
+                                setState(() => _heroPage = index),
+                            itemBuilder: (context, index) {
+                              final campaign = slides[index];
+                              return CampaignHeroBannerCard(
+                                campaign: campaign,
+                                pageCount: slides.length,
+                                pageIndex: index,
+                                onTapExplore: () => _openCampaignPage(campaign),
+                              );
+                            },
+                          ),
                         ),
                       );
                     },
@@ -477,55 +526,131 @@ class _MainPageState extends State<MainPage> {
                 },
               ),
 
-              const SizedBox(height: 18),
-
-              // 4. Seção "Explore as Temporadas" (Verão, Inverno, Natal)
-              SeasonalCampaignsSection(
-                onTapCampaign: (camp) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => CampaignPage(campaign: camp),
-                    ),
-                  );
-                },
-                onTapViewAll: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const CampaignPage(
-                        campaign: PrebuiltSeasonalCampaigns.verao,
-                      ),
-                    ),
-                  );
-                },
+              SizedBox(
+                height: MediaQuery.sizeOf(context).width < 360 ? 14 : 20,
               ),
+
+              // Temporadas sazonais editáveis.
+              SeasonalCampaignsSection(
+                showAdminManageButton: false,
+                onTapCampaign: _openCampaignPage,
+                onTapViewAll: () =>
+                    _openCampaignPage(PrebuiltSeasonalCampaigns.verao),
+              ),
+
+              SizedBox(
+                height: MediaQuery.sizeOf(context).width < 360 ? 14 : 20,
+              ),
+
+              _buildNearbyStoresSection(),
 
               const SizedBox(height: 22),
 
-              // 5. Seção "Ofertas em Destaque" (Fone Bluetooth & Smartwatch Esportivo)
-              FeaturedOffersSection(
-                onTapProduct: _onProductTapped,
-                onTapViewAll: widget.onNavigateToSearch,
+              // Mantém a descoberta de produtos e a comparação de ofertas.
+              KeyedSubtree(
+                key: _featuredOffersKey,
+                child: _buildFeaturedOffersSection(),
               ),
 
               const SizedBox(height: 24),
-
-              // 6. Abas e Catálogo de Produtos do Marketplace
-              EtemTabsAndFilterBar(
-                selectedTabIndex: _selectedTabIndex,
-                onTabSelected: (index) =>
-                    setState(() => _selectedTabIndex = index),
-                currentSortLabel: _currentSortLabel,
-                onCycleSort: _cycleSort,
-                onOpenFilters: _openLocationRadiusPicker,
-              ),
-
-              const SizedBox(height: 14),
-
-              // 7. Grid de Produtos
-              EtemMasonryGrid(onTapProduct: _onProductTapped),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HomeQuickActions extends StatelessWidget {
+  const _HomeQuickActions({
+    required this.onNearbyStores,
+    required this.onComparePrices,
+    required this.onSpecialOffers,
+    required this.onCategories,
+    required this.onFavorites,
+  });
+
+  final VoidCallback onNearbyStores;
+  final VoidCallback onComparePrices;
+  final VoidCallback? onSpecialOffers;
+  final VoidCallback? onCategories;
+  final VoidCallback? onFavorites;
+
+  static const _items = [
+    (Icons.location_on_rounded, 'Lojas\npróximas'),
+    (Icons.sell_outlined, 'Comparar\npreços'),
+    (Icons.workspace_premium_rounded, 'Ofertas\nespeciais'),
+    (Icons.storefront_rounded, 'Categorias'),
+    (Icons.favorite_border_rounded, 'Favoritos'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isCompact = MediaQuery.sizeOf(context).width < 360;
+    final tileHeight = isCompact ? 78.0 : 98.0;
+    final iconSize = isCompact ? 35.0 : 42.0;
+
+    final callbacks = [
+      onNearbyStores,
+      onComparePrices,
+      onSpecialOffers,
+      onCategories,
+      onFavorites,
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 13),
+      child: Row(
+        children: List.generate(_items.length, (index) {
+          final item = _items[index];
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Material(
+                color: const Color(0xFFF4F7F8),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: callbacks[index],
+                  borderRadius: BorderRadius.circular(20),
+                  child: SizedBox(
+                    height: tileHeight,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: iconSize,
+                          height: iconSize,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE3F7EE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            item.$1,
+                            color: const Color(0xFF07845E),
+                            size: isCompact ? 21 : 25,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          item.$2,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.darkTeal,
+                            fontSize: isCompact ? 9.5 : 10.5,
+                            height: 1.12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }

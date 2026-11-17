@@ -41,6 +41,7 @@ class _HomePageState extends State<HomePage> {
         onNavigateToSearch: () => setState(() => _currentIndex = 1),
         onNavigateToFavorites: () => setState(() => _currentIndex = 2),
         onNavigateToProfile: () => setState(() => _currentIndex = 4),
+        onNavigateToOffers: () => setState(() => _currentIndex = 3),
       ),
       SearchExplorePage(
         initialCategory: widget.initialSearchCategory,
@@ -69,72 +70,89 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.white,
-          border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1.5)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) {
-            setState(() => _currentIndex = index);
-          },
-          backgroundColor: AppColors.white,
-          surfaceTintColor: Colors.transparent,
-          indicatorColor: AppColors.softMint,
-          elevation: 0,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined, color: AppColors.textMuted),
-              selectedIcon: Icon(
-                Icons.home_rounded,
-                color: AppColors.primaryGreen,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          height: 76,
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFFF1F5F9)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x12073B3A),
+                blurRadius: 18,
+                offset: Offset(0, 4),
               ),
-              label: 'Início',
+            ],
+          ),
+          child: NavigationBarTheme(
+            data: NavigationBarThemeData(
+              height: 76,
+              backgroundColor: Colors.transparent,
+              indicatorColor: Colors.transparent,
+              elevation: 0,
+              iconTheme: WidgetStateProperty.resolveWith((states) {
+                final selected = states.contains(WidgetState.selected);
+                return IconThemeData(
+                  color: selected
+                      ? AppColors.primaryGreen
+                      : const Color(0xFF64748B),
+                  size: 27,
+                );
+              }),
+              labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                final selected = states.contains(WidgetState.selected);
+                return TextStyle(
+                  color: selected
+                      ? const Color(0xFF087456)
+                      : const Color(0xFF64748B),
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                );
+              }),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.grid_view_rounded, color: AppColors.textMuted),
-              selectedIcon: Icon(
-                Icons.grid_view_rounded,
-                color: AppColors.primaryGreen,
-              ),
-              label: 'Categorias',
+            child: NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() => _currentIndex = index);
+              },
+              height: 76,
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: Colors.transparent,
+              elevation: 0,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Início',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.grid_view_outlined),
+                  selectedIcon: Icon(Icons.grid_view_rounded),
+                  label: 'Categorias',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.favorite_border_rounded),
+                  selectedIcon: Icon(Icons.favorite_rounded),
+                  label: 'Favoritos',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.local_offer_outlined),
+                  selectedIcon: Icon(Icons.local_offer_rounded),
+                  label: 'Ofertas',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Perfil',
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: Icon(
-                Icons.favorite_border_rounded,
-                color: AppColors.textMuted,
-              ),
-              selectedIcon: Icon(
-                Icons.favorite_rounded,
-                color: AppColors.primaryGreen,
-              ),
-              label: 'Favoritos',
-            ),
-            NavigationDestination(
-              icon: Icon(
-                Icons.local_offer_outlined,
-                color: AppColors.textMuted,
-              ),
-              selectedIcon: Icon(
-                Icons.local_offer_rounded,
-                color: AppColors.primaryGreen,
-              ),
-              label: 'Ofertas',
-            ),
-            NavigationDestination(
-              icon: Icon(
-                Icons.person_outline_rounded,
-                color: AppColors.textMuted,
-              ),
-              selectedIcon: Icon(
-                Icons.person_rounded,
-                color: AppColors.primaryGreen,
-              ),
-              label: 'Perfil',
-            ),
-          ],
+          ),
         ),
       ),
     );
