@@ -124,3 +124,5 @@ flutter run -d web-server --web-port 8080 \
   --dart-define=CLOUDINARY_UPLOAD_PRESET=etem26
 ```
 
+#Comando normal com navegador
+flutter run -d web-server --web-port 8080

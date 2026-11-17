@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 /// Representa uma campanha ou temporada comercial no eTem.
@@ -19,6 +21,8 @@ class Campaign {
     this.useBannerImage = true,
     required this.bannerImageUrl,
     required this.cardImageUrl,
+    this.bannerImageData,
+    this.cardImageData,
     this.participantProductIds = const [],
     this.featuredProductIds = const [],
     this.relatedCategories = const [],
@@ -45,6 +49,10 @@ class Campaign {
   final bool useBannerImage;
   final String bannerImageUrl;
   final String cardImageUrl;
+  /// Base64-encoded bytes para o banner principal (device photo picker).
+  final String? bannerImageData;
+  /// Base64-encoded bytes para a foto do card da home (device photo picker).
+  final String? cardImageData;
   final List<String> participantProductIds;
   final List<String> featuredProductIds;
   final List<String> relatedCategories;
@@ -54,8 +62,15 @@ class Campaign {
   final bool isActive;
   final int displayOrder;
 
-  bool get isCurrentlyValid {
-    if (!isActive) return false;
+  /// Bytes do banner decodificados (null se não houver dados locais).
+  List<int>? get bannerImageBytes =>
+      bannerImageData != null ? base64Decode(bannerImageData!) : null;
+
+  /// Bytes do card decodificados (null se não houver dados locais).
+  List<int>? get cardImageBytes =>
+      cardImageData != null ? base64Decode(cardImageData!) : null;
+
+  bool get isCurrentlyValid {    if (!isActive) return false;
     final now = DateTime.now();
     if (startDate != null && now.isBefore(startDate!)) return false;
     if (endDate != null && now.isAfter(endDate!)) return false;
@@ -79,6 +94,8 @@ class Campaign {
     bool? useBannerImage,
     String? bannerImageUrl,
     String? cardImageUrl,
+    String? bannerImageData,
+    String? cardImageData,
     List<String>? participantProductIds,
     List<String>? featuredProductIds,
     List<String>? relatedCategories,
@@ -105,6 +122,8 @@ class Campaign {
       useBannerImage: useBannerImage ?? this.useBannerImage,
       bannerImageUrl: bannerImageUrl ?? this.bannerImageUrl,
       cardImageUrl: cardImageUrl ?? this.cardImageUrl,
+      bannerImageData: bannerImageData ?? this.bannerImageData,
+      cardImageData: cardImageData ?? this.cardImageData,
       participantProductIds:
           participantProductIds ?? this.participantProductIds,
       featuredProductIds: featuredProductIds ?? this.featuredProductIds,
@@ -135,6 +154,8 @@ class Campaign {
       'useBannerImage': useBannerImage,
       'bannerImageUrl': bannerImageUrl,
       'cardImageUrl': cardImageUrl,
+      'bannerImageData': bannerImageData,
+      'cardImageData': cardImageData,
       'participantProductIds': participantProductIds,
       'featuredProductIds': featuredProductIds,
       'relatedCategories': relatedCategories,
@@ -165,6 +186,8 @@ class Campaign {
       useBannerImage: map['useBannerImage'] as bool? ?? true,
       bannerImageUrl: map['bannerImageUrl'] as String? ?? '',
       cardImageUrl: map['cardImageUrl'] as String? ?? '',
+      bannerImageData: map['bannerImageData'] as String?,
+      cardImageData: map['cardImageData'] as String?,
       participantProductIds: List<String>.from(
         map['participantProductIds'] as List? ?? const [],
       ),

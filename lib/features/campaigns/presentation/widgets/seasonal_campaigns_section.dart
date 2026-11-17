@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -230,6 +232,31 @@ class _SeasonCard extends StatelessWidget {
   final Campaign campaign;
   final VoidCallback onTap;
 
+  /// Prioridade: dados locais (picker) → URL de rede → gradiente fallback
+  Widget _buildCardImage(Campaign campaign) {
+    // 1. Imagem do device picker (base64)
+    if (campaign.cardImageData != null) {
+      try {
+        final bytes = base64Decode(campaign.cardImageData!);
+        return Image.memory(bytes, fit: BoxFit.cover);
+      } catch (_) {}
+    }
+    // 2. URL de rede (campanhas pré-definidas com Unsplash)
+    if (campaign.useBannerImage && campaign.cardImageUrl.isNotEmpty) {
+      return Image.network(
+        campaign.cardImageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _FallbackHeader(campaign: campaign),
+        loadingBuilder: (_, child, progress) {
+          if (progress == null) return child;
+          return _FallbackHeader(campaign: campaign);
+        },
+      );
+    }
+    // 3. Gradiente temático
+    return _FallbackHeader(campaign: campaign);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -258,18 +285,7 @@ class _SeasonCard extends StatelessWidget {
               SizedBox(
                 height: 74,
                 width: double.infinity,
-                child: campaign.useBannerImage && campaign.cardImageUrl.isNotEmpty
-                    ? Image.network(
-                        campaign.cardImageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _FallbackHeader(campaign: campaign),
-                        loadingBuilder: (context, child, progress) {
-                          if (progress == null) return child;
-                          return _FallbackHeader(campaign: campaign);
-                        },
-                      )
-                    : _FallbackHeader(campaign: campaign),
+                child: _buildCardImage(campaign),
               ),
 
               // Conteúdo Inferior: Ícone + Título e Subtítulo
