@@ -8,8 +8,10 @@ class EtemTopBar extends StatelessWidget {
     required this.onOpenMenu,
     required this.locationLabel,
     required this.onSelectLocation,
-    required this.compareCount,
+    this.compareCount = 2,
     required this.onTapCompare,
+    this.cartCount = 2,
+    this.onTapCart,
   });
 
   final VoidCallback onOpenMenu;
@@ -17,50 +19,96 @@ class EtemTopBar extends StatelessWidget {
   final VoidCallback onSelectLocation;
   final int compareCount;
   final VoidCallback onTapCompare;
+  final int cartCount;
+  final VoidCallback? onTapCart;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveCartCount = cartCount > 0 ? cartCount : compareCount;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Hambúrguer com Ponto Coral
+          // Hambúrguer
           Material(
             color: Colors.transparent,
             child: InkWell(
               onTap: onOpenMenu,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const Icon(
-                      Icons.menu_rounded,
-                      color: AppColors.darkTeal,
-                      size: 26,
-                    ),
-                    Positioned(
-                      top: 1,
-                      right: 1,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: AppColors.coral,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.iceBackground, width: 1.5),
-                        ),
-                      ),
-                    ),
-                  ],
+              borderRadius: BorderRadius.circular(10),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: Icon(
+                  Icons.menu_rounded,
+                  color: AppColors.darkTeal,
+                  size: 26,
                 ),
               ),
             ),
           ),
 
-          // Pílula Central Branca: Mini-logo eT + Localização e Raio
+          const SizedBox(width: 6),
+
+          // Logo eT eTem
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF00A86B),
+                      Color(0xFF0D9488),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1F00A86B),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: RichText(
+                  text: const TextSpan(
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: 'e',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      TextSpan(
+                        text: 'T',
+                        style: TextStyle(color: Color(0xFF86EFAC)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              const Text(
+                'eTem',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.darkTeal,
+                  letterSpacing: -0.8,
+                ),
+              ),
+            ],
+          ),
+
+          // Localização centralizada com flexibilidade para telas estreitas
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -68,66 +116,38 @@ class EtemTopBar extends StatelessWidget {
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: onSelectLocation,
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x0A073B3A),
-                          blurRadius: 8,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
-                    ),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Mini-logo eT
-                        Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: AppColors.darkTeal,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          alignment: Alignment.center,
-                          child: RichText(
-                            text: const TextSpan(
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.5,
-                              ),
-                              children: [
-                                TextSpan(text: 'e', style: TextStyle(color: Colors.white)),
-                                TextSpan(text: 'T', style: TextStyle(color: AppColors.primaryGreen)),
-                              ],
-                            ),
-                          ),
+                        const Icon(
+                          Icons.location_on,
+                          size: 15,
+                          color: AppColors.darkTeal,
                         ),
-                        const SizedBox(width: 7),
+                        const SizedBox(width: 2),
                         Flexible(
                           child: Text(
-                            locationLabel,
+                            locationLabel.contains('Centro')
+                                ? 'Feira de Santana - BA'
+                                : locationLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppColors.darkTeal,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 2),
                         const Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          size: 16,
-                          color: AppColors.textMuted,
+                          size: 15,
+                          color: AppColors.darkTeal,
                         ),
                       ],
                     ),
@@ -137,43 +157,47 @@ class EtemTopBar extends StatelessWidget {
             ),
           ),
 
-          // Ação Textual "Comparar" com Badge Coral
+          // Carrinho de Compras com Badge Vermelho
           Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: onTapCompare,
-              borderRadius: BorderRadius.circular(10),
+              onTap: onTapCart ?? onTapCompare,
+              borderRadius: BorderRadius.circular(12),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                padding: const EdgeInsets.all(6),
+                child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    const Text(
-                      'Comparar',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.darkTeal,
-                      ),
+                    const Icon(
+                      Icons.shopping_cart_outlined,
+                      color: AppColors.darkTeal,
+                      size: 24,
                     ),
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: const BoxDecoration(
-                        color: AppColors.coral,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        compareCount.toString(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
+                    if (effectiveCartCount > 0)
+                      Positioned(
+                        top: -4,
+                        right: -6,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEF4444),
+                            shape: BoxShape.circle,
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            effectiveCartCount.toString(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -184,4 +208,3 @@ class EtemTopBar extends StatelessWidget {
     );
   }
 }
-

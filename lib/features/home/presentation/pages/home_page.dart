@@ -40,13 +40,23 @@ class _HomePageState extends State<HomePage> {
         loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
         onNavigateToSearch: () => setState(() => _currentIndex = 1),
         onNavigateToFavorites: () => setState(() => _currentIndex = 2),
-        onNavigateToProfile: () => setState(() => _currentIndex = 3),
+        onNavigateToProfile: () => setState(() => _currentIndex = 4),
       ),
       SearchExplorePage(
         initialCategory: widget.initialSearchCategory,
         loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
+        onBackToHome: () => setState(() => _currentIndex = 0),
+        onNavigateToFavorites: () => setState(() => _currentIndex = 2),
+        onNavigateToProfile: () => setState(() => _currentIndex = 4),
       ),
       const FavoritesPage(),
+      SearchExplorePage(
+        initialCategory: 'Todos',
+        loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
+        onBackToHome: () => setState(() => _currentIndex = 0),
+        onNavigateToFavorites: () => setState(() => _currentIndex = 2),
+        onNavigateToProfile: () => setState(() => _currentIndex = 4),
+      ),
       ProfilePage(
         authGateway: widget.authGateway,
         user: widget.user,
@@ -57,9 +67,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    // Barra de navegação inferior fixa em todas as telas principais
-    // (Início, Busca, Favoritos, Perfil) garantindo previsibilidade e rapidez.
-    // Fica oculta automaticamente ao abrir os Detalhes do Produto.
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: Container(
@@ -87,12 +94,12 @@ class _HomePageState extends State<HomePage> {
               label: 'Início',
             ),
             NavigationDestination(
-              icon: Icon(Icons.search_rounded, color: AppColors.textMuted),
+              icon: Icon(Icons.grid_view_rounded, color: AppColors.textMuted),
               selectedIcon: Icon(
-                Icons.search_rounded,
+                Icons.grid_view_rounded,
                 color: AppColors.primaryGreen,
               ),
-              label: 'Busca',
+              label: 'Categorias',
             ),
             NavigationDestination(
               icon: Icon(
@@ -104,6 +111,17 @@ class _HomePageState extends State<HomePage> {
                 color: AppColors.primaryGreen,
               ),
               label: 'Favoritos',
+            ),
+            NavigationDestination(
+              icon: Icon(
+                Icons.local_offer_outlined,
+                color: AppColors.textMuted,
+              ),
+              selectedIcon: Icon(
+                Icons.local_offer_rounded,
+                color: AppColors.primaryGreen,
+              ),
+              label: 'Ofertas',
             ),
             NavigationDestination(
               icon: Icon(

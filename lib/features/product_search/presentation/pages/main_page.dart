@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../campaigns/data/datasources/prebuilt_seasonal_campaigns.dart';
+import '../../../campaigns/presentation/pages/campaign_page.dart';
+import '../../../campaigns/presentation/widgets/campaign_hero_banner.dart';
+import '../../../campaigns/presentation/widgets/seasonal_campaigns_section.dart';
 import '../../data/datasources/demo_products.dart';
 import '../../data/datasources/promo_banner_settings_store.dart';
 import '../../domain/entities/store_profile.dart';
@@ -10,9 +14,9 @@ import '../widgets/etem_drawer.dart';
 import '../widgets/etem_masonry_grid.dart';
 import '../widgets/etem_tabs_and_filter_bar.dart';
 import '../widgets/etem_top_bar.dart';
+import '../widgets/featured_offers_section.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/promo_banner_data.dart';
-import '../widgets/promo_banners_section.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({
@@ -34,7 +38,7 @@ class MainPage extends StatefulWidget {
 
 class _MainPageState extends State<MainPage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final _cityController = TextEditingController(text: 'Centro • 2 km');
+  final _cityController = TextEditingController(text: 'Feira de Santana - BA');
   final _postalCodeController = TextEditingController();
 
   int _selectedTabIndex = 0;
@@ -64,7 +68,7 @@ class _MainPageState extends State<MainPage> {
   }
 
   void _openLocationRadiusPicker() {
-    final options = ['Centro • 2 km', 'Centro • 5 km', 'Toda a cidade'];
+    final options = ['Feira de Santana - BA', 'Centro • 2 km', 'Centro • 5 km', 'Toda a cidade'];
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.white,
@@ -328,7 +332,7 @@ class _MainPageState extends State<MainPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: AppColors.iceBackground,
+      backgroundColor: Colors.white,
       drawer: EtemSideMenu(
         sponsoredAd: _buildSponsoredAd(),
         onNavigateToAccount: widget.onNavigateToProfile,
@@ -354,23 +358,38 @@ class _MainPageState extends State<MainPage> {
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.only(bottom: 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Top Bar Minimalista
+              // 1. Top Bar com Hambúrguer, Logo eT eTem, Localização e Carrinho com Badge
               EtemTopBar(
                 onOpenMenu: _openSideMenu,
                 locationLabel: _cityController.text.isEmpty
-                    ? 'Centro • 2 km'
+                    ? 'Feira de Santana - BA'
                     : _cityController.text,
                 onSelectLocation: _openLocationRadiusPicker,
-                compareCount: 3,
+                compareCount: 2,
+                cartCount: 2,
                 onTapCompare: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: const Text(
-                        'Você tem 3 produtos na sua lista de comparação.',
+                        'Você tem 2 itens no seu carrinho de compras.',
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      backgroundColor: AppColors.darkTeal,
+                    ),
+                  );
+                },
+                onTapCart: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text(
+                        'Carrinho de compras: 2 itens prontos para retirada local.',
                       ),
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
@@ -382,16 +401,96 @@ class _MainPageState extends State<MainPage> {
                 },
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
 
-              // 2. Carrossel de Banners Propaganda
-              PromoBannersSection(
-                loadPublishedFromCloud: widget.loadPublishedPromos,
+              // 2. Campo de Busca Estilo Cápsula
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: widget.onNavigateToSearch,
+                    borderRadius: BorderRadius.circular(26),
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.search_rounded,
+                            color: Color(0xFF0F5A56),
+                            size: 22,
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Buscar produtos, lojas ou categorias...',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // 3. Abas Minimalistas + Barra de Ordenação & Filtros
+              // 3. Hero Banner Carrossel (Consciência Negra / Campanhas)
+              CampaignHeroBanner(
+                onTapExplore: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const CampaignPage(
+                        campaign: PrebuiltSeasonalCampaigns.conscienciaNegra,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 18),
+
+              // 4. Seção "Explore as Temporadas" (Verão, Inverno, Natal)
+              SeasonalCampaignsSection(
+                onTapCampaign: (camp) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CampaignPage(campaign: camp),
+                    ),
+                  );
+                },
+                onTapViewAll: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const CampaignPage(
+                        campaign: PrebuiltSeasonalCampaigns.verao,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 22),
+
+              // 5. Seção "Ofertas em Destaque" (Fone Bluetooth & Smartwatch Esportivo)
+              FeaturedOffersSection(
+                onTapProduct: _onProductTapped,
+                onTapViewAll: widget.onNavigateToSearch,
+              ),
+
+              const SizedBox(height: 24),
+
+              // 6. Abas e Catálogo de Produtos do Marketplace
               EtemTabsAndFilterBar(
                 selectedTabIndex: _selectedTabIndex,
                 onTabSelected: (index) =>
@@ -403,7 +502,7 @@ class _MainPageState extends State<MainPage> {
 
               const SizedBox(height: 14),
 
-              // 4. Grid Assimétrico / Masonry de 2 Colunas
+              // 7. Grid de Produtos
               EtemMasonryGrid(onTapProduct: _onProductTapped),
             ],
           ),

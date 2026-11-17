@@ -609,7 +609,7 @@ void main() {
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Busca').last);
+    await tester.tap(find.text('Categorias').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Buscar Produtos'), findsOneWidget);
