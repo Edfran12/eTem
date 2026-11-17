@@ -51,153 +51,109 @@ class _CampaignPageState extends State<CampaignPage> {
 
     return Scaffold(
       backgroundColor: AppColors.iceBackground,
+      // 1. TOPO BRANCO COM LOGO eT eTem + ÍCONE TEMÁTICO + LOCALIZAÇÃO
       appBar: AppBar(
-        backgroundColor: campaign.accentColor,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: 40,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: AppColors.darkTeal,
+            size: 20,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        titleSpacing: 0,
         title: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(campaign.iconEmoji, style: const TextStyle(fontSize: 18)),
-            const SizedBox(width: 8),
-            Text(
-              campaign.title,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+            // Logo Circular eT
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF042633),
+                    Color(0xFF0A4E49),
+                  ],
+                ),
+                border: Border.all(color: const Color(0xFF34D399), width: 1.5),
+              ),
+              alignment: Alignment.center,
+              child: RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
+                  ),
+                  children: [
+                    TextSpan(text: 'e', style: TextStyle(color: Colors.white)),
+                    TextSpan(text: 'T', style: TextStyle(color: Color(0xFF86EFAC))),
+                  ],
+                ),
+              ),
             ),
+            const SizedBox(width: 6),
+
+            // Texto "eTem"
+            const Text(
+              'eTem',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: AppColors.darkTeal,
+                letterSpacing: -0.8,
+              ),
+            ),
+            const SizedBox(width: 4),
+
+            // Ícone Temático ao lado do logo (ex: floco de neve azul claro no Inverno)
+            _buildTopThematicIcon(campaign),
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.share_outlined),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Compartilhando temporada: ${campaign.title}'),
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: AppColors.darkTeal,
+          // Localização Feira de Santana - BA
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.location_on,
+                  size: 16,
+                  color: AppColors.darkTeal,
                 ),
-              );
-            },
+                const SizedBox(width: 3),
+                const Text(
+                  'Feira de Santana - BA',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkTeal,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: const Color(0xFFF1F5F9), height: 1),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Banner Principal Temático (Com Imagem ou Gradiente)
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    campaign.accentColor,
-                    campaign.accentColor.withValues(alpha: 0.85),
-                  ],
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x14073B3A),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  // Imagem de fundo se estiver habilitada
-                  if (campaign.useBannerImage && campaign.bannerImageUrl.isNotEmpty)
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: 0.25,
-                        child: Image.network(
-                          campaign.bannerImageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const SizedBox.shrink(),
-                        ),
-                      ),
-                    ),
-
-                  // Conteúdo Textual do Banner
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            campaign.tag.toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          campaign.headline,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          campaign.description,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 13,
-                            height: 1.4,
-                          ),
-                        ),
-                        if (campaign.calloutMessage != null) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  campaign.iconEmoji,
-                                  style: const TextStyle(fontSize: 18),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    campaign.calloutMessage!,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.darkTeal,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            // 2. BANNER TEMÁTICO PERSONALIZADO (ESTILO INVERNO / TEMPORADAS)
+            _buildThematicBanner(campaign),
 
             const SizedBox(height: 20),
 
@@ -403,6 +359,278 @@ class _CampaignPageState extends State<CampaignPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Ícone temático que aparece no topo branco ao lado do logo "eTem"
+  Widget _buildTopThematicIcon(Campaign campaign) {
+    if (campaign.id == 'campaign-inverno' || campaign.title.toLowerCase().contains('inverno')) {
+      return const Icon(
+        Icons.ac_unit_rounded,
+        size: 16,
+        color: Color(0xFF67B5CC),
+      );
+    } else if (campaign.id == 'campaign-verao' || campaign.title.toLowerCase().contains('verão')) {
+      return const Icon(
+        Icons.wb_sunny_rounded,
+        size: 16,
+        color: Color(0xFFF59E0B),
+      );
+    } else if (campaign.id == 'campaign-natal' || campaign.title.toLowerCase().contains('natal')) {
+      return const Icon(
+        Icons.card_giftcard_rounded,
+        size: 16,
+        color: Color(0xFFE11D48),
+      );
+    }
+    return Text(campaign.iconEmoji, style: const TextStyle(fontSize: 14));
+  }
+
+  /// Constrói o banner temático fiel à imagem de referência
+  Widget _buildThematicBanner(Campaign campaign) {
+    final isInverno = campaign.id == 'campaign-inverno' ||
+        campaign.title.toLowerCase().contains('inverno');
+    final isVerao = campaign.id == 'campaign-verao' ||
+        campaign.title.toLowerCase().contains('verão');
+    final isNatal = campaign.id == 'campaign-natal' ||
+        campaign.title.toLowerCase().contains('natal');
+
+    // Paleta de fundo de acordo com a temporada
+    final Color bgStart = isInverno
+        ? const Color(0xFF03222D)
+        : isVerao
+            ? const Color(0xFF063F47)
+            : isNatal
+                ? const Color(0xFF550E18)
+                : const Color(0xFF073B3A);
+
+    final Color bgEnd = isInverno
+        ? const Color(0xFF09394A)
+        : isVerao
+            ? const Color(0xFF0B5864)
+            : isNatal
+                ? const Color(0xFF731422)
+                : campaign.accentColor;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [bgStart, bgEnd],
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18073B3A),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // Efeitos gráficos temáticos nas laterais
+          if (isInverno) ...[
+            // Curva glacial na lateral direita
+            Positioned(
+              right: -30,
+              top: -20,
+              bottom: -20,
+              child: Container(
+                width: 140,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.centerRight,
+                    radius: 1.0,
+                    colors: [
+                      const Color(0xFF388DA8).withValues(alpha: 0.45),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Floco de neve grande na direita
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: Icon(
+                Icons.ac_unit_rounded,
+                size: 74,
+                color: const Color(0xFF67B5CC).withValues(alpha: 0.35),
+              ),
+            ),
+            // Floco de neve no topo direito
+            Positioned(
+              right: 64,
+              top: 18,
+              child: Icon(
+                Icons.ac_unit_rounded,
+                size: 38,
+                color: const Color(0xFF67B5CC).withValues(alpha: 0.22),
+              ),
+            ),
+            // Ondulação suave na lateral esquerda (textura de aconchego)
+            Positioned(
+              left: -40,
+              top: 10,
+              child: Container(
+                width: 90,
+                height: 160,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF236A84).withValues(alpha: 0.3),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ] else if (isVerao) ...[
+            // Sol e raios suaves na direita
+            Positioned(
+              right: -10,
+              top: 10,
+              child: Icon(
+                Icons.wb_sunny_rounded,
+                size: 82,
+                color: const Color(0xFFF59E0B).withValues(alpha: 0.32),
+              ),
+            ),
+          ] else if (isNatal) ...[
+            // Ornamentos natalinos na direita
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: Icon(
+                Icons.star_rounded,
+                size: 68,
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.3),
+              ),
+            ),
+            Positioned(
+              right: 70,
+              top: 20,
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                size: 34,
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.25),
+              ),
+            ),
+          ],
+
+          // Conteúdo textual do banner idêntico à imagem de referência
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Tag / Selo Superior (ex: TEMPORADA DE INVERNO)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    campaign.tag.toUpperCase(),
+                    style: TextStyle(
+                      color: isInverno ? const Color(0xFFC7ECF8) : Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Headline (Título de Impacto)
+                Text(
+                  campaign.headline,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    height: 1.15,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                // Subtítulo / Descrição de aconchego
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Text(
+                    campaign.description,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontSize: 12.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                // Botão / Pílula Branca com Cantos Arredondados
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Explorando ofertas da ${campaign.title}!'),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: AppColors.darkTeal,
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(24),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x22000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            campaign.actionLabel,
+                            style: const TextStyle(
+                              color: Color(0xFF073B3A),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
