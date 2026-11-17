@@ -18,7 +18,40 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="description" content="A new Flutter project.">
+
+  <!-- Script de proteção contra o bug do Flutter Web Engine (_viewInsets.isNonNegative) -->
+  <script>
+    (function() {
+      if (typeof window !== 'undefined' && window.visualViewport) {
+        try {
+          const proto = Object.getPrototypeOf(window.visualViewport);
+          const origHeight = Object.getOwnPropertyDescriptor(proto, 'height');
+          const origOffsetTop = Object.getOwnPropertyDescriptor(proto, 'offsetTop');
+          if (origHeight && origHeight.get) {
+            Object.defineProperty(proto, 'height', {
+              get: function() {
+                const val = origHeight.get.call(this);
+                return Math.min(val, window.innerHeight);
+              },
+              configurable: true
+            });
+          }
+          if (origOffsetTop && origOffsetTop.get) {
+            Object.defineProperty(proto, 'offsetTop', {
+              get: function() {
+                const val = origOffsetTop.get.call(this);
+                const currentH = this.height || window.innerHeight;
+                return Math.min(val, Math.max(0, window.innerHeight - currentH));
+              },
+              configurable: true
+            });
+          }
+        } catch (_) {}
+      }
+    })();
+  </script>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
