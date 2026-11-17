@@ -57,6 +57,7 @@ class _SeasonalCampaignEditorPageState
     Color(0xFFEC4899), // Rosa
     Color(0xFF0D9488), // Petróleo
     Color(0xFFF97316), // Laranja
+    Color(0xFF111111), // Preto
   ];
 
   static const List<String> _suggestedCategories = [

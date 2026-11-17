@@ -1,11 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/prebuilt_seasonal_campaigns.dart';
 import '../../domain/entities/campaign.dart';
 import '../pages/campaign_page.dart';
 
-class CampaignHeroBanner extends StatefulWidget {
+class CampaignHeroBanner extends StatelessWidget {
   const CampaignHeroBanner({
     super.key,
     this.campaign,
@@ -15,16 +16,55 @@ class CampaignHeroBanner extends StatefulWidget {
   final Campaign? campaign;
   final VoidCallback? onTapExplore;
 
-  @override
-  State<CampaignHeroBanner> createState() => _CampaignHeroBannerState();
-}
+  /// Retorna o widget de imagem para o banner, priorizando dados locais
+  /// (picker do dispositivo), depois a URL salva e por fim o fallback padrão.
+  Widget _buildBannerImage(Campaign campaign) {
+    final fallbackUrl =
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
 
-class _CampaignHeroBannerState extends State<CampaignHeroBanner> {
-  int _activeDotIndex = 1;
+    // 1. Imagem escolhida no device (base64) tem prioridade máxima
+    if (campaign.bannerImageData != null &&
+        campaign.bannerImageData!.isNotEmpty) {
+      try {
+        final bytes = base64Decode(campaign.bannerImageData!);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
+        );
+      } catch (_) {
+        // Fall through para a URL se o base64 for inválido
+      }
+    }
+
+    // 2. URL salva na campanha
+    if (campaign.useBannerImage && campaign.bannerImageUrl.isNotEmpty) {
+      return Image.network(
+        campaign.bannerImageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return const _FallbackHeroIllustration();
+        },
+      );
+    }
+
+    // 3. Fallback padrão (imagem da campanha pré-definida)
+    return Image.network(
+      fallbackUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return const _FallbackHeroIllustration();
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final campaign = widget.campaign ?? PrebuiltSeasonalCampaigns.conscienciaNegra;
+    final campaign = this.campaign ?? PrebuiltSeasonalCampaigns.conscienciaNegra;
 
     return Column(
       children: [
@@ -157,8 +197,8 @@ class _CampaignHeroBannerState extends State<CampaignHeroBanner> {
                               color: Colors.transparent,
                               child: InkWell(
                                 onTap: () {
-                                  if (widget.onTapExplore != null) {
-                                    widget.onTapExplore!();
+                                  if (onTapExplore != null) {
+                                    onTapExplore!();
                                   } else {
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
@@ -212,22 +252,14 @@ class _CampaignHeroBannerState extends State<CampaignHeroBanner> {
                       ),
                     ),
 
-                    // Imagem da Mulher Negra Sorrindo (Lado Direito)
+                    // Imagem configurável da campanha (Lado Direito)
                     Expanded(
                       flex: 8,
                       child: ClipRRect(
                         borderRadius: const BorderRadius.horizontal(right: Radius.circular(24)),
                         child: SizedBox(
                           height: 195,
-                          child: Image.network(
-                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => _FallbackHeroIllustration(),
-                            loadingBuilder: (context, child, progress) {
-                              if (progress == null) return child;
-                              return _FallbackHeroIllustration();
-                            },
-                          ),
+                          child: _buildBannerImage(campaign),
                         ),
                       ),
                     ),
@@ -239,35 +271,14 @@ class _CampaignHeroBannerState extends State<CampaignHeroBanner> {
         ),
 
         const SizedBox(height: 10),
-
-        // Dots Indicator
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(3, (index) {
-            final isActive = index == _activeDotIndex;
-            return GestureDetector(
-              onTap: () => setState(() => _activeDotIndex = index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: isActive ? 18 : 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? AppColors.primaryGreen
-                      : const Color(0xFFCBD5E1).withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            );
-          }),
-        ),
       ],
     );
   }
 }
 
 class _FallbackHeroIllustration extends StatelessWidget {
+  const _FallbackHeroIllustration();
+
   @override
   Widget build(BuildContext context) {
     return Container(

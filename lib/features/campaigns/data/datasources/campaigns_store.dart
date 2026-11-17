@@ -18,7 +18,9 @@ class CampaignsStore {
   static bool _initialized = false;
 
   static List<Campaign> _initialCampaigns() {
-    return List<Campaign>.from(PrebuiltSeasonalCampaigns.seasonalList);
+    // Inclui a campanha Consciência Negra como destaque principal da home,
+    // além das temporadas sazonais (Verão, Inverno, Natal).
+    return List<Campaign>.from(PrebuiltSeasonalCampaigns.all);
   }
 
   /// Inicializa o repositório carregando do SharedPreferences.
@@ -90,7 +92,7 @@ class CampaignsStore {
     await _persist();
   }
 
-  /// Restaura as 3 temporadas padrão originais (Verão, Inverno, Natal).
+  /// Restaura as campanhas padrão originais (Consciência Negra, Verão, Inverno, Natal).
   static Future<void> resetToDefaults() async {
     campaignsNotifier.value = _initialCampaigns();
     await _persist();

@@ -8,7 +8,7 @@ import '../../domain/entities/campaign.dart';
 import '../pages/campaign_page.dart';
 import '../pages/seasonal_campaigns_management_page.dart';
 
-class SeasonalCampaignsSection extends StatelessWidget {
+class SeasonalCampaignsSection extends StatefulWidget {
   const SeasonalCampaignsSection({
     super.key,
     this.onTapCampaign,
@@ -21,11 +21,31 @@ class SeasonalCampaignsSection extends StatelessWidget {
   final bool showAdminManageButton;
 
   @override
+  State<SeasonalCampaignsSection> createState() => _SeasonalCampaignsSectionState();
+}
+
+class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
+  final PageController _pageController = PageController(viewportFraction: 0.88);
+  int _currentPage = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<List<Campaign>>(
       valueListenable: CampaignsStore.campaignsNotifier,
       builder: (context, allCampaigns, _) {
-        final seasons = allCampaigns.where((c) => c.isActive).toList();
+        final seasons = allCampaigns.where((c) => c.isActive).toList()
+          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+
+        // Garante que o índice atual seja válido quando a lista mudar.
+        if (_currentPage >= seasons.length && seasons.isNotEmpty) {
+          _currentPage = seasons.length - 1;
+        }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,49 +91,59 @@ class SeasonalCampaignsSection extends StatelessWidget {
                   ),
 
                   // Botão de Gestão / Criação de Temporadas para o Administrador
-                  if (showAdminManageButton) ...[
+                  if (widget.showAdminManageButton) ...[
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const SeasonalCampaignsManagementPage(),
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const SeasonalCampaignsManagementPage(),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE6F7F0),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.primaryGreen.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.tune_rounded,
+                              size: 13,
+                              color: AppColors.primaryGreen,
                             ),
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE6F7F0),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.primaryGreen.withValues(alpha: 0.3)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.tune_rounded, size: 13, color: AppColors.primaryGreen),
-                              SizedBox(width: 3),
-                              Text(
-                                'Gerenciar',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryGreen,
-                                ),
+                            SizedBox(width: 3),
+                            Text(
+                              'Gerenciar',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryGreen,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                  ],
+                  ),
+                  const SizedBox(width: 8),
+                ],
 
                   // Link Ver Todas
                   InkWell(
-                    onTap: onTapViewAll ??
+                    onTap: widget.onTapViewAll ??
                         () {
                           if (seasons.isNotEmpty) {
                             _openCampaign(context, seasons.first);
@@ -161,7 +191,11 @@ class SeasonalCampaignsSection extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded, color: Color(0xFF64748B), size: 20),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        color: Color(0xFF64748B),
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
@@ -173,7 +207,8 @@ class SeasonalCampaignsSection extends StatelessWidget {
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const SeasonalCampaignsManagementPage(),
+                              builder: (_) =>
+                                  const SeasonalCampaignsManagementPage(),
                             ),
                           );
                         },
@@ -183,31 +218,76 @@ class SeasonalCampaignsSection extends StatelessWidget {
                   ),
                 ),
               )
-            else
-              // Cards de Temporadas Lado a Lado (Até 3 em destaque)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: seasons.take(3).map((season) {
-                    final isLast = season.id == seasons.take(3).last.id;
-                    return Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(right: isLast ? 0 : 8),
-                        child: _SeasonCard(
-                          campaign: season,
-                          onTap: () {
-                            if (onTapCampaign != null) {
-                              onTapCampaign!(season);
-                            } else {
-                              _openCampaign(context, season);
-                            }
-                          },
-                        ),
+            else ...[
+              // Carrossel horizontal com efeito peek (prévia do próximo card)
+              SizedBox(
+                height: 150,
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: seasons.length,
+                  onPageChanged: (index) {
+                    setState(() => _currentPage = index);
+                  },
+                  itemBuilder: (context, index) {
+                    final season = seasons[index];
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        right: index == seasons.length - 1 ? 16 : 8,
+                        left: index == 0 ? 16 : 0,
+                      ),
+                      child: _SeasonCard(
+                        campaign: season,
+                        onTap: () {
+                          if (widget.onTapCampaign != null) {
+                            widget.onTapCampaign!(season);
+                          } else {
+                            _openCampaign(context, season);
+                          }
+                        },
                       ),
                     );
-                  }).toList(),
+                  },
                 ),
               ),
+
+              const SizedBox(height: 10),
+
+              // Indicadores de página (dots) do carrossel
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(seasons.length, (index) {
+                  final isActive = index == _currentPage;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isActive ? 20 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? AppColors.primaryGreen
+                          : const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  );
+                }),
+              ),
+
+              // Dica visual de que é um carrossel (apenas se houver mais de 1 card)
+              if (seasons.length > 1) ...[
+                const SizedBox(height: 6),
+                const Center(
+                  child: Text(
+                    'Arraste para ver mais temporadas',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF94A3B8),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ],
         );
       },
@@ -246,7 +326,7 @@ class _SeasonCard extends StatelessWidget {
       return Image.network(
         campaign.cardImageUrl,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _FallbackHeader(campaign: campaign),
+        errorBuilder: (_, _, _) => _FallbackHeader(campaign: campaign),
         loadingBuilder: (_, child, progress) {
           if (progress == null) return child;
           return _FallbackHeader(campaign: campaign);

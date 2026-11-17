@@ -200,7 +200,7 @@ class SeasonalCampaignsManagementPage extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Restaurar Temporadas?'),
         content: const Text(
-          'Isso restaurará as 3 temporadas padrão: Verão, Inverno e Natal.',
+          'Isso restaurará as campanhas padrão: Consciência Negra, Verão, Inverno e Natal.',
         ),
         actions: [
           TextButton(

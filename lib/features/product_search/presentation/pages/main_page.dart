@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../campaigns/data/datasources/campaigns_store.dart';
 import '../../../campaigns/data/datasources/prebuilt_seasonal_campaigns.dart';
+import '../../../campaigns/domain/entities/campaign.dart';
 import '../../../campaigns/presentation/pages/campaign_page.dart';
 import '../../../campaigns/presentation/widgets/campaign_hero_banner.dart';
 import '../../../campaigns/presentation/widgets/seasonal_campaigns_section.dart';
@@ -445,15 +447,32 @@ class _MainPageState extends State<MainPage> {
 
               const SizedBox(height: 14),
 
-              // 3. Hero Banner Carrossel (Consciência Negra / Campanhas)
-              CampaignHeroBanner(
-                onTapExplore: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const CampaignPage(
-                        campaign: PrebuiltSeasonalCampaigns.conscienciaNegra,
-                      ),
-                    ),
+              // 3. Hero Banner (campanha ativa em destaque — imagem editável)
+              ValueListenableBuilder<List<Campaign>>(
+                valueListenable: CampaignsStore.campaignsNotifier,
+                builder: (context, campaigns, _) {
+                  final active = campaigns
+                      .where((c) => c.isActive)
+                      .toList()
+                    ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+                  // Prioriza a campanha Consciência Negra quando ativa;
+                  // senão usa a primeira campanha ativa por ordem de exibição.
+                  final featured = active.firstWhere(
+                    (c) => c.id == PrebuiltSeasonalCampaigns.conscienciaNegra.id,
+                    orElse: () =>
+                        active.isNotEmpty
+                            ? active.first
+                            : PrebuiltSeasonalCampaigns.conscienciaNegra,
+                  );
+                  return CampaignHeroBanner(
+                    campaign: featured,
+                    onTapExplore: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CampaignPage(campaign: featured),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
