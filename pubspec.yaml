@@ -61,7 +61,8 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
   assets:
-    - assets/etem-logo.svg
+    - assets/logo/etem-logo.png
+    - assets/logo/
     - assets/google.svg
     - assets/categories/
     - assets/menu/

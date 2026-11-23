@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
@@ -158,19 +157,35 @@ class EtemSideMenu extends StatelessWidget {
                                 ),
                               ),
                               Container(
-                                width: 104,
                                 height: 42,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 3,
+                                  horizontal: 10,
+                                  vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.94),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: SvgPicture.asset(
-                                  'assets/etem-logo.svg',
-                                  fit: BoxFit.contain,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Image.asset(
+                                      'assets/logo/etem-logo.png',
+                                      width: 28,
+                                      height: 28,
+                                      fit: BoxFit.contain,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Text(
+                                      'eTem',
+                                      style: TextStyle(
+                                        color: AppColors.darkTeal,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -0.5,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],

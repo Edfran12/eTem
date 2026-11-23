@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../data/auth_gateway.dart';
-
-const _green = AppColors.primaryGreen;
-const _darkGreen = AppColors.darkPetrol;
-const _white = AppColors.white;
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, this.authGateway});
@@ -25,6 +21,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _isPasswordVisible = false;
   bool _showLoginForm = false;
   bool _isRegistering = false;
+  bool _rememberMe = true;
   bool _isSubmitting = false;
   AccountType _accountType = AccountType.customer;
 
@@ -94,493 +91,773 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = _AuthPalette.of(isDark);
+    final inAuthForm = _showLoginForm || _isRegistering;
+
     return Scaffold(
+      backgroundColor: palette.bgBottom,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const CustomPaint(painter: _LoginBackgroundPainter()),
+          CustomPaint(painter: _LoginBackgroundPainter(isDark: isDark)),
           SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 460,
-                    minHeight:
-                        (MediaQuery.sizeOf(context).height -
-                                MediaQuery.paddingOf(context).vertical -
-                                MediaQuery.viewInsetsOf(context).bottom -
-                                40)
-                            .clamp(0.0, double.infinity)
-                            .toDouble(),
-                  ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _showLoginForm || _isRegistering
-                          ? [
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: IconButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      if (_isRegistering) {
-                                        _isRegistering = false;
-                                        _showLoginForm = true;
-                                      } else {
-                                        _showLoginForm = false;
-                                      }
-                                    });
-                                  },
-                                  tooltip: 'Voltar',
-                                  icon: const Icon(
-                                    Icons.arrow_back_rounded,
-                                    color: _darkGreen,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.fromLTRB(
-                                  24,
-                                  26,
-                                  24,
-                                  24,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _white,
-                                  borderRadius: BorderRadius.circular(32),
-                                  border: Border.all(
-                                    color: const Color(0xFFE5F3EC),
-                                    width: 1,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x14173738),
-                                      blurRadius: 34,
-                                      offset: Offset(0, 16),
-                                    ),
-                                    BoxShadow(
-                                      color: Color(0x0A2AD08B),
-                                      blurRadius: 10,
-                                      offset: Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      _isRegistering
-                                          ? 'Crie sua conta'
-                                          : 'Acesse sua conta',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .headlineMedium,
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      _isRegistering
-                                          ? 'Cadastre-se para aproveitar o comércio local.'
-                                          : 'Entre para encontrar o que tem perto de você.',
-                                      style: TextStyle(
-                                        color: Color(0xFF607475),
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 24),
-                                    if (_isRegistering) ...[
-                                      const _FieldLabel('Nome'),
-                                      const SizedBox(height: 8),
-                                      TextFormField(
-                                        controller: _nameController,
-                                        textCapitalization:
-                                            TextCapitalization.words,
-                                        textInputAction: TextInputAction.next,
-                                        autofillHints: const [
-                                          AutofillHints.name,
-                                        ],
-                                        decoration: _inputDecoration(
-                                          hint: 'Seu nome completo',
-                                          icon: Icons.person_outline,
-                                        ),
-                                        validator: (value) {
-                                          if (!_isRegistering) return null;
-                                          if ((value?.trim().length ?? 0) < 2) {
-                                            return 'Informe seu nome.';
-                                          }
-                                          return null;
-                                        },
-                                      ),
-                                      const SizedBox(height: 18),
-                                      const _FieldLabel('Tipo de conta'),
-                                      const SizedBox(height: 8),
-                                      SegmentedButton<AccountType>(
-                                        segments: const [
-                                          ButtonSegment(
-                                            value: AccountType.customer,
-                                            label: Text('Cliente'),
-                                            icon: Icon(Icons.person_outline),
-                                          ),
-                                          ButtonSegment(
-                                            value: AccountType.advertiser,
-                                            label: Text('Lojista'),
-                                            icon: Icon(Icons.storefront),
-                                          ),
-                                        ],
-                                        selected: {_accountType},
-                                        onSelectionChanged: _isSubmitting
-                                            ? null
-                                            : (selection) => setState(
-                                                () => _accountType =
-                                                    selection.first,
-                                              ),
-                                      ),
-                                      const SizedBox(height: 18),
-                                    ],
-                                    const _FieldLabel('E-mail'),
-                                    const SizedBox(height: 8),
-                                    TextFormField(
-                                      controller: _emailController,
-                                      keyboardType: TextInputType.emailAddress,
-                                      textInputAction: TextInputAction.next,
-                                      autofillHints: const [
-                                        AutofillHints.email,
-                                      ],
-                                      decoration: _inputDecoration(
-                                        hint: 'seuemail@exemplo.com',
-                                        icon: Icons.mail_outline,
-                                      ),
-                                      validator: (value) {
-                                        final email = value?.trim() ?? '';
-                                        if (email.isEmpty) {
-                                          return 'Informe seu e-mail.';
-                                        }
-                                        if (!email.contains('@') ||
-                                            !email.contains('.')) {
-                                          return 'Informe um e-mail válido.';
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                    const SizedBox(height: 24),
-                                    const _FieldLabel('Senha'),
-                                    const SizedBox(height: 8),
-                                    TextFormField(
-                                      controller: _passwordController,
-                                      obscureText: !_isPasswordVisible,
-                                      textInputAction: TextInputAction.done,
-                                      autofillHints: const [
-                                        AutofillHints.password,
-                                      ],
-                                      onFieldSubmitted: (_) => _isRegistering
-                                          ? _submitRegistration()
-                                          : _submitLogin(),
-                                      decoration:
-                                          _inputDecoration(
-                                            hint: 'Digite sua senha',
-                                            icon: Icons.lock_outline,
-                                          ).copyWith(
-                                            suffixIcon: IconButton(
-                                              tooltip: _isPasswordVisible
-                                                  ? 'Ocultar senha'
-                                                  : 'Mostrar senha',
-                                              onPressed: () {
-                                                setState(() {
-                                                  _isPasswordVisible =
-                                                      !_isPasswordVisible;
-                                                });
-                                              },
-                                              icon: Icon(
-                                                _isPasswordVisible
-                                                    ? Icons
-                                                          .visibility_off_outlined
-                                                    : Icons.visibility_outlined,
-                                                color: const Color(0xFF607475),
-                                              ),
-                                            ),
-                                          ),
-                                      validator: (value) {
-                                        if (value == null || value.isEmpty) {
-                                          return 'Informe sua senha.';
-                                        }
-                                        if (_isRegistering &&
-                                            value.length < 6) {
-                                          return 'Use pelo menos 6 caracteres.';
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: TextButton(
-                                        onPressed: _isSubmitting
-                                            ? null
-                                            : _sendPasswordReset,
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: _darkGreen,
-                                        ),
-                                        child: const Text(
-                                          'Esqueci minha senha',
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    FilledButton(
-                                      onPressed: _isSubmitting
-                                          ? null
-                                          : _isRegistering
-                                          ? _submitRegistration
-                                          : _submitLogin,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: _green,
-                                        foregroundColor: _white,
-                                        minimumSize: const Size.fromHeight(54),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-                                        textStyle: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      child: _isSubmitting
-                                          ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white,
-                                              ),
-                                            )
-                                          : Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Text(
-                                                  _isRegistering
-                                                      ? 'Criar conta'
-                                                      : 'Entrar',
-                                                ),
-                                                const SizedBox(width: 14),
-                                                const Icon(
-                                                  Icons.arrow_forward,
-                                                  size: 22,
-                                                ),
-                                              ],
-                                            ),
-                                    ),
-                                    const SizedBox(height: 26),
-                                    const Row(
-                                      children: [
-                                        Expanded(child: Divider()),
-                                        Padding(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                          ),
-                                          child: Text(
-                                            'ou continue com',
-                                            style: TextStyle(
-                                              color: Color(0xFF758589),
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(child: Divider()),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 22),
-                                    OutlinedButton.icon(
-                                      onPressed: () => _showMessage(
-                                        'O login com Google ainda não está conectado.',
-                                      ),
-                                      icon: SvgPicture.asset(
-                                        'assets/google.svg',
-                                        width: 20,
-                                        height: 20,
-                                        semanticsLabel: 'Google',
-                                      ),
-                                      label: const Text('Entrar com Google'),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: _darkGreen,
-                                        minimumSize: const Size.fromHeight(52),
-                                        side: const BorderSide(
-                                          color: Color(0xFFDCE6E3),
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 22),
-                                    Wrap(
-                                      alignment: WrapAlignment.center,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Text(
-                                          _isRegistering
-                                              ? 'Já tem uma conta? '
-                                              : 'Ainda não tem uma conta? ',
-                                          style: TextStyle(
-                                            color: Color(0xFF758589),
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () => setState(() {
-                                            _isRegistering = !_isRegistering;
-                                            _showLoginForm = true;
-                                          }),
-                                          style: TextButton.styleFrom(
-                                            foregroundColor: _green,
-                                            padding: EdgeInsets.zero,
-                                            minimumSize: const Size(0, 40),
-                                          ),
-                                          child: Text(
-                                            _isRegistering
-                                                ? 'Entrar'
-                                                : 'Criar conta',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ]
-                          : [
-                              const SizedBox(height: 36),
-                              const _BrandHeader(),
-                              const SizedBox(height: 36),
-                              const Text(
-                                'Bem-vindo ao eTem!',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: _darkGreen,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              const _WelcomeMessage(),
-                              const SizedBox(height: 28),
-                              const _WelcomeIllustration(),
-                              const SizedBox(height: 36),
-                              FilledButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _showLoginForm = true;
-                                  });
-                                },
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _green,
-                                  foregroundColor: _white,
-                                  minimumSize: const Size.fromHeight(56),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                child: const Text('Começar agora'),
-                              ),
-                              const SizedBox(height: 18),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  const Text(
-                                    'Já tem uma conta? ',
-                                    style: TextStyle(color: Color(0xFF607475)),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _showLoginForm = true;
-                                      });
-                                    },
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: _darkGreen,
-                                      padding: EdgeInsets.zero,
-                                      minimumSize: const Size(0, 40),
-                                    ),
-                                    child: const Text(
-                                      'Faça seu login',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: 440,
+                        minHeight:
+                            (MediaQuery.sizeOf(context).height -
+                                    MediaQuery.paddingOf(context).vertical -
+                                    MediaQuery.viewInsetsOf(context).bottom -
+                                    36)
+                                .clamp(0.0, double.infinity)
+                                .toDouble(),
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: inAuthForm
+                              ? _buildFormChildren(context, palette, isDark)
+                              : _buildWelcomeChildren(palette, isDark),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                // Botão flutuante discreto na tela inicial para alternar tema claro/escuro sem deslocar a centralização
+                if (!inAuthForm)
+                  Positioned(
+                    top: 10,
+                    right: 18,
+                    child: _ThemeToggleButton(
+                      isDark: isDark,
+                      palette: palette,
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+
+  List<Widget> _buildWelcomeChildren(_AuthPalette palette, bool isDark) {
+    return [
+      _BrandHeader(palette: palette, logoSize: 82),
+      const SizedBox(height: 16),
+      _WelcomeIllustration(palette: palette),
+      const SizedBox(height: 22),
+      Text(
+        'Bem-vindo ao eTem!',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: palette.textSecondary,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 4),
+      RichText(
+        textAlign: TextAlign.center,
+        text: TextSpan(
+          style: TextStyle(
+            color: palette.textPrimary,
+            fontSize: 27,
+            height: 1.15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+          children: [
+            const TextSpan(text: 'Tem perto? '),
+            TextSpan(
+              text: 'eTem!',
+              style: TextStyle(color: palette.accent),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        'Encontre produtos e lojas da sua cidade\ne fale direto com o lojista.',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: palette.textSecondary,
+          fontSize: 14,
+          height: 1.35,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      const SizedBox(height: 20),
+      _PageDotsIndicator(palette: palette),
+      const SizedBox(height: 26),
+      Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: palette.accent.withValues(alpha: isDark ? 0.28 : 0.24),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: FilledButton(
+          onPressed: () {
+            setState(() {
+              _showLoginForm = true;
+            });
+          },
+          style: FilledButton.styleFrom(
+            backgroundColor: palette.accent,
+            foregroundColor: palette.primaryButtonText,
+            minimumSize: const Size.fromHeight(54),
+            shape: const StadiumBorder(),
+            textStyle: const TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          child: const Text('Começar agora'),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Já tem uma conta? ',
+            style: TextStyle(color: palette.textSecondary, fontSize: 13.5),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _showLoginForm = true;
+              });
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: palette.accent,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 36),
+            ),
+            child: Text(
+              'Faça seu login',
+              style: TextStyle(
+                color: palette.accent,
+                fontWeight: FontWeight.w700,
+                decoration: TextDecoration.underline,
+                decorationColor: palette.accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _buildFormChildren(
+    BuildContext context,
+    _AuthPalette palette,
+    bool isDark,
+  ) {
+    return [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Material(
+            color: palette.surface,
+            shape: CircleBorder(side: BorderSide(color: palette.border)),
+            child: IconButton(
+              onPressed: () {
+                setState(() {
+                  if (_isRegistering) {
+                    _isRegistering = false;
+                    _showLoginForm = true;
+                  } else {
+                    _showLoginForm = false;
+                  }
+                });
+              },
+              tooltip: 'Voltar',
+              icon: Icon(
+                Icons.arrow_back_rounded,
+                color: palette.textPrimary,
+                size: 20,
+              ),
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ThemeToggleButton(isDark: isDark, palette: palette),
+              if (_isRegistering) ...[
+                const SizedBox(width: 10),
+                _GlowingLogo(logoSize: 40, accent: palette.accent),
+              ],
+            ],
+          ),
+        ],
+      ),
+      if (!_isRegistering) ...[
+        const SizedBox(height: 6),
+        _BrandHeader(palette: palette, logoSize: 66),
+        const SizedBox(height: 18),
+      ] else
+        const SizedBox(height: 14),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _isRegistering ? 'Crie sua conta' : 'Acesse sua conta',
+              textAlign: _isRegistering ? TextAlign.left : TextAlign.center,
+              style: TextStyle(
+                color: palette.textPrimary,
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _isRegistering
+                  ? 'Escolha como você vai usar o eTem.'
+                  : 'Entre para encontrar o que tem perto de você.',
+              textAlign: _isRegistering ? TextAlign.left : TextAlign.center,
+              style: TextStyle(
+                color: palette.textSecondary,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 18),
+            if (_isRegistering) ...[
+              _SegmentedAccountSelector(
+                selected: _accountType,
+                enabled: !_isSubmitting,
+                palette: palette,
+                onChanged: (type) => setState(() => _accountType = type),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _nameController,
+                style: TextStyle(color: palette.textPrimary, fontSize: 14.5),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.name],
+                decoration: _pillInputDecoration(
+                  hint: _accountType == AccountType.advertiser
+                      ? 'Nome da loja ou responsável'
+                      : 'Nome completo',
+                  icon: _accountType == AccountType.advertiser
+                      ? Icons.storefront_outlined
+                      : Icons.person_outline_rounded,
+                  palette: palette,
+                ),
+                validator: (value) {
+                  if (!_isRegistering) return null;
+                  if ((value?.trim().length ?? 0) < 2) {
+                    return 'Informe seu nome.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextFormField(
+              controller: _emailController,
+              style: TextStyle(color: palette.textPrimary, fontSize: 14.5),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              decoration: _pillInputDecoration(
+                hint: 'E-mail ou telefone',
+                icon: _isRegistering
+                    ? Icons.mail_outline_rounded
+                    : Icons.person_outline_rounded,
+                palette: palette,
+              ),
+              validator: (value) {
+                final email = value?.trim() ?? '';
+                if (email.isEmpty) {
+                  return 'Informe seu e-mail.';
+                }
+                if (!email.contains('@') || !email.contains('.')) {
+                  return 'Informe um e-mail válido.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _passwordController,
+              style: TextStyle(color: palette.textPrimary, fontSize: 14.5),
+              obscureText: !_isPasswordVisible,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              onFieldSubmitted: (_) =>
+                  _isRegistering ? _submitRegistration() : _submitLogin(),
+              decoration:
+                  _pillInputDecoration(
+                    hint: 'Senha',
+                    icon: Icons.lock_outline_rounded,
+                    palette: palette,
+                  ).copyWith(
+                    suffixIcon: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: IconButton(
+                        tooltip: _isPasswordVisible
+                            ? 'Ocultar senha'
+                            : 'Mostrar senha',
+                        onPressed: () {
+                          setState(() {
+                            _isPasswordVisible = !_isPasswordVisible;
+                          });
+                        },
+                        icon: Icon(
+                          _isPasswordVisible
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: palette.textSecondary,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Informe sua senha.';
+                }
+                if (_isRegistering && value.length < 6) {
+                  return 'Use pelo menos 6 caracteres.';
+                }
+                return null;
+              },
+            ),
+            if (_isRegistering) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Mínimo de 8 caracteres, com letras e números.',
+                style: TextStyle(color: palette.textSecondary, fontSize: 11.5),
+              ),
+              const SizedBox(height: 6),
+              RichText(
+                text: TextSpan(
+                  style: TextStyle(
+                    color: palette.textSecondary,
+                    fontSize: 11.5,
+                    height: 1.35,
+                  ),
+                  children: [
+                    const TextSpan(text: 'Ao criar a conta, você aceita os '),
+                    TextSpan(
+                      text: 'Termos de Uso',
+                      style: TextStyle(
+                        color: palette.accent,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                    const TextSpan(text: ' e a '),
+                    TextSpan(
+                      text: 'Política de Privacidade',
+                      style: TextStyle(
+                        color: palette.accent,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ] else ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  InkWell(
+                    onTap: () => setState(() => _rememberMe = !_rememberMe),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: Checkbox(
+                              value: _rememberMe,
+                              onChanged: (v) =>
+                                  setState(() => _rememberMe = v ?? true),
+                              activeColor: palette.accent,
+                              checkColor: const Color(0xFF042220),
+                              side: BorderSide(color: palette.border),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Lembrar-me',
+                            style: TextStyle(
+                              color: palette.textSecondary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _isSubmitting ? null : _sendPasswordReset,
+                    style: TextButton.styleFrom(
+                      foregroundColor: palette.accent,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: Text(
+                      'Esqueci minha senha',
+                      style: TextStyle(
+                        color: palette.accent,
+                        decoration: TextDecoration.underline,
+                        decorationColor: palette.accent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            FilledButton(
+              onPressed: _isSubmitting
+                  ? null
+                  : _isRegistering
+                  ? _submitRegistration
+                  : _submitLogin,
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.accent,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(50),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              child: _isSubmitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(_isRegistering ? 'Criar conta' : 'Entrar'),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(child: Divider(color: palette.border)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'ou',
+                    style: TextStyle(
+                      color: palette.textSecondary,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: palette.border)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () => _showMessage(
+                'O login com Google ainda não está conectado.',
+              ),
+              icon: SvgPicture.asset(
+                'assets/google.svg',
+                width: 18,
+                height: 18,
+                semanticsLabel: 'Google',
+              ),
+              label: const Text(
+                'Entrar com Google',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: palette.surface,
+                foregroundColor: palette.textPrimary,
+                minimumSize: const Size.fromHeight(48),
+                side: BorderSide(color: palette.border),
+                shape: const StadiumBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
+              onPressed: () => _showMessage(
+                'O login com Apple ainda não está conectado.',
+              ),
+              icon: Icon(
+                Icons.apple_rounded,
+                size: 20,
+                color: isDark ? const Color(0xFF0A1D1E) : Colors.white,
+              ),
+              label: Text(
+                _isRegistering ? 'Continuar com Apple' : 'Entrar com Apple',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                elevation: 0,
+                backgroundColor: isDark
+                    ? Colors.white
+                    : const Color(0xFF0B2526),
+                foregroundColor: isDark
+                    ? const Color(0xFF0A1D1E)
+                    : Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: const StadiumBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  _isRegistering
+                      ? 'Já tem uma conta? '
+                      : 'Não tem uma conta? ',
+                  style: TextStyle(color: palette.textSecondary, fontSize: 13),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _isRegistering = !_isRegistering;
+                    _showLoginForm = true;
+                  }),
+                  style: TextButton.styleFrom(
+                    foregroundColor: palette.accent,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 34),
+                  ),
+                  child: Text(
+                    _isRegistering ? 'Entrar' : 'Criar conta',
+                    style: TextStyle(
+                      color: palette.accent,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      decoration: TextDecoration.underline,
+                      decorationColor: palette.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
 }
 
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader();
+class _AuthPalette {
+  const _AuthPalette({
+    required this.bgTop,
+    required this.bgBottom,
+    required this.bgGlow,
+    required this.surface,
+    required this.surfaceAlt,
+    required this.border,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.accent,
+    required this.accentSoft,
+    required this.primaryButtonText,
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    return SvgPicture.asset(
-      'assets/etem-logo.svg',
-      height: 112,
-      fit: BoxFit.contain,
-      semanticsLabel: 'eTem! Perguntou se tem? eTem!',
+  final Color bgTop;
+  final Color bgBottom;
+  final Color bgGlow;
+  final Color surface;
+  final Color surfaceAlt;
+  final Color border;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color accent;
+  final Color accentSoft;
+  final Color primaryButtonText;
+
+  static _AuthPalette of(bool isDark) {
+    if (isDark) {
+      return const _AuthPalette(
+        bgTop: Color(0xFF062526),
+        bgBottom: Color(0xFF04191A),
+        bgGlow: Color(0xFF0C3437),
+        surface: Color(0xFF0D2E31),
+        surfaceAlt: Color(0xFF092427),
+        border: Color(0xFF19464A),
+        textPrimary: Color(0xFFF3FAF9),
+        textSecondary: Color(0xFF9BB8B8),
+        accent: Color(0xFF00DF8E),
+        accentSoft: Color(0xFF103F42),
+        primaryButtonText: Color(0xFF03211E),
+      );
+    }
+    return const _AuthPalette(
+      bgTop: Color(0xFFF4FBF8),
+      bgBottom: Color(0xFFFFFFFF),
+      bgGlow: Color(0xFFDDF7EC),
+      surface: Color(0xFFF1F6F5),
+      surfaceAlt: Color(0xFFE7F2EE),
+      border: Color(0xFFD5E3DF),
+      textPrimary: Color(0xFF073B3A),
+      textSecondary: Color(0xFF516B6A),
+      accent: Color(0xFF15B976),
+      accentSoft: Color(0xFFDDF5EB),
+      primaryButtonText: Colors.white,
     );
   }
 }
 
-class _WelcomeMessage extends StatelessWidget {
-  const _WelcomeMessage();
+class _ThemeToggleButton extends StatelessWidget {
+  const _ThemeToggleButton({
+    required this.isDark,
+    required this.palette,
+  });
+
+  final bool isDark;
+  final _AuthPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.surface,
+      shape: CircleBorder(side: BorderSide(color: palette.border)),
+      child: InkWell(
+        onTap: AppTheme.toggleThemeMode,
+        customBorder: const CircleBorder(),
+        child: Tooltip(
+          message: isDark ? 'Mudar para tema claro' : 'Mudar para tema escuro',
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Icon(
+              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              color: palette.accent,
+              size: 20,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlowingLogo extends StatelessWidget {
+  const _GlowingLogo({
+    required this.logoSize,
+    required this.accent,
+  });
+
+  final double logoSize;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: logoSize,
+      height: logoSize,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.24),
+            blurRadius: 22,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: Image.asset(
+        'assets/logo/etem-logo.png',
+        width: logoSize,
+        height: logoSize,
+        fit: BoxFit.contain,
+        semanticLabel: 'eTem! Perguntou se tem? eTem!',
+      ),
+    );
+  }
+}
+
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader({
+    required this.palette,
+    this.logoSize = 80,
+  });
+
+  final _AuthPalette palette;
+  final double logoSize;
 
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
+        _GlowingLogo(logoSize: logoSize, accent: palette.accent),
+        const SizedBox(height: 10),
         RichText(
-          textAlign: TextAlign.center,
-          text: const TextSpan(
-            style: TextStyle(
-              color: _darkGreen,
-              fontSize: 25,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
+          text: TextSpan(
+            style: const TextStyle(
+              fontSize: 33,
+              height: 1.0,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -1.0,
             ),
             children: [
-              TextSpan(text: 'Tem perto? '),
               TextSpan(
-                text: 'eTem!',
-                style: TextStyle(color: _green),
+                text: 'e',
+                style: TextStyle(color: palette.textPrimary),
+              ),
+              TextSpan(
+                text: 'Tem',
+                style: TextStyle(color: palette.accent),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 7),
-        const Text(
-          'Encontre o que procura na sua cidade.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Color(0xFF607475), fontSize: 14),
+        const SizedBox(height: 4),
+        Text(
+          'Sua loja, sempre com você!',
+          style: TextStyle(
+            color: palette.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -588,61 +865,118 @@ class _WelcomeMessage extends StatelessWidget {
 }
 
 class _WelcomeIllustration extends StatelessWidget {
-  const _WelcomeIllustration();
+  const _WelcomeIllustration({required this.palette});
+
+  final _AuthPalette palette;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 148,
+      height: 158,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Container(
-            width: 176,
-            height: 132,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(48),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFB8F0D8), Color(0xFFEAF9F2)],
+          // Base horizontal estilizada
+          Positioned(
+            bottom: 8,
+            left: 36,
+            right: 36,
+            child: Container(
+              height: 8,
+              decoration: BoxDecoration(
+                color: palette.accentSoft,
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
           ),
+          // Árvore minimalista à esquerda
           Positioned(
-            top: 12,
-            left: 42,
-            child: _IllustrationBadge(
-              icon: Icons.shopping_bag_rounded,
-              color: _darkGreen,
-            ),
-          ),
-          Positioned(
+            left: 56,
             bottom: 12,
-            right: 42,
-            child: _IllustrationBadge(
-              icon: Icons.location_on_rounded,
-              color: _darkGreen,
-            ),
-          ),
-          Container(
-            width: 96,
-            height: 82,
-            decoration: BoxDecoration(
-              color: _white,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [
-                BoxShadow(
-                  color: _darkGreen.withValues(alpha: 0.14),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: palette.accent.withValues(alpha: 0.78),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                Container(
+                  width: 3,
+                  height: 18,
+                  color: palette.textSecondary.withValues(alpha: 0.45),
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.storefront_rounded,
-              color: _darkGreen,
-              size: 52,
+          ),
+          // Smartphone central minimalista neon
+          Container(
+            width: 108,
+            height: 142,
+            decoration: BoxDecoration(
+              color: palette.surfaceAlt,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: palette.accent, width: 3),
+              boxShadow: [
+                BoxShadow(
+                  color: palette.accent.withValues(alpha: 0.14),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                const SizedBox(height: 8),
+                Container(
+                  height: 10,
+                  color: palette.accent,
+                ),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: palette.accentSoft,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          CircleAvatar(
+                            radius: 4,
+                            backgroundColor: palette.accent,
+                          ),
+                          const SizedBox(width: 12),
+                          CircleAvatar(
+                            radius: 4,
+                            backgroundColor: palette.accent,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Pin de localização à direita
+          Positioned(
+            right: 52,
+            bottom: 24,
+            child: Icon(
+              Icons.location_on_rounded,
+              size: 74,
+              color: palette.accent.withValues(alpha: 0.84),
             ),
           ),
         ],
@@ -651,186 +985,230 @@ class _WelcomeIllustration extends StatelessWidget {
   }
 }
 
-class _IllustrationBadge extends StatelessWidget {
-  const _IllustrationBadge({required this.icon, required this.color});
+class _PageDotsIndicator extends StatelessWidget {
+  const _PageDotsIndicator({required this.palette});
 
-  final IconData icon;
-  final Color color;
+  final _AuthPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 24,
+          height: 6,
+          decoration: BoxDecoration(
+            color: palette.accent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: palette.border,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: palette.border,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SegmentedAccountSelector extends StatelessWidget {
+  const _SegmentedAccountSelector({
+    required this.selected,
+    required this.enabled,
+    required this.palette,
+    required this.onChanged,
+  });
+
+  final AccountType selected;
+  final bool enabled;
+  final _AuthPalette palette;
+  final ValueChanged<AccountType> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 42,
-      height: 42,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: _white,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: [
-          BoxShadow(
-            color: _darkGreen.withValues(alpha: 0.10),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _SegmentOption(
+              label: 'Cliente',
+              isSelected: selected == AccountType.customer,
+              palette: palette,
+              onTap: enabled ? () => onChanged(AccountType.customer) : null,
+            ),
+          ),
+          Expanded(
+            child: _SegmentOption(
+              label: 'Lojista',
+              isSelected: selected == AccountType.advertiser,
+              palette: palette,
+              onTap: enabled ? () => onChanged(AccountType.advertiser) : null,
+            ),
           ),
         ],
       ),
-      child: Icon(icon, color: color, size: 22),
+    );
+  }
+}
+
+class _SegmentOption extends StatelessWidget {
+  const _SegmentOption({
+    required this.label,
+    required this.isSelected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final _AuthPalette palette;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isSelected ? palette.accent : Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: isSelected
+                  ? palette.primaryButtonText
+                  : palette.textSecondary,
+              fontSize: 13.5,
+              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _LoginBackgroundPainter extends CustomPainter {
-  const _LoginBackgroundPainter();
+  const _LoginBackgroundPainter({required this.isDark});
+
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final palette = _AuthPalette.of(isDark);
     final bounds = Offset.zero & size;
+
     canvas.drawRect(
       bounds,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFE7FBF3), Color(0xFFF7FCFA), _white],
-          stops: [0, 0.46, 1],
+          colors: [palette.bgTop, palette.bgBottom],
         ).createShader(bounds),
     );
 
-    final topWave = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width * 0.62, 0)
-      ..cubicTo(
-        size.width * 0.52,
-        size.height * 0.055,
-        size.width * 0.35,
-        size.height * 0.06,
-        size.width * 0.22,
-        size.height * 0.085,
-      )
-      ..cubicTo(
-        size.width * 0.11,
-        size.height * 0.105,
-        size.width * 0.06,
-        size.height * 0.13,
-        0,
-        size.height * 0.17,
-      )
-      ..close();
-    canvas.drawPath(topWave, Paint()..color = const Color(0x552AD08B));
-
-    final topHighlight = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width * 0.43, 0)
-      ..cubicTo(
-        size.width * 0.37,
-        size.height * 0.035,
-        size.width * 0.20,
-        size.height * 0.05,
-        0,
-        size.height * 0.105,
-      )
-      ..close();
-    canvas.drawPath(topHighlight, Paint()..color = const Color(0x332AD08B));
-
-    final lowerWave = Path()
-      ..moveTo(0, size.height * 0.92)
-      ..cubicTo(
-        size.width * 0.22,
-        size.height * 0.85,
-        size.width * 0.45,
-        size.height * 0.94,
-        size.width * 0.67,
-        size.height * 0.89,
-      )
-      ..cubicTo(
-        size.width * 0.82,
-        size.height * 0.87,
-        size.width * 0.91,
-        size.height * 0.81,
-        size.width,
-        size.height * 0.78,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(
-      lowerWave,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0x993FE0AC), Color(0xCC0B6258)],
-        ).createShader(bounds),
+    // Forma circular suave no canto superior direito igual ao mockup
+    canvas.drawCircle(
+      Offset(size.width * 0.92, size.height * 0.08),
+      size.width * 0.44,
+      Paint()..color = palette.bgGlow.withValues(alpha: isDark ? 0.65 : 0.75),
     );
 
-    final lowerHighlight = Path()
-      ..moveTo(0, size.height * 0.96)
-      ..cubicTo(
-        size.width * 0.23,
-        size.height * 0.90,
-        size.width * 0.43,
-        size.height * 0.96,
-        size.width * 0.61,
-        size.height * 0.96,
-      )
-      ..cubicTo(
-        size.width * 0.38,
-        size.height * 0.99,
-        size.width * 0.18,
-        size.height * 0.995,
-        0,
-        size.height,
-      )
-      ..close();
-    canvas.drawPath(lowerHighlight, Paint()..color = const Color(0x774DE0B2));
+    if (!isDark) {
+      // Onda suave na base para o tema claro
+      final bottomWave = Path()
+        ..moveTo(0, size.height * 0.91)
+        ..quadraticBezierTo(
+          size.width * 0.35,
+          size.height * 0.87,
+          size.width * 0.70,
+          size.height * 0.92,
+        )
+        ..quadraticBezierTo(
+          size.width * 0.88,
+          size.height * 0.94,
+          size.width,
+          size.height * 0.88,
+        )
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+      canvas.drawPath(
+        bottomWave,
+        Paint()..color = palette.bgGlow.withValues(alpha: 0.7),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _LoginBackgroundPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LoginBackgroundPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }
 
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(color: _darkGreen, fontWeight: FontWeight.w600),
-    );
-  }
-}
-
-InputDecoration _inputDecoration({
+InputDecoration _pillInputDecoration({
   required String hint,
   required IconData icon,
+  required _AuthPalette palette,
 }) {
   return InputDecoration(
     hintText: hint,
-    prefixIcon: Icon(icon, color: _darkGreen),
+    hintStyle: TextStyle(
+      color: palette.textSecondary,
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+    ),
+    prefixIcon: Padding(
+      padding: const EdgeInsets.only(left: 16, right: 10),
+      child: Icon(icon, color: palette.textSecondary, size: 19),
+    ),
+    prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 24),
     filled: true,
-    fillColor: const Color(0xFFF7FAF8),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    fillColor: palette.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFDCE6E3)),
+      borderRadius: BorderRadius.circular(999),
+      borderSide: BorderSide(color: palette.border),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFDCE6E3)),
+      borderRadius: BorderRadius.circular(999),
+      borderSide: BorderSide(color: palette.border),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: _green, width: 2),
+      borderRadius: BorderRadius.circular(999),
+      borderSide: BorderSide(color: palette.accent, width: 1.6),
     ),
     errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(999),
       borderSide: const BorderSide(color: Colors.redAccent),
     ),
     focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Colors.redAccent, width: 2),
+      borderRadius: BorderRadius.circular(999),
+      borderSide: const BorderSide(color: Colors.redAccent, width: 1.6),
     ),
   );
 }

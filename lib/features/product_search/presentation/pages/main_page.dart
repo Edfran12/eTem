@@ -322,9 +322,10 @@ class _MainPageState extends State<MainPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF051F20) : Colors.white,
       drawer: EtemSideMenu(
         sponsoredAd: null,
         onNavigateToAccount: widget.onNavigateToProfile,
@@ -399,30 +400,43 @@ class _MainPageState extends State<MainPage> {
                   children: [
                     Expanded(
                       child: Material(
-                        color: const Color(0xFFF1F3F5),
-                        borderRadius: BorderRadius.circular(30),
+                        color: isDark
+                            ? const Color(0xFF0C2E31)
+                            : const Color(0xFFF4F8F6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30),
+                          side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF1A474B)
+                                : const Color(0xFFDCECE5),
+                          ),
+                        ),
                         child: InkWell(
                           onTap: widget.onNavigateToSearch,
                           borderRadius: BorderRadius.circular(30),
                           child: SizedBox(
-                            height: 56,
+                            height: 54,
                             child: Row(
                               children: [
                                 const SizedBox(width: 17),
-                                const Icon(
+                                Icon(
                                   Icons.search_rounded,
-                                  color: Color(0xFF475569),
-                                  size: 25,
+                                  color: isDark
+                                      ? const Color(0xFF00E699)
+                                      : AppColors.primaryGreen,
+                                  size: 24,
                                 ),
-                                const SizedBox(width: 12),
-                                const Expanded(
+                                const SizedBox(width: 10),
+                                Expanded(
                                   child: Text(
                                     'Buscar produtos, lojas ou categorias...',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 14,
-                                      color: Color(0xFF64748B),
+                                      color: isDark
+                                          ? const Color(0xFF9BB8B8)
+                                          : const Color(0xFF64748B),
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
@@ -434,20 +448,31 @@ class _MainPageState extends State<MainPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Material(
-                      color: const Color(0xFFE6F7F0),
-                      borderRadius: BorderRadius.circular(20),
+                      color: isDark
+                          ? const Color(0xFF0F383B)
+                          : const Color(0xFFE6F7F0),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF1B4E52)
+                              : const Color(0xFFCDEEE0),
+                        ),
+                      ),
                       child: InkWell(
                         onTap: _openAdvancedLocationFilters,
                         borderRadius: BorderRadius.circular(20),
-                        child: const SizedBox(
-                          width: 56,
-                          height: 56,
+                        child: SizedBox(
+                          width: 54,
+                          height: 54,
                           child: Icon(
                             Icons.tune_rounded,
-                            color: Color(0xFF07845E),
-                            size: 27,
+                            color: isDark
+                                ? const Color(0xFF00E699)
+                                : const Color(0xFF07845E),
+                            size: 26,
                           ),
                         ),
                       ),
@@ -586,6 +611,7 @@ class _HomeQuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCompact = MediaQuery.sizeOf(context).width < 360;
     final tileHeight = isCompact ? 78.0 : 98.0;
     final iconSize = isCompact ? 35.0 : 42.0;
@@ -607,8 +633,17 @@ class _HomeQuickActions extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
               child: Material(
-                color: const Color(0xFFF4F7F8),
-                borderRadius: BorderRadius.circular(20),
+                color: isDark
+                    ? const Color(0xFF0C2E31)
+                    : const Color(0xFFF5F9F8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF1A474B)
+                        : const Color(0xFFE5F0EC),
+                  ),
+                ),
                 child: InkWell(
                   onTap: callbacks[index],
                   borderRadius: BorderRadius.circular(20),
@@ -620,13 +655,17 @@ class _HomeQuickActions extends StatelessWidget {
                         Container(
                           width: iconSize,
                           height: iconSize,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFE3F7EE),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF123F43)
+                                : const Color(0xFFE0F6EC),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             item.$1,
-                            color: const Color(0xFF07845E),
+                            color: isDark
+                                ? const Color(0xFF00E699)
+                                : const Color(0xFF07845E),
                             size: isCompact ? 21 : 25,
                           ),
                         ),
@@ -637,7 +676,9 @@ class _HomeQuickActions extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: AppColors.darkTeal,
+                            color: isDark
+                                ? const Color(0xFFEBF7F6)
+                                : AppColors.darkTeal,
                             fontSize: isCompact ? 9.5 : 10.5,
                             height: 1.12,
                             fontWeight: FontWeight.w700,

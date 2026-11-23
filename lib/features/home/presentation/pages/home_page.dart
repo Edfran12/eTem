@@ -68,6 +68,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: SafeArea(
@@ -76,9 +77,11 @@ class _HomePageState extends State<HomePage> {
           height: 76,
           margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDark ? const Color(0xFF0C2E31) : Colors.white,
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0xFFF1F5F9)),
+            border: Border.all(
+              color: isDark ? const Color(0xFF1A474B) : const Color(0xFFF1F5F9),
+            ),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x12073B3A),
@@ -97,8 +100,12 @@ class _HomePageState extends State<HomePage> {
                 final selected = states.contains(WidgetState.selected);
                 return IconThemeData(
                   color: selected
-                      ? AppColors.primaryGreen
-                      : const Color(0xFF64748B),
+                      ? (isDark
+                            ? const Color(0xFF00E699)
+                            : AppColors.primaryGreen)
+                      : (isDark
+                            ? const Color(0xFF8FB0B0)
+                            : const Color(0xFF64748B)),
                   size: 27,
                 );
               }),
@@ -106,8 +113,12 @@ class _HomePageState extends State<HomePage> {
                 final selected = states.contains(WidgetState.selected);
                 return TextStyle(
                   color: selected
-                      ? const Color(0xFF087456)
-                      : const Color(0xFF64748B),
+                      ? (isDark
+                            ? const Color(0xFF00E699)
+                            : const Color(0xFF087456))
+                      : (isDark
+                            ? const Color(0xFF8FB0B0)
+                            : const Color(0xFF64748B)),
                   fontSize: 11,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                 );

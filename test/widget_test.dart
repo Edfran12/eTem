@@ -454,7 +454,10 @@ void main() {
   ) async {
     await tester.pumpWidget(ETemApp(authGateway: authGateway));
 
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(
+      find.image(const AssetImage('assets/logo/etem-logo.png')),
+      findsOneWidget,
+    );
     final theme = Theme.of(tester.element(find.text('Bem-vindo ao eTem!')));
     expect(
       theme.textTheme.bodyMedium?.fontFamily,
@@ -491,7 +494,10 @@ void main() {
     await tester.ensureVisible(find.byTooltip('Voltar'));
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
-    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(
+      find.image(const AssetImage('assets/logo/etem-logo.png')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('login validates required email and password', (
@@ -805,7 +811,9 @@ void main() {
 
     await tester.pumpWidget(ETemApp(authGateway: authGateway));
 
-    final contentTop = tester.getTopLeft(find.byType(SvgPicture)).dy;
+    final contentTop = tester
+        .getTopLeft(find.image(const AssetImage('assets/logo/etem-logo.png')))
+        .dy;
     final contentBottom = tester.getBottomRight(find.text('Faça seu login')).dy;
     expect(
       (contentTop + contentBottom) / 2,

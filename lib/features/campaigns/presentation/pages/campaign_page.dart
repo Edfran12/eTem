@@ -180,39 +180,13 @@ class _CampaignPageState extends State<CampaignPage> {
         titleSpacing: 0,
         title: Row(
           children: [
-            // Logo Circular eT
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF042633), Color(0xFF0A4E49)],
-                ),
-                border: Border.all(color: const Color(0xFF34D399), width: 1.5),
-              ),
-              alignment: Alignment.center,
-              child: RichText(
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: 'e',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                    TextSpan(
-                      text: 'T',
-                      style: TextStyle(color: Color(0xFF86EFAC)),
-                    ),
-                  ],
-                ),
-              ),
+            // Logo eTem
+            Image.asset(
+              'assets/logo/etem-logo.png',
+              width: 32,
+              height: 32,
+              fit: BoxFit.contain,
+              semanticLabel: 'Logo eTem',
             ),
             const SizedBox(width: 6),
 

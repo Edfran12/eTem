@@ -48,46 +48,53 @@ class ETemApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gateway = authGateway ?? FirebaseAuthGateway.instance;
-    return MaterialApp(
-      title: 'eTem',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: StreamBuilder<AuthenticatedUser?>(
-        stream: gateway.authStateChanges,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return _StartupError(
-              message: snapshot.error.toString(),
-              authGateway: gateway,
-            );
-          }
-          if (!snapshot.hasData) {
-            return LoginPage(authGateway: gateway);
-          }
-          return FutureBuilder<String>(
-            future: gateway.roleFor(snapshot.data!.uid),
-            builder: (context, roleSnapshot) {
-              if (roleSnapshot.hasError) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppTheme.themeModeNotifier,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: 'eTem',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeMode,
+          home: StreamBuilder<AuthenticatedUser?>(
+            stream: gateway.authStateChanges,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
                 return _StartupError(
-                  message: roleSnapshot.error.toString(),
+                  message: snapshot.error.toString(),
                   authGateway: gateway,
-                  user: snapshot.data,
                 );
               }
-              if (!roleSnapshot.hasData) {
-                return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                );
+              if (!snapshot.hasData) {
+                return LoginPage(authGateway: gateway);
               }
-              return HomePage(
-                authGateway: gateway,
-                user: snapshot.data!,
-                userRole: roleSnapshot.data!,
+              return FutureBuilder<String>(
+                future: gateway.roleFor(snapshot.data!.uid),
+                builder: (context, roleSnapshot) {
+                  if (roleSnapshot.hasError) {
+                    return _StartupError(
+                      message: roleSnapshot.error.toString(),
+                      authGateway: gateway,
+                      user: snapshot.data,
+                    );
+                  }
+                  if (!roleSnapshot.hasData) {
+                    return const Scaffold(
+                      body: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  return HomePage(
+                    authGateway: gateway,
+                    user: snapshot.data!,
+                    userRole: roleSnapshot.data!,
+                  );
+                },
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
