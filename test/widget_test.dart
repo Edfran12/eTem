@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:etem/main.dart';
 import 'package:etem/core/theme/app_theme.dart';
+import 'package:etem/core/widgets/adaptive_logo_box.dart';
 import 'package:etem/firebase_options.dart';
 import 'package:etem/features/authentication/data/auth_gateway.dart';
 import 'package:etem/features/home/presentation/pages/home_page.dart';
@@ -53,6 +54,12 @@ import 'package:etem/features/comparisons/data/comparisons_manager.dart';
 import 'package:etem/features/sponsors/data/repositories/sponsor_repository.dart';
 import 'package:etem/features/sponsors/domain/entities/sponsor.dart';
 import 'package:etem/features/sponsors/presentation/pages/admin_sponsors_page.dart';
+import 'package:etem/features/sponsors/presentation/pages/sponsor_profile_page.dart';
+import 'package:etem/features/suppliers/data/repositories/supplier_repository.dart';
+import 'package:etem/features/suppliers/domain/entities/supplier.dart';
+import 'package:etem/features/suppliers/presentation/pages/admin_suppliers_page.dart';
+import 'package:etem/features/suppliers/presentation/pages/supplier_profile_page.dart';
+import 'package:etem/features/suppliers/presentation/pages/suppliers_catalog_page.dart';
 
 void main() {
   late _FakeAuthGateway authGateway;
@@ -1724,15 +1731,31 @@ void main() {
           id: 'sp-1',
           name: 'Ótica Visão',
           title: 'Ótica Visão',
+          segment: 'Ótica & Saúde',
           offerText: 'Armações selecionadas com condição especial',
+          description: 'Atendimento especializado em saúde visual desde 2014.',
+          instagram: '@oticavisao',
+          whatsapp: '75999112233',
+          websiteUrl: 'https://oticavisao.com.br',
           targetType: SponsorTargetType.store,
           storeOwnerUid: 'owner-1',
+        ),
+        const Sponsor(
+          id: 'sp-2',
+          name: 'Studio Fit',
+          title: 'Studio Fit',
+          segment: 'Academia',
+          offerText: 'Saúde e condicionamento no centro',
+          description: 'Espaço completo para treinos funcionais e acompanhamento.',
+          instagram: '@studiofit',
+          targetType: SponsorTargetType.institutional,
+          displayOrder: 1,
         ),
       ]);
       final chatRepo = _FakeChatDataSource();
       final commRepo = _FakeCommunicationDataSource();
 
-      // Consumidor: vê seções padrão e patrocinador, mas NÃO vê lojista/admin.
+      // Consumidor: vê seções padrão, patrocinador (1 por vez), botão Conhecer e Conhecer mais.
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -1759,19 +1782,51 @@ void main() {
       expect(find.text('Explorar produtos'), findsOneWidget);
       expect(find.text('Categorias'), findsOneWidget);
       expect(find.text('Lojas próximas'), findsOneWidget);
+      expect(find.text('Fornecedores'), findsOneWidget);
       expect(find.text('Temporada em Destaque'), findsOneWidget);
       expect(find.text('Favoritos'), findsOneWidget);
       expect(find.text('Comparações salvas'), findsOneWidget);
       expect(find.text('Mensagens'), findsOneWidget);
       expect(find.text('Notificações'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Minha conta'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Minha conta'), findsOneWidget);
       expect(find.text('ÁREA DO LOJISTA'), findsNothing);
       expect(find.text('ADMINISTRAÇÃO'), findsNothing);
       expect(find.text('Ótica Visão'), findsOneWidget);
+      expect(find.text('Conhecer'), findsOneWidget);
+      expect(find.text('Conhecer mais'), findsOneWidget);
 
       await tester.tap(find.text('Ótica Visão'));
       await tester.pump();
       expect(tappedSponsor?.id, 'sp-1');
+
+      // Botão "Conhecer mais" leva para Patrocinadores do eTem
+      await tester.tap(find.text('Conhecer mais'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SponsorProfilePage), findsOneWidget);
+      expect(find.text('Patrocinadores do eTem'), findsOneWidget);
+      expect(find.text('@oticavisao'), findsOneWidget);
+      expect(find.text('Conhecer produtos'), findsOneWidget);
+      expect(find.text('Conheça outros parceiros (2)'), findsOneWidget);
+
+      // Seleciona patrocinador institucional puro (sem loja) e valida que "Conhecer produtos" não aparece
+      await tester.scrollUntilVisible(
+        find.text('Studio Fit').last,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Studio Fit').last);
+      await tester.pumpAndSettle();
+      expect(find.text('@studiofit'), findsOneWidget);
+      expect(find.text('Conhecer produtos'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      Navigator.of(tester.element(find.byType(SponsorProfilePage))).pop();
+      await tester.pumpAndSettle();
 
       // Lojista: vê Área do Lojista, não vê Administração.
       await tester.pumpWidget(
@@ -1828,6 +1883,7 @@ void main() {
       expect(find.text('ADMINISTRAÇÃO'), findsOneWidget);
       expect(find.text('Gestão de Temporadas'), findsOneWidget);
       expect(find.text('Avaliar inscrições'), findsOneWidget);
+      expect(find.text('Gestão de Fornecedores'), findsOneWidget);
     },
   );
 
@@ -1982,9 +2038,9 @@ void main() {
   );
 
   testWidgets(
-    'AdminSponsorsPage modal offers live preview, agile target presets and spaced sections',
+    'AdminSponsorsPage 4-step wizard creates institutional sponsor with segment, channels and gallery',
     (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(430, 932);
+      tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -1999,44 +2055,138 @@ void main() {
       await tester.tap(find.text('Novo patrocinador'));
       await tester.pumpAndSettle();
 
-      expect(find.text('PRÉVIA NO MENU LATERAL'), findsOneWidget);
-      expect(
-        find.text('1. DESTINO AO CLICAR (PREENCHIMENTO RÁPIDO)'),
-        findsOneWidget,
+      // Etapa 1: Identidade & Segmento (marca/profissional de qualquer segmento)
+      expect(find.text('Etapa 1 de 4'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          'Nome da marca, empresa ou profissional *',
+        ),
+        'Academia Energia',
       );
-
-      // Seleciona Categoria e toca no atalho rápido "Mercado"
-      await tester.tap(find.text('Categoria de busca'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mercado').first);
+      await tester.tap(find.text('Academia'));
       await tester.pumpAndSettle();
 
-      // Rola a lista vertical do modal até os presets de etiqueta e seleciona DESTAQUE
-      final modalVerticalScrollable = find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .last;
-      await tester.scrollUntilVisible(
-        find.text('DESTAQUE'),
-        250,
-        scrollable: modalVerticalScrollable,
+      await tester.ensureVisible(
+        find.widgetWithText(
+          TextFormField,
+          'Sobre a marca ou profissional (perfil completo)',
+        ),
+      );
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          'Sobre a marca ou profissional (perfil completo)',
+        ),
+        'Treinos personalizados e bem-estar na cidade.',
       );
       await tester.ensureVisible(find.text('DESTAQUE'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('DESTAQUE'));
       await tester.pumpAndSettle();
 
-      // Salva pelo rodapé fixo do modal
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 2: Canais diretos (Instagram, WhatsApp, Site) e prévia ao vivo
+      expect(find.text('Etapa 2 de 4'), findsOneWidget);
+      expect(find.text('PRÉVIA NO MENU LATERAL'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Instagram (opcional)'),
+        '@academiaenergia',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'WhatsApp (opcional)'),
+        '75999881122',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Site oficial (opcional)'),
+        'energiafit.com.br',
+      );
+
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 3: Fotos & Galeria
+      expect(find.text('Etapa 3 de 4'), findsOneWidget);
+      expect(find.text('GALERIA DE FOTOS E CAMPANHAS'), findsOneWidget);
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 4: Ordem & Publicação e salvar
+      expect(find.text('Etapa 4 de 4'), findsOneWidget);
       await tester.tap(find.text('Salvar patrocinador'));
       await tester.pumpAndSettle();
 
       expect(sponsorRepo.saved.length, 1);
       final created = sponsorRepo.saved.single;
-      expect(created.targetType, SponsorTargetType.category);
-      expect(created.targetValue, 'Mercado');
-      expect(created.name, 'Mercado');
+      expect(created.name, 'Academia Energia');
+      expect(created.segment, 'Academia');
       expect(created.badge, 'DESTAQUE');
+      expect(created.actionLabel, 'Conhecer');
+      expect(
+        created.instagramUri.toString(),
+        'https://instagram.com/academiaenergia',
+      );
+      expect(created.whatsappUri.toString(), 'https://wa.me/5575999881122');
+      expect(created.websiteUri.toString(), 'https://energiafit.com.br');
+      expect(created.hasLinkedStore, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SponsorProfilePage launches Instagram, WhatsApp, Site and optional Conhecer produtos',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final launched = <Uri>[];
+      Sponsor? openedStoreSponsor;
+      const clinicSponsor = Sponsor(
+        id: 'clinic-1',
+        name: 'Clínica Vida',
+        segment: 'Clínica',
+        description: 'Atendimento multidisciplinar humanizado.',
+        instagram: '@clinicavida',
+        whatsapp: '75988776655',
+        websiteUrl: 'https://clinicavida.com.br',
+        storeOwnerUid: 'owner-clinic',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SponsorProfilePage(
+            sponsors: const [clinicSponsor],
+            initialSponsor: clinicSponsor,
+            urlLauncher: (uri) async {
+              launched.add(uri);
+              return true;
+            },
+            onOpenStoreProducts: (s) => openedStoreSponsor = s,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('@clinicavida'));
+      await tester.pumpAndSettle();
+      expect(launched.last.toString(), 'https://instagram.com/clinicavida');
+
+      await tester.tap(find.text('WhatsApp'));
+      await tester.pumpAndSettle();
+      expect(launched.last.toString(), 'https://wa.me/5575988776655');
+
+      await tester.tap(find.text('Visitar site'));
+      await tester.pumpAndSettle();
+      expect(launched.last.toString(), 'https://clinicavida.com.br');
+
+      await tester.ensureVisible(find.text('Conhecer produtos'));
+      await tester.tap(find.text('Conhecer produtos'));
+      await tester.pumpAndSettle();
+      expect(openedStoreSponsor?.id, 'clinic-1');
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -2168,6 +2318,456 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'StoreProfileWizardSheet divides store customization into 5 clean steps on narrow screens',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repository = _FakeStoreRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StoreManagementPage(
+            ownerUid: 'merchant-uid',
+            accountName: 'Loja Exemplo',
+            repository: repository,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Personalizar'));
+      await tester.pumpAndSettle();
+
+      // Etapa 1: Identidade
+      expect(find.text('Personalizar Loja e Perfil'), findsOneWidget);
+      expect(find.text('Etapa 1 de 5'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'Nova Loja Calçados',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 2: Localização & CEP
+      expect(find.text('Etapa 2 de 5'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Bairro *'),
+        'Calumbi',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Cidade *'),
+        'Feira de Santana',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 3: Visual & Marca
+      expect(find.text('Etapa 3 de 5'), findsOneWidget);
+      expect(find.text('PRÉVIA EM TEMPO REAL'), findsOneWidget);
+      expect(find.text('Logotipo da Loja (Marca)'), findsOneWidget);
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 4: História & Equipe
+      expect(find.text('Etapa 4 de 5'), findsOneWidget);
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 5: Vitrine & Destaques -> Salvar loja
+      expect(find.text('Etapa 5 de 5'), findsOneWidget);
+      await tester.tap(find.text('Salvar loja'));
+      await tester.pumpAndSettle();
+
+      expect(repository.savedProfiles, hasLength(1));
+      expect(repository.savedProfiles.single.name, 'Nova Loja Calçados');
+      expect(repository.savedProfiles.single.neighborhood, 'Calumbi');
+      expect(repository.savedProfiles.single.city, 'Feira de Santana');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SuppliersCatalogPage opens SupplierProfilePage with videos, story milestones and leaders',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const originalSupplier = Supplier(
+        id: 'sup-1',
+        name: 'Distribuidora Sol Atacado',
+        segment: 'Moda & Calçados',
+        foundedYear: '2016',
+        headline: 'Reposicao agil no varejo local.',
+        institutionalStory:
+            'Nascemos no polo regional com entrega expressa para lojistas.',
+        address: 'Av. Senhor dos Passos, 200',
+        neighborhood: 'Centro',
+        city: 'Feira de Santana',
+        state: 'BA',
+        latitude: -12.2664,
+        longitude: -38.9663,
+        phone: '(75) 99988-7766',
+        whatsapp: '5575999887766',
+        videos: [
+          SupplierVideo(
+            id: 'v1',
+            title: 'Tour na Fabrica',
+            description: 'Mostrando nosso estoque e separacao.',
+            videoUrl: 'https://www.youtube.com/watch?v=abc123XYZ00',
+            durationLabel: '02:10',
+          ),
+        ],
+        milestones: [
+          SupplierMilestone(
+            year: '2016',
+            title: 'Inicio das operacoes',
+            description: 'Primeiro centro de distribuicao.',
+          ),
+        ],
+        leaders: [
+          SupplierLeader(
+            name: 'Marcos Almeida',
+            role: 'Diretor Comercial',
+            department: 'Atacado',
+            phone: '(75) 99988-7766',
+            email: 'marcos@solatacado.com.br',
+          ),
+        ],
+      );
+
+      final restored = Supplier.fromMap('sup-1', originalSupplier.toMap());
+      expect(restored.name, 'Distribuidora Sol Atacado');
+      expect(
+        restored.videos.single.effectiveThumbnailUrl,
+        'https://img.youtube.com/vi/abc123XYZ00/hqdefault.jpg',
+      );
+      expect(restored.milestones.single.year, '2016');
+      expect(restored.leaders.single.name, 'Marcos Almeida');
+
+      final launched = <Uri>[];
+      final repo = _FakeSupplierDataSource([restored]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: SuppliersCatalogPage(
+            repository: repo,
+            urlLauncher: (uri) async {
+              launched.add(uri);
+              return true;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Distribuidora Sol Atacado'), findsOneWidget);
+      expect(find.text('1 vídeo'), findsOneWidget);
+      await tester.tap(find.text('Ver perfil →'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SupplierProfilePage), findsOneWidget);
+      expect(find.text('Perfil do fornecedor'), findsOneWidget);
+      expect(find.text('Espaço de Vídeo'), findsOneWidget);
+      expect(find.text('Tour na Fabrica'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Assistir vídeo'));
+      await tester.tap(find.text('Assistir vídeo'));
+      await tester.pumpAndSettle();
+      expect(launched.last.toString(), contains('youtube.com/watch?v=abc123XYZ00'));
+
+      // Seções de Histórias & Responsáveis
+      await tester.scrollUntilVisible(
+        find.text('Inicio das operacoes'),
+        260,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Nossa História'), findsOneWidget);
+      expect(find.text('Marcos da Trajetória'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Marcos Almeida'),
+        260,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Responsáveis & Diretoria'), findsOneWidget);
+      expect(find.text('Marcos Almeida'), findsOneWidget);
+      expect(find.text('Diretor Comercial · Atacado'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AdminSuppliersPage 5-step wizard creates supplier with video, milestone and leader',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repo = _FakeSupplierDataSource([]);
+      await tester.pumpWidget(
+        MaterialApp(home: AdminSuppliersPage(repository: repo)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Novo fornecedor'));
+      await tester.pumpAndSettle();
+
+      // Etapa 1: Empresa & Local
+      expect(find.text('Etapa 1 de 5'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nome do fornecedor *'),
+        'Atacado Bahia',
+      );
+      await tester.ensureVisible(
+        find.widgetWithText(TextFormField, 'Cidade *'),
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Cidade *'),
+        'Feira de Santana',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 2: Vídeos
+      expect(find.text('Etapa 2 de 5'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Título do vídeo'),
+        'Video Galpao',
+      );
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          'Link do vídeo (YouTube, Reels ou MP4)',
+        ),
+        'https://youtu.be/xyz98765432',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 3: Histórias & Marcos
+      expect(find.text('Etapa 3 de 5'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'História completa da empresa'),
+        'Atuando no mercado atacadista desde 2019.',
+      );
+      await tester.ensureVisible(find.widgetWithText(TextFormField, 'Ano'));
+      await tester.enterText(find.widgetWithText(TextFormField, 'Ano'), '2019');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Título do marco'),
+        'Abertura da sede',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 4: Responsáveis
+      expect(find.text('Etapa 4 de 5'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nome completo'),
+        'Ana Paula',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Cargo'),
+        'Diretora Geral',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 5: Publicação & Resumo
+      expect(find.text('Etapa 5 de 5'), findsOneWidget);
+      expect(find.text('1 vídeo(s)'), findsOneWidget);
+      expect(find.text('1 marco(s)'), findsOneWidget);
+      expect(find.text('1 responsável(is)'), findsOneWidget);
+
+      await tester.tap(find.text('Salvar fornecedor'));
+      await tester.pumpAndSettle();
+
+      expect(repo.saved, hasLength(1));
+      final created = repo.saved.single;
+      expect(created.name, 'Atacado Bahia');
+      expect(created.city, 'Feira de Santana');
+      expect(created.videos.single.title, 'Video Galpao');
+      expect(
+        created.videos.single.effectiveThumbnailUrl,
+        'https://img.youtube.com/vi/xyz98765432/hqdefault.jpg',
+      );
+      expect(created.milestones.single.year, '2019');
+      expect(created.milestones.single.title, 'Abertura da sede');
+      expect(created.leaders.single.name, 'Ana Paula');
+      expect(created.leaders.single.role, 'Diretora Geral');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('AdaptiveLogoBox eliminates white borders for rectangular and wide dark logos', () {
+    // 1. Retângulo escuro centralizado (estilo Nike 32x20) -> preenche toda moldura com BoxFit.cover sem branco.
+    const w = 32;
+    const h = 20;
+    final darkRectBytes = Uint8List(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final i = (y * w + x) * 4;
+        final isMark = x >= 10 && x < 22 && y >= 6 && y < 14;
+        darkRectBytes[i] = isMark ? 245 : 32;
+        darkRectBytes[i + 1] = isMark ? 245 : 34;
+        darkRectBytes[i + 2] = isMark ? 245 : 36;
+        darkRectBytes[i + 3] = 255;
+      }
+    }
+    final rectAnalysis = StoreImageClassifier.analyzeRgba(
+      darkRectBytes,
+      w,
+      h,
+      naturalAspectRatio: 1.6,
+    );
+    expect(rectAnalysis.hasSafeHorizontalTrim, isTrue);
+    expect(rectAnalysis.edgeColor, const Color(0xFF202224));
+
+    final rectPresentation = AdaptiveLogoBox.resolvePresentation(
+      analysis: rectAnalysis,
+      isDark: true,
+      boxSize: 56,
+    );
+    expect(rectPresentation.fit, BoxFit.cover);
+    expect(rectPresentation.padding, EdgeInsets.zero);
+    expect(rectPresentation.backdropColor, const Color(0xFF202224));
+
+    // 2. Banner largo com letras próximas às bordas (aspecto 3:1) -> usa BoxFit.contain sem cortar texto, mas com cor da própria borda (zero barras brancas).
+    const wideW = 48;
+    const wideH = 16;
+    final wideWordmarkBytes = Uint8List(wideW * wideH * 4);
+    for (var y = 0; y < wideH; y++) {
+      for (var x = 0; x < wideW; x++) {
+        final i = (y * wideW + x) * 4;
+        final isText = x >= 2 && x < 46 && y >= 5 && y < 11;
+        wideWordmarkBytes[i] = isText ? 255 : 14;
+        wideWordmarkBytes[i + 1] = isText ? 255 : 52;
+        wideWordmarkBytes[i + 2] = isText ? 255 : 55;
+        wideWordmarkBytes[i + 3] = 255;
+      }
+    }
+    final wideAnalysis = StoreImageClassifier.analyzeRgba(
+      wideWordmarkBytes,
+      wideW,
+      wideH,
+      naturalAspectRatio: 3.0,
+    );
+    expect(wideAnalysis.hasSafeHorizontalTrim, isFalse);
+    final widePresentation = AdaptiveLogoBox.resolvePresentation(
+      analysis: wideAnalysis,
+      isDark: true,
+      boxSize: 56,
+    );
+    expect(widePresentation.fit, BoxFit.contain);
+    expect(widePresentation.padding, EdgeInsets.zero);
+    expect(widePresentation.backdropColor, const Color(0xFF0E3437));
+
+    // 3. PNG transparente com traço claro -> fundo escuro automático.
+    const sq = 16;
+    final whiteTransparentBytes = Uint8List(sq * sq * 4);
+    for (var y = 4; y < 12; y++) {
+      for (var x = 4; x < 12; x++) {
+        final i = (y * sq + x) * 4;
+        whiteTransparentBytes[i] = 248;
+        whiteTransparentBytes[i + 1] = 248;
+        whiteTransparentBytes[i + 2] = 248;
+        whiteTransparentBytes[i + 3] = 255;
+      }
+    }
+    final whiteIconAnalysis = StoreImageClassifier.analyzeRgba(
+      whiteTransparentBytes,
+      sq,
+      sq,
+    );
+    final whiteIconPresentation = AdaptiveLogoBox.resolvePresentation(
+      analysis: whiteIconAnalysis,
+      isDark: false,
+      boxSize: 56,
+    );
+    expect(whiteIconPresentation.fit, BoxFit.contain);
+    expect(whiteIconPresentation.backdropColor, const Color(0xFF0E3437));
+  });
+
+  testWidgets('StoreProfilePage in dark mode uses AdaptiveLogoBox without white container padding', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = _FakeStoreRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.dark,
+        home: StoreProfilePage(
+          repository: repo,
+          isOwnerMode: true,
+          store: const StoreProfile(
+            name: 'Nike',
+            neighborhood: 'Calumbi',
+            city: 'Feira de Santana',
+            distanceInKm: 0.9,
+            description: 'Calçados, Vestuários e Acessórios.',
+            logoUrl: 'https://example.com/nike-dark-logo.png',
+            products: [],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(AdaptiveLogoBox), findsOneWidget);
+    final adaptiveBox = tester.widget<AdaptiveLogoBox>(
+      find.byType(AdaptiveLogoBox),
+    );
+    expect(adaptiveBox.size, 56);
+    expect(adaptiveBox.imageUrl, 'https://example.com/nike-dark-logo.png');
+
+    // Garante que em modo escuro a moldura inicial não força branco (#FFF4F7F6).
+    final container = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(AdaptiveLogoBox),
+        matching: find.byType(Container),
+      ),
+    );
+    final decoration = container.decoration as BoxDecoration;
+    expect(decoration.color, isNot(const Color(0xFFF4F7F6)));
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _FakeSupplierDataSource implements SupplierDataSource {
+  _FakeSupplierDataSource(this.items);
+
+  final List<Supplier> items;
+  final List<Supplier> saved = [];
+
+  @override
+  Stream<List<Supplier>> watchSuppliers({bool activeOnly = false}) =>
+      Stream.value(items);
+
+  @override
+  Future<void> saveSupplier(Supplier supplier) async {
+    saved.add(supplier);
+  }
+
+  @override
+  Future<void> toggleSupplierActive(String supplierId, bool isActive) async {}
+
+  @override
+  Future<void> deleteSupplier(String supplierId) async {}
 }
 
 class _FakeSponsorDataSource implements SponsorDataSource {
@@ -2511,6 +3111,7 @@ class _FakeStoreRepository implements StoreManagementRepository {
   );
 
   final List<Product> products = [];
+  final List<StoreAccountProfile> savedProfiles = [];
   final List<Product> savedProducts = [];
   final List<String?> savedProductIds = [];
   final List<List<Product>> savedProductOrders = [];
@@ -2543,7 +3144,10 @@ class _FakeStoreRepository implements StoreManagementRepository {
   Future<void> saveProfile({
     required String ownerUid,
     required StoreAccountProfile profile,
-  }) async {}
+  }) async {
+    this.profile = profile;
+    savedProfiles.add(profile);
+  }
 
   @override
   Future<void> saveProduct(Product product, {String? productId}) async {

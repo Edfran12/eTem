@@ -13,6 +13,7 @@ class SearchExplorePage extends StatefulWidget {
   const SearchExplorePage({
     super.key,
     this.initialCategory,
+    this.initialQuery,
     this.loadPublishedProducts = false,
     this.onBackToHome,
     this.onNavigateToFavorites,
@@ -20,6 +21,7 @@ class SearchExplorePage extends StatefulWidget {
   });
 
   final String? initialCategory;
+  final String? initialQuery;
   final bool loadPublishedProducts;
   final VoidCallback? onBackToHome;
   final VoidCallback? onNavigateToFavorites;
@@ -42,6 +44,9 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialQuery?.trim().isNotEmpty == true) {
+      _searchController.text = widget.initialQuery!.trim();
+    }
     final loc = UserLocationStore.locationNotifier.value;
     _cityController.text = loc.allCities
         ? ''

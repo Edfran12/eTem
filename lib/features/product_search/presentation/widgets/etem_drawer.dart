@@ -10,6 +10,7 @@ import '../../../comparisons/data/comparisons_manager.dart';
 import '../../../favorites/data/favorites_manager.dart';
 import '../../../sponsors/data/repositories/sponsor_repository.dart';
 import '../../../sponsors/domain/entities/sponsor.dart';
+import '../../../sponsors/presentation/pages/sponsor_profile_page.dart';
 import '../../../sponsors/presentation/widgets/side_menu_sponsors_carousel.dart';
 
 /// Modelo legado de propaganda local compatível com chamadas e testes anteriores.
@@ -53,6 +54,7 @@ void abrirMenuEtem(
   VoidCallback? onNavigateToExplore,
   VoidCallback? onNavigateToCategories,
   VoidCallback? onNavigateToStores,
+  VoidCallback? onNavigateToSuppliers,
   VoidCallback? onNavigateToFeaturedSeason,
   VoidCallback? onNavigateToFavorites,
   VoidCallback? onNavigateToComparisons,
@@ -66,9 +68,11 @@ void abrirMenuEtem(
   VoidCallback? onOpenAdminSeasons,
   VoidCallback? onOpenAdminReview,
   VoidCallback? onOpenAdminSponsors,
+  VoidCallback? onOpenAdminSuppliers,
   VoidCallback? onOpenAdminAnnouncements,
   VoidCallback? onOpenAdminUsers,
   ValueChanged<Sponsor>? onTapSponsor,
+  ValueChanged<Sponsor?>? onOpenSponsorsProfile,
   int priceAlertsCount = 0,
 }) {
   showGeneralDialog(
@@ -89,6 +93,7 @@ void abrirMenuEtem(
           onNavigateToExplore: onNavigateToExplore,
           onNavigateToCategories: onNavigateToCategories,
           onNavigateToStores: onNavigateToStores,
+          onNavigateToSuppliers: onNavigateToSuppliers,
           onNavigateToFeaturedSeason: onNavigateToFeaturedSeason,
           onNavigateToFavorites: onNavigateToFavorites,
           onNavigateToComparisons: onNavigateToComparisons,
@@ -102,9 +107,11 @@ void abrirMenuEtem(
           onOpenAdminSeasons: onOpenAdminSeasons,
           onOpenAdminReview: onOpenAdminReview,
           onOpenAdminSponsors: onOpenAdminSponsors,
+          onOpenAdminSuppliers: onOpenAdminSuppliers,
           onOpenAdminAnnouncements: onOpenAdminAnnouncements,
           onOpenAdminUsers: onOpenAdminUsers,
           onTapSponsor: onTapSponsor,
+          onOpenSponsorsProfile: onOpenSponsorsProfile,
         ),
       );
     },
@@ -133,6 +140,7 @@ class EtemSideMenu extends StatefulWidget {
     this.onNavigateToExplore,
     this.onNavigateToCategories,
     this.onNavigateToStores,
+    this.onNavigateToSuppliers,
     this.onNavigateToFeaturedSeason,
     this.onNavigateToFavorites,
     this.onNavigateToComparisons,
@@ -146,9 +154,11 @@ class EtemSideMenu extends StatefulWidget {
     this.onOpenAdminSeasons,
     this.onOpenAdminReview,
     this.onOpenAdminSponsors,
+    this.onOpenAdminSuppliers,
     this.onOpenAdminAnnouncements,
     this.onOpenAdminUsers,
     this.onTapSponsor,
+    this.onOpenSponsorsProfile,
     this.sponsorDataSource,
     this.chatDataSource,
     this.communicationDataSource,
@@ -162,6 +172,7 @@ class EtemSideMenu extends StatefulWidget {
   final VoidCallback? onNavigateToExplore;
   final VoidCallback? onNavigateToCategories;
   final VoidCallback? onNavigateToStores;
+  final VoidCallback? onNavigateToSuppliers;
   final VoidCallback? onNavigateToFeaturedSeason;
   final VoidCallback? onNavigateToFavorites;
   final VoidCallback? onNavigateToComparisons;
@@ -175,9 +186,11 @@ class EtemSideMenu extends StatefulWidget {
   final VoidCallback? onOpenAdminSeasons;
   final VoidCallback? onOpenAdminReview;
   final VoidCallback? onOpenAdminSponsors;
+  final VoidCallback? onOpenAdminSuppliers;
   final VoidCallback? onOpenAdminAnnouncements;
   final VoidCallback? onOpenAdminUsers;
   final ValueChanged<Sponsor>? onTapSponsor;
+  final ValueChanged<Sponsor?>? onOpenSponsorsProfile;
   final SponsorDataSource? sponsorDataSource;
   final ChatDataSource? chatDataSource;
   final CommunicationDataSource? communicationDataSource;
@@ -440,6 +453,11 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                       onTap: () => _closeAndRun(widget.onNavigateToStores),
                     ),
                     _DrawerNavItem(
+                      icon: Icons.local_shipping_outlined,
+                      label: 'Fornecedores',
+                      onTap: () => _closeAndRun(widget.onNavigateToSuppliers),
+                    ),
+                    _DrawerNavItem(
                       icon: Icons.auto_awesome_outlined,
                       label: 'Temporada em Destaque',
                       onTap: () =>
@@ -554,6 +572,11 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                         onTap: () => _closeAndRun(widget.onOpenAdminSponsors),
                       ),
                       _DrawerNavItem(
+                        icon: Icons.factory_outlined,
+                        label: 'Gestão de Fornecedores',
+                        onTap: () => _closeAndRun(widget.onOpenAdminSuppliers),
+                      ),
+                      _DrawerNavItem(
                         icon: Icons.campaign_outlined,
                         label: 'Central de Comunicados',
                         onTap: () =>
@@ -618,6 +641,23 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
           sponsors: sponsors,
           isAdmin: isAdmin,
           onManageSponsors: () => _closeAndRun(widget.onOpenAdminSponsors),
+          onOpenSponsorsProfile: (currentSponsor) {
+            Navigator.of(context).maybePop();
+            if (widget.onOpenSponsorsProfile != null) {
+              widget.onOpenSponsorsProfile!(currentSponsor);
+            } else {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SponsorProfilePage(
+                    sponsors: sponsors,
+                    initialSponsor: currentSponsor,
+                    onTapSponsor: widget.onTapSponsor,
+                    repository: _sponsorRepo,
+                  ),
+                ),
+              );
+            }
+          },
           onTapSponsor: (sponsor) {
             Navigator.of(context).maybePop();
             widget.onTapSponsor?.call(sponsor);

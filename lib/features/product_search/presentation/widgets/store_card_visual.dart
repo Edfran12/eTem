@@ -15,11 +15,23 @@ class StoreVisualAnalysis {
     required this.kind,
     this.backdropColor,
     this.preferDarkBackdrop = false,
+    this.needsLightBackdrop = false,
+    this.hasTransparency = false,
+    this.edgeColor,
+    this.aspectRatio = 1.0,
+    this.hasSafeHorizontalTrim = false,
+    this.hasSafeVerticalTrim = false,
   });
 
   final StoreVisualKind kind;
   final Color? backdropColor;
   final bool preferDarkBackdrop;
+  final bool needsLightBackdrop;
+  final bool hasTransparency;
+  final Color? edgeColor;
+  final double aspectRatio;
+  final bool hasSafeHorizontalTrim;
+  final bool hasSafeVerticalTrim;
 }
 
 /// Classificador híbrido para distinguir fotografias de estabelecimentos
@@ -56,6 +68,10 @@ class StoreImageClassifier {
     'loja-foto',
     'images.unsplash.com/photo-',
   ];
+
+  /// Retorna a análise de pixels em cache (se já inspecionada).
+  static StoreVisualAnalysis? cachedPixelAnalysis(String url) =>
+      _cache[url.trim()];
 
   /// Classificação síncrona imediata a partir dos metadados explícitos e URL.
   /// Retorna `null` quando a URL é ambígua e precisa de inspeção dos pixels.
@@ -102,14 +118,24 @@ class StoreImageClassifier {
   }
 
   /// Analisa os bytes RGBA crus (`width * height * 4`) para determinar se a imagem
-  /// é um logotipo (fundo transparente ou moldura sólida uniforme) ou uma foto.
+  /// é um logotipo (fundo transparente ou moldura sólida uniforme) ou uma foto,
+  /// extraindo também cor de borda, proporção e margens seguras para enquadramento.
   static StoreVisualAnalysis analyzeRgba(
     Uint8List rgbaBytes,
     int width,
-    int height,
-  ) {
+    int height, {
+    double? naturalAspectRatio,
+  }) {
+    final aspectRatio =
+        (naturalAspectRatio != null && naturalAspectRatio > 0)
+            ? naturalAspectRatio
+            : (height > 0 ? width / height : 1.0);
+
     if (width < 4 || height < 4 || rgbaBytes.length < width * height * 4) {
-      return const StoreVisualAnalysis(kind: StoreVisualKind.photo);
+      return StoreVisualAnalysis(
+        kind: StoreVisualKind.photo,
+        aspectRatio: aspectRatio,
+      );
     }
 
     final totalPixels = width * height;
@@ -141,25 +167,16 @@ class StoreImageClassifier {
       }
     }
 
-    if (transparentCount / totalPixels >= 0.06) {
+    if (transparentCount / totalPixels >= 0.04) {
       final avgLum = opaqueCount > 0 ? opaqueLumSum / opaqueCount : 0.0;
       return StoreVisualAnalysis(
         kind: StoreVisualKind.logo,
-        preferDarkBackdrop: opaqueCount > 0 && avgLum >= 208,
+        hasTransparency: true,
+        preferDarkBackdrop: opaqueCount > 0 && avgLum >= 195,
+        needsLightBackdrop: opaqueCount > 0 && avgLum < 85,
+        aspectRatio: aspectRatio,
       );
     }
-
-    // Amostra dos 4 cantos (com 1 px de recuo para evitar artefato de borda).
-    final cornerCoords = [
-      (1, 1),
-      (width - 2, 1),
-      (1, height - 2),
-      (width - 2, height - 2),
-    ];
-    final cornerColors = cornerCoords.map((pt) {
-      final i = offset(pt.$1, pt.$2);
-      return (rgbaBytes[i], rgbaBytes[i + 1], rgbaBytes[i + 2]);
-    }).toList();
 
     bool closeColor(
       (int, int, int) a,
@@ -170,6 +187,19 @@ class StoreImageClassifier {
           (a.$2 - b.$2).abs() <= maxChannelDelta &&
           (a.$3 - b.$3).abs() <= maxChannelDelta;
     }
+
+    (int, int, int) rgbAt(int x, int y) {
+      final i = offset(x, y);
+      return (rgbaBytes[i], rgbaBytes[i + 1], rgbaBytes[i + 2]);
+    }
+
+    // Amostra dos 4 cantos (com 1 px de recuo para evitar artefato de borda).
+    final cornerColors = [
+      rgbAt(1, 1),
+      rgbAt(width - 2, 1),
+      rgbAt(1, height - 2),
+      rgbAt(width - 2, height - 2),
+    ];
 
     // Escolhe o canto com mais cantos irmãos semelhantes.
     var bestCorner = cornerColors.first;
@@ -184,8 +214,76 @@ class StoreImageClassifier {
       }
     }
 
+    // Amostra média do perímetro completo para adaptar a moldura à cor real de borda.
+    var perimR = 0;
+    var perimG = 0;
+    var perimB = 0;
+    var perimCount = 0;
+    for (var x = 1; x < width - 1; x++) {
+      final top = rgbAt(x, 1);
+      final bot = rgbAt(x, height - 2);
+      perimR += top.$1 + bot.$1;
+      perimG += top.$2 + bot.$2;
+      perimB += top.$3 + bot.$3;
+      perimCount += 2;
+    }
+    for (var y = 1; y < height - 1; y++) {
+      final left = rgbAt(1, y);
+      final right = rgbAt(width - 2, y);
+      perimR += left.$1 + right.$1;
+      perimG += left.$2 + right.$2;
+      perimB += left.$3 + right.$3;
+      perimCount += 2;
+    }
+    final avgR = perimCount > 0 ? (perimR / perimCount).round() : bestCorner.$1;
+    final avgG = perimCount > 0 ? (perimG / perimCount).round() : bestCorner.$2;
+    final avgB = perimCount > 0 ? (perimB / perimCount).round() : bestCorner.$3;
+    final sampledEdgeColor = (avgR >= 236 && avgG >= 236 && avgB >= 236)
+        ? Colors.white
+        : Color.fromARGB(255, avgR, avgG, avgB);
+
+    // Verifica se as faixas externas laterais/verticais contêm apenas fundo uniforme
+    // (permite preechimento integral via BoxFit.cover sem cortar texto/símbolo).
+    final stripW = (width * 0.14).round().clamp(1, 8);
+    var leftStripOk = 0;
+    var rightStripOk = 0;
+    final horizStripSamples = (height - 2) * stripW;
+    for (var y = 1; y < height - 1; y++) {
+      final leftEdge = rgbAt(1, y);
+      final rightEdge = rgbAt(width - 2, y);
+      for (var dx = 0; dx < stripW; dx++) {
+        if (closeColor(rgbAt(1 + dx, y), leftEdge, 42)) leftStripOk++;
+        if (closeColor(rgbAt(width - 2 - dx, y), rightEdge, 42)) rightStripOk++;
+      }
+    }
+    final hasSafeHorizontalTrim = horizStripSamples > 0 &&
+        (leftStripOk / horizStripSamples) >= 0.86 &&
+        (rightStripOk / horizStripSamples) >= 0.86;
+
+    final stripH = (height * 0.14).round().clamp(1, 8);
+    var topStripOk = 0;
+    var bottomStripOk = 0;
+    final vertStripSamples = (width - 2) * stripH;
+    for (var x = 1; x < width - 1; x++) {
+      final topEdge = rgbAt(x, 1);
+      final botEdge = rgbAt(x, height - 2);
+      for (var dy = 0; dy < stripH; dy++) {
+        if (closeColor(rgbAt(x, 1 + dy), topEdge, 42)) topStripOk++;
+        if (closeColor(rgbAt(x, height - 2 - dy), botEdge, 42)) bottomStripOk++;
+      }
+    }
+    final hasSafeVerticalTrim = vertStripSamples > 0 &&
+        (topStripOk / vertStripSamples) >= 0.86 &&
+        (bottomStripOk / vertStripSamples) >= 0.86;
+
     if (bestCornerMatches < 3) {
-      return const StoreVisualAnalysis(kind: StoreVisualKind.photo);
+      return StoreVisualAnalysis(
+        kind: StoreVisualKind.photo,
+        edgeColor: sampledEdgeColor,
+        aspectRatio: aspectRatio,
+        hasSafeHorizontalTrim: hasSafeHorizontalTrim,
+        hasSafeVerticalTrim: hasSafeVerticalTrim,
+      );
     }
 
     var topMatches = 0;
@@ -194,41 +292,13 @@ class StoreImageClassifier {
     var rightMatches = 0;
 
     for (var x = 1; x < width - 1; x++) {
-      final topI = offset(x, 1);
-      final botI = offset(x, height - 2);
-      if (closeColor(
-        (rgbaBytes[topI], rgbaBytes[topI + 1], rgbaBytes[topI + 2]),
-        bestCorner,
-        28,
-      )) {
-        topMatches++;
-      }
-      if (closeColor(
-        (rgbaBytes[botI], rgbaBytes[botI + 1], rgbaBytes[botI + 2]),
-        bestCorner,
-        28,
-      )) {
-        bottomMatches++;
-      }
+      if (closeColor(rgbAt(x, 1), bestCorner, 28)) topMatches++;
+      if (closeColor(rgbAt(x, height - 2), bestCorner, 28)) bottomMatches++;
     }
 
     for (var y = 1; y < height - 1; y++) {
-      final leftI = offset(1, y);
-      final rightI = offset(width - 2, y);
-      if (closeColor(
-        (rgbaBytes[leftI], rgbaBytes[leftI + 1], rgbaBytes[leftI + 2]),
-        bestCorner,
-        28,
-      )) {
-        leftMatches++;
-      }
-      if (closeColor(
-        (rgbaBytes[rightI], rgbaBytes[rightI + 1], rgbaBytes[rightI + 2]),
-        bestCorner,
-        28,
-      )) {
-        rightMatches++;
-      }
+      if (closeColor(rgbAt(1, y), bestCorner, 28)) leftMatches++;
+      if (closeColor(rgbAt(width - 2, y), bestCorner, 28)) rightMatches++;
     }
 
     final horizDenom = (width - 2).clamp(1, width);
@@ -244,12 +314,7 @@ class StoreImageClassifier {
     var contrastInterior = 0;
     for (var y = 2; y < height - 2; y++) {
       for (var x = 2; x < width - 2; x++) {
-        final i = offset(x, y);
-        if (!closeColor(
-          (rgbaBytes[i], rgbaBytes[i + 1], rgbaBytes[i + 2]),
-          bestCorner,
-          36,
-        )) {
+        if (!closeColor(rgbAt(x, y), bestCorner, 36)) {
           contrastInterior++;
         }
       }
@@ -279,7 +344,13 @@ class StoreImageClassifier {
             interiorContrastRatio >= 0.03);
 
     if (!isSolidLogo) {
-      return const StoreVisualAnalysis(kind: StoreVisualKind.photo);
+      return StoreVisualAnalysis(
+        kind: StoreVisualKind.photo,
+        edgeColor: sampledEdgeColor,
+        aspectRatio: aspectRatio,
+        hasSafeHorizontalTrim: hasSafeHorizontalTrim,
+        hasSafeVerticalTrim: hasSafeVerticalTrim,
+      );
     }
 
     final isNearWhite =
@@ -291,6 +362,10 @@ class StoreImageClassifier {
     return StoreVisualAnalysis(
       kind: StoreVisualKind.logo,
       backdropColor: backdrop,
+      edgeColor: backdrop,
+      aspectRatio: aspectRatio,
+      hasSafeHorizontalTrim: hasSafeHorizontalTrim,
+      hasSafeVerticalTrim: hasSafeVerticalTrim,
     );
   }
 
@@ -317,13 +392,20 @@ class StoreImageClassifier {
       picture = recorder.endRecording();
       sampled = await picture.toImage(_sampleSize, _sampleSize);
       final data = await sampled.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final naturalRatio = source.height > 0
+          ? source.width / source.height
+          : 1.0;
       if (data == null) {
-        return const StoreVisualAnalysis(kind: StoreVisualKind.photo);
+        return StoreVisualAnalysis(
+          kind: StoreVisualKind.photo,
+          aspectRatio: naturalRatio,
+        );
       }
       return analyzeRgba(
         data.buffer.asUint8List(),
         _sampleSize,
         _sampleSize,
+        naturalAspectRatio: naturalRatio,
       );
     } catch (_) {
       return const StoreVisualAnalysis(kind: StoreVisualKind.photo);
@@ -441,17 +523,49 @@ class _StoreCardVisualState extends State<StoreCardVisual> {
   void _syncAnalysis() {
     final url = _effectiveUrl;
     _activeUrl = url;
+    final explicit = _effectiveExplicitKind.trim().toLowerCase();
+    final pixelCached = url.isEmpty
+        ? null
+        : StoreImageClassifier.cachedPixelAnalysis(url);
+
+    if (pixelCached != null) {
+      _resolvedAnalysis = _applyExplicitKind(pixelCached, explicit);
+      return;
+    }
+
     _resolvedAnalysis = StoreImageClassifier.classifyUrlSync(
       url,
       explicitKind: _effectiveExplicitKind,
     );
 
-    if (url.isNotEmpty && _resolvedAnalysis == null) {
+    if (url.isNotEmpty) {
       StoreImageClassifier.probeNetworkImage(url).then((analysis) {
         if (!mounted || analysis == null || _activeUrl != url) return;
-        setState(() => _resolvedAnalysis = analysis);
+        setState(
+          () => _resolvedAnalysis = _applyExplicitKind(analysis, explicit),
+        );
       });
     }
+  }
+
+  StoreVisualAnalysis _applyExplicitKind(
+    StoreVisualAnalysis pixelAnalysis,
+    String explicit,
+  ) {
+    final forcedKind = explicit == 'logo'
+        ? StoreVisualKind.logo
+        : (explicit == 'photo' ? StoreVisualKind.photo : pixelAnalysis.kind);
+    return StoreVisualAnalysis(
+      kind: forcedKind,
+      backdropColor: pixelAnalysis.backdropColor ?? pixelAnalysis.edgeColor,
+      preferDarkBackdrop: pixelAnalysis.preferDarkBackdrop,
+      needsLightBackdrop: pixelAnalysis.needsLightBackdrop,
+      hasTransparency: pixelAnalysis.hasTransparency,
+      edgeColor: pixelAnalysis.edgeColor,
+      aspectRatio: pixelAnalysis.aspectRatio,
+      hasSafeHorizontalTrim: pixelAnalysis.hasSafeHorizontalTrim,
+      hasSafeVerticalTrim: pixelAnalysis.hasSafeVerticalTrim,
+    );
   }
 
   @override

@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/adaptive_logo_box.dart';
 import '../../../authentication/data/auth_gateway.dart';
 import '../../data/repositories/store_repository.dart';
 import '../../domain/entities/store_account_profile.dart';
@@ -284,21 +285,14 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: store.logoUrl.trim().isNotEmpty
-                        ? Image.network(store.logoUrl, fit: BoxFit.contain)
-                        : const Icon(
-                            Icons.storefront_rounded,
-                            color: AppColors.primaryGreen,
-                          ),
+                  AdaptiveLogoBox(
+                    imageUrl: store.logoUrl,
+                    size: 44,
+                    borderRadius: 12,
+                    borderColor: const Color(0xFFE2E8F0),
+                    fallbackIcon: Icons.storefront_rounded,
+                    fallbackIconColor: AppColors.primaryGreen,
+                    fallbackBackgroundColor: const Color(0xFFF8FAFC),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

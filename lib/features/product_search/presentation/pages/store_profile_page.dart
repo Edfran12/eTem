@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/adaptive_logo_box.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../../chat/presentation/pages/conversations_list_page.dart';
@@ -1652,45 +1653,22 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Logo em moldura quadrada/retangular discreta (sem círculo)
+                            // Logo em moldura adaptativa (preenche sem barras brancas)
                             Stack(
                               clipBehavior: Clip.none,
                               children: [
-                                InkWell(
+                                AdaptiveLogoBox(
+                                  imageUrl: store.logoUrl,
+                                  size: 56,
+                                  borderRadius: 10,
+                                  borderColor: tokens.borderColor,
+                                  fallbackIcon: Icons.storefront_rounded,
+                                  fallbackIconSize: 26,
+                                  fallbackIconColor: tokens.brandGreen,
+                                  fallbackBackgroundColor: tokens.surfaceMuted,
                                   onTap: widget.isOwnerMode
                                       ? _changeStoreLogo
                                       : null,
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    width: 56,
-                                    height: 56,
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      color: tokens.isDark
-                                          ? const Color(0xFFF4F7F6)
-                                          : tokens.surfaceMuted,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: tokens.borderColor,
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: store.logoUrl.trim().isNotEmpty
-                                        ? Image.network(
-                                            store.logoUrl.trim(),
-                                            fit: BoxFit.contain,
-                                            errorBuilder: (_, _, _) => Icon(
-                                              Icons.storefront_rounded,
-                                              color: tokens.brandGreen,
-                                              size: 26,
-                                            ),
-                                          )
-                                        : Icon(
-                                            Icons.storefront_rounded,
-                                            color: tokens.brandGreen,
-                                            size: 26,
-                                          ),
-                                  ),
                                 ),
                                 if (widget.isOwnerMode)
                                   Positioned(

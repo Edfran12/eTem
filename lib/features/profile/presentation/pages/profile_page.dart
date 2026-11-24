@@ -9,6 +9,8 @@ import '../../../chat/presentation/pages/conversations_list_page.dart';
 import '../../../communication/presentation/pages/admin_announcements_page.dart';
 import '../../../communication/presentation/pages/notifications_center_page.dart';
 import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
+import '../../../suppliers/presentation/pages/admin_suppliers_page.dart';
+import '../../../suppliers/presentation/pages/suppliers_catalog_page.dart';
 import 'admin_carousel_settings_page.dart';
 import 'admin_users_stores_page.dart';
 import 'store_management_page.dart';
@@ -258,6 +260,23 @@ class ProfilePage extends StatelessWidget {
                   color: Color(0xFFF0F4F2),
                 ),
                 _ProfileTile(
+                  icon: Icons.factory_outlined,
+                  label: 'Fornecedores cadastrados',
+                  subtitle: 'Gerenciar fornecedores, vídeos, história e equipe',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminSuppliersPage(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
                   icon: Icons.campaign_outlined,
                   label: 'Central de Comunicados',
                   subtitle: 'Enviar avisos aos lojistas e participantes',
@@ -326,6 +345,23 @@ class ProfilePage extends StatelessWidget {
                           ownerUid: user!.uid,
                           storeName: user!.displayName,
                         ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.local_shipping_outlined,
+                  label: 'Fornecedores parceiros',
+                  subtitle: 'Veja vídeos, trajetória e contatos de fornecedores',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SuppliersCatalogPage(),
                       ),
                     );
                   },

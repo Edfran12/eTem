@@ -35,21 +35,53 @@ class CloudinaryImageUploader {
     String? fileName,
     String? folder,
     List<String>? tags,
+  }) => _uploadResource(
+    resourceType: 'image',
+    bytes: bytes,
+    fileName: fileName,
+    folder: folder,
+    tags: tags,
+  );
+
+  /// Realiza o upload de vídeo (MP4/MOV) para o Cloudinary em modo Unsigned.
+  static Future<CloudinaryUploadResult> uploadVideo({
+    required List<int> bytes,
+    String? fileName,
+    String? folder,
+    List<String>? tags,
+  }) => _uploadResource(
+    resourceType: 'video',
+    bytes: bytes,
+    fileName: fileName,
+    folder: folder,
+    tags: tags,
+  );
+
+  static Future<CloudinaryUploadResult> _uploadResource({
+    required String resourceType,
+    required List<int> bytes,
+    String? fileName,
+    String? folder,
+    List<String>? tags,
   }) async {
     if (_cloudName.isEmpty || _uploadPreset.isEmpty) {
       throw StateError(
         'Configure CLOUDINARY_CLOUD_NAME e CLOUDINARY_UPLOAD_PRESET '
-        'para enviar imagens.',
+        'para enviar arquivos.',
       );
     }
 
+    final defaultExt = resourceType == 'video' ? 'mp4' : 'jpg';
     final effectiveFileName =
-        fileName ?? 'img_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        fileName ?? 'media_${DateTime.now().millisecondsSinceEpoch}.$defaultExt';
 
     final request =
         http.MultipartRequest(
             'POST',
-            Uri.https('api.cloudinary.com', '/v1_1/$_cloudName/image/upload'),
+            Uri.https(
+              'api.cloudinary.com',
+              '/v1_1/$_cloudName/$resourceType/upload',
+            ),
           )
           ..fields['upload_preset'] = _uploadPreset;
 

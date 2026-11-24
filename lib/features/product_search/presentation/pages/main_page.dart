@@ -26,9 +26,14 @@ import '../../../profile/presentation/pages/admin_users_stores_page.dart';
 import '../../../profile/presentation/pages/store_management_page.dart';
 import '../../../sponsors/domain/entities/sponsor.dart';
 import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
+import '../../../sponsors/presentation/pages/sponsor_profile_page.dart';
+import '../../../suppliers/presentation/pages/admin_suppliers_page.dart';
+import '../../../suppliers/presentation/pages/suppliers_catalog_page.dart';
+import '../../data/datasources/demo_products.dart';
 import '../../data/services/cep_location_service.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
+import 'product_detail_page.dart';
 import 'search_explore_page.dart';
 import 'store_profile_page.dart';
 import '../widgets/etem_drawer.dart';
@@ -670,57 +675,42 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  Future<void> _handleSponsorTap(Sponsor sponsor) async {
+  void _handleSponsorTap(Sponsor sponsor) {
+    _openSponsorProfile(sponsor);
+  }
+
+  void _openSponsorProfile(Sponsor? sponsor) {
+    _pushPage(
+      SponsorProfilePage(
+        initialSponsor: sponsor,
+        onTapSponsor: _openSponsorDestination,
+        onOpenStoreProducts: _openSponsorStoreProducts,
+      ),
+    );
+  }
+
+  void _openSponsorStoreProducts(Sponsor target) {
+    final uid = target.storeOwnerUid.trim();
+    if (uid.isNotEmpty) {
+      _openSponsorStoreByUid(target, uid);
+      return;
+    }
+    _openSponsorDestination(target);
+  }
+
+  Future<void> _openSponsorDestination(Sponsor sponsor) async {
     switch (sponsor.targetType) {
+      case SponsorTargetType.institutional:
+        final storeUid = sponsor.storeOwnerUid.trim();
+        if (storeUid.isNotEmpty) {
+          await _openSponsorStoreByUid(sponsor, storeUid);
+        } else if (sponsor.websiteUri != null) {
+          _showStatusSnackBar('Site: ${sponsor.websiteUri}');
+        }
       case SponsorTargetType.store:
         final ownerUid = sponsor.storeOwnerUid.trim();
-        StoreAccountProfile? profile;
-        if (ownerUid.isNotEmpty && Firebase.apps.isNotEmpty) {
-          try {
-            profile = await StoreRepository().getProfile(ownerUid);
-          } catch (_) {}
-        }
-        if (!mounted) return;
         if (ownerUid.isNotEmpty) {
-          final store = StoreProfile(
-            name: profile?.name.isNotEmpty == true
-                ? profile!.name
-                : sponsor.name,
-            products: const [],
-            neighborhood: profile?.neighborhood ?? '',
-            city: profile?.city.isNotEmpty == true
-                ? profile!.city
-                : _cityController.text,
-            distanceInKm: 0,
-            hasDistance: false,
-            description: profile?.description.isNotEmpty == true
-                ? profile!.description
-                : sponsor.offerText,
-            storeStory: profile?.storeStory ?? '',
-            phone: profile?.phone ?? '',
-            address: profile?.address ?? '',
-            postalCode: profile?.postalCode ?? '',
-            latitude: profile?.latitude,
-            longitude: profile?.longitude,
-            logoUrl: profile?.logoUrl.isNotEmpty == true
-                ? profile!.logoUrl
-                : sponsor.logoUrl,
-            coverPhotoUrl: profile?.coverPhotoUrl.isNotEmpty == true
-                ? profile!.coverPhotoUrl
-                : sponsor.bannerUrl,
-            imageKind: profile?.imageKind ?? 'auto',
-            ownerUid: ownerUid,
-            primaryColorValue: profile?.primaryColorValue ?? 0xFF15B976,
-            secondaryColorValue: profile?.secondaryColorValue ?? 0xFF073B3A,
-            rating: profile?.rating ?? 0,
-            reviewCount: profile?.reviewCount ?? 0,
-          );
-          _pushPage(
-            StoreProfilePage(
-              store: store,
-              repository: Firebase.apps.isNotEmpty ? StoreRepository() : null,
-            ),
-          );
+          await _openSponsorStoreByUid(sponsor, ownerUid);
         } else {
           _pushPage(
             SearchExplorePage(
@@ -738,6 +728,43 @@ class _MainPageState extends State<MainPage> {
         _pushPage(
           SearchExplorePage(
             initialCategory: category,
+            loadPublishedProducts: widget.loadPublishedPromos,
+            onNavigateToFavorites: widget.onNavigateToFavorites,
+            onNavigateToProfile: widget.onNavigateToProfile,
+          ),
+        );
+      case SponsorTargetType.product:
+        final term = sponsor.targetValue.trim();
+        final lower = term.toLowerCase();
+        Product? exactProduct;
+        if (lower.isNotEmpty) {
+          for (final item in demoProducts) {
+            if (item.id.toLowerCase() == lower ||
+                item.name.toLowerCase().contains(lower)) {
+              exactProduct = item;
+              break;
+            }
+          }
+        }
+        if (exactProduct != null) {
+          _pushPage(ProductDetailPage(product: exactProduct));
+        } else {
+          _pushPage(
+            SearchExplorePage(
+              initialCategory: 'Todos',
+              initialQuery: term,
+              loadPublishedProducts: widget.loadPublishedPromos,
+              onNavigateToFavorites: widget.onNavigateToFavorites,
+              onNavigateToProfile: widget.onNavigateToProfile,
+            ),
+          );
+        }
+      case SponsorTargetType.promotion:
+      case SponsorTargetType.collection:
+        _pushPage(
+          SearchExplorePage(
+            initialCategory: 'Todos',
+            initialQuery: sponsor.targetValue.trim(),
             loadPublishedProducts: widget.loadPublishedPromos,
             onNavigateToFavorites: widget.onNavigateToFavorites,
             onNavigateToProfile: widget.onNavigateToProfile,
@@ -789,19 +816,66 @@ class _MainPageState extends State<MainPage> {
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('Fechar'),
               ),
-              if (link.isNotEmpty)
-                FilledButton(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: link));
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (mounted) _showStatusSnackBar('Link do patrocinador copiado!');
-                  },
-                  child: const Text('Copiar link'),
-                ),
-            ],
-          ),
-        );
+                  if (link.isNotEmpty)
+                    FilledButton(
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: link));
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) _showStatusSnackBar('Link do patrocinador copiado!');
+                      },
+                      child: const Text('Copiar link'),
+                    ),
+                ],
+              ),
+            );
     }
+  }
+
+  Future<void> _openSponsorStoreByUid(Sponsor sponsor, String ownerUid) async {
+    StoreAccountProfile? profile;
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        profile = await StoreRepository().getProfile(ownerUid);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final store = StoreProfile(
+      name: profile?.name.isNotEmpty == true ? profile!.name : sponsor.name,
+      products: const [],
+      neighborhood: profile?.neighborhood ?? '',
+      city: profile?.city.isNotEmpty == true
+          ? profile!.city
+          : _cityController.text,
+      distanceInKm: 0,
+      hasDistance: false,
+      description: profile?.description.isNotEmpty == true
+          ? profile!.description
+          : sponsor.effectiveDescription,
+      storeStory: profile?.storeStory ?? '',
+      phone: profile?.phone ?? '',
+      address: profile?.address ?? '',
+      postalCode: profile?.postalCode ?? '',
+      latitude: profile?.latitude,
+      longitude: profile?.longitude,
+      logoUrl: profile?.logoUrl.isNotEmpty == true
+          ? profile!.logoUrl
+          : sponsor.logoUrl,
+      coverPhotoUrl: profile?.coverPhotoUrl.isNotEmpty == true
+          ? profile!.coverPhotoUrl
+          : sponsor.bannerUrl,
+      imageKind: profile?.imageKind ?? 'auto',
+      ownerUid: ownerUid,
+      primaryColorValue: profile?.primaryColorValue ?? 0xFF15B976,
+      secondaryColorValue: profile?.secondaryColorValue ?? 0xFF073B3A,
+      rating: profile?.rating ?? 0,
+      reviewCount: profile?.reviewCount ?? 0,
+    );
+    _pushPage(
+      StoreProfilePage(
+        store: store,
+        repository: Firebase.apps.isNotEmpty ? StoreRepository() : null,
+      ),
+    );
   }
 
   void _openMerchantStore() {
@@ -836,6 +910,9 @@ class _MainPageState extends State<MainPage> {
       onNavigateToCategories:
           widget.onNavigateToCategories ?? widget.onNavigateToSearch,
       onNavigateToStores: () => _scrollToSection(_nearbyStoresKey),
+      onNavigateToSuppliers: () => _pushPage(
+        SuppliersCatalogPage(isAdmin: widget.userRole == 'admin'),
+      ),
       onNavigateToFeaturedSeason: _openFeaturedSeason,
       onNavigateToFavorites: widget.onNavigateToFavorites,
       onNavigateToComparisons: () => _pushPage(const SavedComparisonsPage()),
@@ -853,10 +930,12 @@ class _MainPageState extends State<MainPage> {
       onOpenAdminReview: () =>
           _pushPage(AdminSeasonReviewPage(adminUid: widget.user?.uid ?? '')),
       onOpenAdminSponsors: () => _pushPage(const AdminSponsorsPage()),
+      onOpenAdminSuppliers: () => _pushPage(const AdminSuppliersPage()),
       onOpenAdminAnnouncements: () =>
           _pushPage(AdminAnnouncementsPage(adminUid: widget.user?.uid ?? '')),
       onOpenAdminUsers: () => _pushPage(const AdminUsersStoresPage()),
       onTapSponsor: _handleSponsorTap,
+      onOpenSponsorsProfile: _openSponsorProfile,
     );
   }
 
@@ -869,6 +948,9 @@ class _MainPageState extends State<MainPage> {
       onNavigateToCategories:
           widget.onNavigateToCategories ?? widget.onNavigateToSearch,
       onNavigateToStores: () => _scrollToSection(_nearbyStoresKey),
+      onNavigateToSuppliers: () => _pushPage(
+        SuppliersCatalogPage(isAdmin: widget.userRole == 'admin'),
+      ),
       onNavigateToFeaturedSeason: _openFeaturedSeason,
       onNavigateToFavorites: widget.onNavigateToFavorites,
       onNavigateToComparisons: () => _pushPage(const SavedComparisonsPage()),
@@ -886,10 +968,12 @@ class _MainPageState extends State<MainPage> {
       onOpenAdminReview: () =>
           _pushPage(AdminSeasonReviewPage(adminUid: widget.user?.uid ?? '')),
       onOpenAdminSponsors: () => _pushPage(const AdminSponsorsPage()),
+      onOpenAdminSuppliers: () => _pushPage(const AdminSuppliersPage()),
       onOpenAdminAnnouncements: () =>
           _pushPage(AdminAnnouncementsPage(adminUid: widget.user?.uid ?? '')),
       onOpenAdminUsers: () => _pushPage(const AdminUsersStoresPage()),
       onTapSponsor: _handleSponsorTap,
+      onOpenSponsorsProfile: _openSponsorProfile,
     );
   }
 

@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/adaptive_logo_box.dart';
 import '../../domain/entities/sponsor.dart';
 
 /// Carrossel horizontal discreto (automático + manual) para patrocinadores
-/// na base do menu lateral branco/verde do eTem.
+/// na base do menu lateral branco/verde do eTem — sempre exibindo 1 banner por vez.
 class SideMenuSponsorsCarousel extends StatefulWidget {
   const SideMenuSponsorsCarousel({
     required this.sponsors,
     required this.onTapSponsor,
+    this.onOpenSponsorsProfile,
     this.isAdmin = false,
     this.onManageSponsors,
     super.key,
@@ -18,6 +20,7 @@ class SideMenuSponsorsCarousel extends StatefulWidget {
 
   final List<Sponsor> sponsors;
   final ValueChanged<Sponsor> onTapSponsor;
+  final ValueChanged<Sponsor?>? onOpenSponsorsProfile;
   final bool isAdmin;
   final VoidCallback? onManageSponsors;
 
@@ -27,7 +30,7 @@ class SideMenuSponsorsCarousel extends StatefulWidget {
 }
 
 class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
-  final PageController _pageController = PageController(viewportFraction: 0.92);
+  final PageController _pageController = PageController(viewportFraction: 1.0);
   Timer? _autoPlayTimer;
   int _currentIndex = 0;
 
@@ -110,12 +113,15 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
       );
     }
 
+    final safeIndex = _currentIndex.clamp(0, widget.sponsors.length - 1);
+    final currentSponsor = widget.sponsors[safeIndex];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 6, 14, 8),
           child: Row(
             children: [
               const Icon(
@@ -127,6 +133,8 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
               const Expanded(
                 child: Text(
                   'PATROCINADORES',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
@@ -136,18 +144,45 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
                 ),
               ),
               if (widget.isAdmin && widget.onManageSponsors != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: InkWell(
+                    onTap: widget.onManageSponsors,
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.tune_rounded,
+                        size: 16,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ),
+              if (widget.onOpenSponsorsProfile != null)
                 InkWell(
-                  onTap: widget.onManageSponsors,
+                  onTap: () => widget.onOpenSponsorsProfile!(currentSponsor),
                   borderRadius: BorderRadius.circular(8),
                   child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text(
-                      'Gerenciar',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primaryGreen,
-                      ),
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Conhecer mais',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ),
+                        SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: AppColors.primaryGreen,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -155,47 +190,64 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
           ),
         ),
         SizedBox(
-          height: 112,
-          child: PageView.builder(
-            controller: _pageController,
-            padEnds: widget.sponsors.length == 1,
-            itemCount: widget.sponsors.length,
-            onPageChanged: (index) {
-              if (mounted) setState(() => _currentIndex = index);
-            },
-            itemBuilder: (context, index) {
-              final sponsor = widget.sponsors[index];
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: SponsorBannerCard(
-                  sponsor: sponsor,
-                  onTap: () => widget.onTapSponsor(sponsor),
+          height: 132,
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: _pageController,
+                itemCount: widget.sponsors.length,
+                onPageChanged: (index) {
+                  if (mounted) setState(() => _currentIndex = index);
+                },
+                itemBuilder: (context, index) {
+                  final sponsor = widget.sponsors[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: SponsorBannerCard(
+                      sponsor: sponsor,
+                      hasPagerDots: widget.sponsors.length > 1,
+                      onTap: () => widget.onTapSponsor(sponsor),
+                    ),
+                  );
+                },
+              ),
+              if (widget.sponsors.length > 1)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 8,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(widget.sponsors.length, (i) {
+                      final selected = i == safeIndex;
+                      return GestureDetector(
+                        onTap: () {
+                          if (!_pageController.hasClients) return;
+                          _pageController.animateToPage(
+                            i,
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                          );
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: selected ? 14 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.42),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
                 ),
-              );
-            },
+            ],
           ),
         ),
-        if (widget.sponsors.length > 1) ...[
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(widget.sponsors.length, (i) {
-              final selected = i == _currentIndex;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: selected ? 18 : 6,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppColors.primaryGreen
-                      : const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              );
-            }),
-          ),
-        ],
       ],
     );
   }
@@ -203,21 +255,29 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
 
 /// Card visual de patrocinador reutilizado no carrossel lateral e na prévia do editor.
 class SponsorBannerCard extends StatelessWidget {
-  const SponsorBannerCard({required this.sponsor, this.onTap, super.key});
+  const SponsorBannerCard({
+    required this.sponsor,
+    this.onTap,
+    this.hasPagerDots = false,
+    super.key,
+  });
 
   final Sponsor sponsor;
   final VoidCallback? onTap;
+  final bool hasPagerDots;
 
   @override
   Widget build(BuildContext context) {
     final hasBanner = sponsor.bannerUrl.trim().isNotEmpty;
-    final hasLogo = sponsor.logoUrl.trim().isNotEmpty;
-    final subtitle = sponsor.offerText.trim().isNotEmpty
-        ? sponsor.offerText.trim()
-        : sponsor.targetType.label;
+    final displayTitle = sponsor.displayName;
+    final subtitle = sponsor.bannerSubtitle;
+    final badgeText = sponsor.badge.trim().isEmpty
+        ? 'PATROCINADOR'
+        : sponsor.badge.trim().toUpperCase();
+    final actionText = sponsor.effectiveActionLabel;
 
     return Material(
-      color: Colors.white,
+      color: const Color(0xFF073B3A),
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -225,13 +285,17 @@ class SponsorBannerCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFD6EFE4)),
+            border: Border.all(
+              color: hasBanner
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : const Color(0xFF147D61),
+            ),
             gradient: hasBanner
                 ? null
                 : const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFFF6FCF9), Color(0xFFEAF7F1)],
+                    colors: [Color(0xFF063734), Color(0xFF0D6E52)],
                   ),
           ),
           child: Stack(
@@ -243,121 +307,190 @@ class SponsorBannerCard extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
-                DecoratedBox(
+                const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        AppColors.darkTeal.withValues(alpha: 0.90),
-                        AppColors.darkTeal.withValues(alpha: 0.56),
+                        Color(0xEB042C29),
+                        Color(0xBA063B37),
+                        Color(0x66063B37),
                       ],
+                    ),
+                  ),
+                ),
+              ] else ...[
+                // Decoração orgânica discreta no fundo verde institucional
+                Positioned(
+                  right: -24,
+                  top: -26,
+                  child: Container(
+                    width: 120,
+                    height: 120,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryGreen.withValues(alpha: 0.24),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 18,
+                  bottom: -36,
+                  child: Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF34D399).withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
                     ),
                   ),
                 ),
               ],
               Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  10,
+                  14,
+                  hasPagerDots ? 20 : 10,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    // Bloco principal: Logo + Nome forte & contrastado + etiqueta discreta
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        AdaptiveLogoBox(
+                          imageUrl: sponsor.logoUrl,
+                          size: 48,
+                          borderRadius: 13,
+                          fallbackIcon: Icons.storefront_rounded,
+                          fallbackIconColor: AppColors.primaryGreen,
+                          fallbackBackgroundColor: Colors.white,
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x24000000),
+                              blurRadius: 8,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      displayTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                        letterSpacing: -0.3,
+                                        shadows: [
+                                          Shadow(
+                                            color: Color(0x55000000),
+                                            blurRadius: 6,
+                                            offset: Offset(0, 1),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.20,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      badgeText,
+                                      style: TextStyle(
+                                        fontSize: 7.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.4,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.90),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // Botão de ação claro ("Conhecer >" / "Conhecer loja >")
                     Container(
-                      width: 48,
-                      height: 48,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5.5,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      padding: const EdgeInsets.all(6),
-                      alignment: Alignment.center,
-                      child: hasLogo
-                          ? Image.network(
-                              sponsor.logoUrl.trim(),
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.storefront_rounded,
-                                color: AppColors.primaryGreen,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.storefront_rounded,
-                              color: AppColors.primaryGreen,
-                            ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryGreen.withValues(
-                                alpha: hasBanner ? 0.9 : 0.14,
-                              ),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              sponsor.badge.trim().isEmpty
-                                  ? 'PATROCINADO'
-                                  : sponsor.badge.trim().toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w800,
-                                color: hasBanner
-                                    ? Colors.white
-                                    : AppColors.primaryGreen,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            sponsor.title.trim().isNotEmpty
-                                ? sponsor.title.trim()
-                                : sponsor.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: hasBanner
-                                  ? Colors.white
-                                  : AppColors.darkTeal,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: hasBanner
-                                  ? Colors.white.withValues(alpha: 0.88)
-                                  : const Color(0xFF64748B),
-                            ),
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x26000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryGreen,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 13,
-                        color: Colors.white,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            actionText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.darkTeal,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 15,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ],
                       ),
                     ),
                   ],
