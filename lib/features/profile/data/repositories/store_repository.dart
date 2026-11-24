@@ -57,6 +57,21 @@ class StoreRepository implements StoreManagementRepository {
         return data == null ? null : StoreAccountProfile.fromMap(data);
       });
 
+  /// Escuta os perfis públicos das lojas (foto de perfil, CEP, nota, etc.)
+  /// para garantir exibição atualizada na tela inicial.
+  Stream<Map<String, StoreAccountProfile>> watchStoreProfiles() =>
+      _profiles.snapshots().map((snapshot) {
+        final result = <String, StoreAccountProfile>{};
+        for (final doc in snapshot.docs) {
+          try {
+            result[doc.id] = StoreAccountProfile.fromMap(doc.data());
+          } catch (_) {
+            // Ignora documentos legados ou inválidos sem quebrar a listagem.
+          }
+        }
+        return result;
+      });
+
   @override
   Stream<List<Product>> watchProductsForOwner(String ownerUid) => _products
       .where('ownerUid', isEqualTo: ownerUid)
@@ -129,9 +144,16 @@ class StoreRepository implements StoreManagementRepository {
           'city': profile.city,
           'storePhone': profile.phone,
           'storeAddress': profile.address,
+          'storePostalCode': profile.postalCode,
+          'storeLatitude': profile.latitude,
+          'storeLongitude': profile.longitude,
+          'storeRating': profile.rating,
+          'storeReviewCount': profile.reviewCount,
           'storeDescription': profile.description,
           'storeStory': profile.storeStory,
           'storeLogoUrl': profile.logoUrl,
+          'storeCoverPhotoUrl': profile.coverPhotoUrl,
+          'storeImageKind': profile.imageKind,
           'storePrimaryColorValue': profile.primaryColorValue,
           'storeSecondaryColorValue': profile.secondaryColorValue,
           'storeBannerTitle': profile.bannerTitle,

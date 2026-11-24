@@ -12,6 +12,7 @@ import '../../data/datasources/cloudinary_image_uploader.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
 import '../../../profile/data/repositories/store_repository.dart';
+import '../../../profile/data/repositories/store_reviews_store.dart';
 import '../../../profile/domain/entities/store_account_profile.dart';
 import '../../../profile/presentation/pages/store_management_page.dart';
 import 'product_detail_page.dart';
@@ -100,7 +101,12 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 storeStory: profile.storeStory,
                 phone: profile.phone,
                 address: profile.address,
+                postalCode: profile.postalCode,
+                latitude: profile.latitude,
+                longitude: profile.longitude,
                 logoUrl: profile.logoUrl,
+                coverPhotoUrl: profile.coverPhotoUrl,
+                imageKind: profile.imageKind,
                 primaryColorValue: profile.primaryColorValue,
                 secondaryColorValue: profile.secondaryColorValue,
                 bannerTitle: profile.bannerTitle,
@@ -121,6 +127,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 promoCardDescription2: profile.promoCardDescription2,
                 promoCardBadge2: profile.promoCardBadge2,
                 promoCardPhotoUrl2: profile.promoCardPhotoUrl2,
+                rating: profile.rating,
+                reviewCount: profile.reviewCount,
               );
             });
           }
@@ -150,6 +158,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
             phone: updated.phone,
             address: updated.address,
             logoUrl: updated.logoUrl,
+            coverPhotoUrl: updated.coverPhotoUrl,
+            imageKind: updated.imageKind,
             primaryColorValue: updated.primaryColorValue,
             secondaryColorValue: updated.secondaryColorValue,
             bannerTitle: updated.bannerTitle,
@@ -439,18 +449,44 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     if (newUrl == null || newUrl.isEmpty) return;
 
     setState(() {
-      _currentStore = _currentStore.copyWith(logoUrl: newUrl);
+      _currentStore = _currentStore.copyWith(
+        logoUrl: newUrl,
+        imageKind: 'logo',
+      );
     });
 
     if (_repository != null && _currentStore.ownerUid.isNotEmpty) {
       try {
-        final profile = await _repository!.getProfile(_currentStore.ownerUid);
-        if (profile != null) {
-          await _repository!.saveProfile(
-            ownerUid: _currentStore.ownerUid,
-            profile: profile.copyWith(logoUrl: newUrl),
-          );
-        }
+        final existing = await _repository!.getProfile(_currentStore.ownerUid);
+        final profileToSave =
+            existing?.copyWith(logoUrl: newUrl, imageKind: 'logo') ??
+            StoreAccountProfile(
+              name: _currentStore.name,
+              description: _currentStore.description,
+              storeStory: _currentStore.storeStory,
+              phone: _currentStore.phone,
+              address: _currentStore.address,
+              postalCode: _currentStore.postalCode,
+              latitude: _currentStore.latitude,
+              longitude: _currentStore.longitude,
+              neighborhood: _currentStore.neighborhood,
+              city: _currentStore.city,
+              logoUrl: newUrl,
+              coverPhotoUrl: _currentStore.coverPhotoUrl,
+              imageKind: 'logo',
+              primaryColorValue: _currentStore.primaryColorValue,
+              secondaryColorValue: _currentStore.secondaryColorValue,
+              bannerTitle: _currentStore.bannerTitle,
+              bannerDescription: _currentStore.bannerDescription,
+              categoryOrder: _currentStore.categoryOrder,
+              featuredProductIds: _currentStore.featuredProductIds,
+              rating: _currentStore.rating,
+              reviewCount: _currentStore.reviewCount,
+            );
+        await _repository!.saveProfile(
+          ownerUid: _currentStore.ownerUid,
+          profile: profileToSave,
+        );
       } catch (_) {}
     }
   }
@@ -804,6 +840,8 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                     storeDescription: _currentStore.description,
                     storeStory: _currentStore.storeStory,
                     storeLogoUrl: _currentStore.logoUrl,
+                    storeCoverPhotoUrl: _currentStore.coverPhotoUrl,
+                    storeImageKind: _currentStore.imageKind,
                     storePrimaryColorValue: _currentStore.primaryColorValue,
                     storeSecondaryColorValue: _currentStore.secondaryColorValue,
                     storeBannerTitle: _currentStore.bannerTitle,
@@ -1760,17 +1798,86 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                                         ),
                                         const SizedBox(width: 6),
                                         Expanded(
-                                          child: Text(
-                                            store.hasDistance
-                                                ? '${store.distanceInKm.toStringAsFixed(1)} km'
-                                                : '${store.neighborhood} · ${store.city}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.textMuted,
-                                            ),
+                                          child: ValueListenableBuilder<
+                                              Map<String, StoreRatingSummary>>(
+                                            valueListenable:
+                                                StoreReviewsStore.ratingsNotifier,
+                                            builder: (context, _, _) {
+                                              final summary =
+                                                  StoreReviewsStore.summaryFor(
+                                                    store,
+                                                  );
+                                              final distanceLabel = store.hasDistance
+                                                  ? '${store.distanceInKm.toStringAsFixed(1)} km'
+                                                  : '${store.neighborhood} · ${store.city}';
+                                              return Row(
+                                                children: [
+                                                  Flexible(
+                                                    child: Text(
+                                                      distanceLabel,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color:
+                                                            AppColors.textMuted,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  InkWell(
+                                                    onTap: widget.isOwnerMode
+                                                        ? null
+                                                        : () =>
+                                                              _openRateStoreSheet(),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          8,
+                                                        ),
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 4,
+                                                            vertical: 1,
+                                                          ),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          const Icon(
+                                                            Icons.star_rounded,
+                                                            size: 13.5,
+                                                            color: Color(
+                                                              0xFFF59E0B,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 2,
+                                                          ),
+                                                          Text(
+                                                            summary.reviewCount >
+                                                                    0
+                                                                ? '${summary.rating.toStringAsFixed(1)} (${summary.reviewCount})'
+                                                                : 'Avaliar',
+                                                            style: const TextStyle(
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                              color: AppColors
+                                                                  .darkTeal,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              );
+                                            },
                                           ),
                                         ),
                                       ],
@@ -3551,15 +3658,316 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                   valueColor: AppColors.darkTeal,
                 ),
                 const Divider(color: Color(0xFFF1F5F9), height: 22),
-                _infoRow(
-                  label: 'Avaliação local',
-                  value: '★ 4.9 (128 avaliações)',
-                  valueColor: AppColors.darkTeal,
+                ValueListenableBuilder<Map<String, StoreRatingSummary>>(
+                  valueListenable: StoreReviewsStore.ratingsNotifier,
+                  builder: (context, _, _) {
+                    final summary = StoreReviewsStore.summaryFor(store);
+                    return _infoRow(
+                      label: 'Avaliação dos clientes',
+                      value: summary.reviewCount > 0
+                          ? '★ ${summary.rating.toStringAsFixed(1)} (${summary.reviewCount} avaliações)'
+                          : 'Ainda sem avaliações',
+                      valueColor: AppColors.darkTeal,
+                    );
+                  },
                 ),
               ],
             ),
           ),
+
+          const SizedBox(height: 14),
+
+          // Avaliações dos clientes e botão para avaliar a loja
+          ValueListenableBuilder<Map<String, StoreRatingSummary>>(
+            valueListenable: StoreReviewsStore.ratingsNotifier,
+            builder: (context, _, _) {
+              final summary = StoreReviewsStore.summaryFor(store);
+              return Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0C073B3A),
+                      blurRadius: 14,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.star_rounded,
+                            color: Color(0xFFF59E0B),
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Avaliações de clientes',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.darkTeal,
+                                ),
+                              ),
+                              Text(
+                                summary.reviewCount > 0
+                                    ? 'Nota ${summary.rating.toStringAsFixed(1)} de 5 (${summary.reviewCount} opiniões)'
+                                    : 'Seja o primeiro a avaliar esta loja',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!widget.isOwnerMode)
+                          FilledButton.icon(
+                            onPressed: _openRateStoreSheet,
+                            icon: const Icon(Icons.star_rounded, size: 15),
+                            label: const Text(
+                              'Avaliar',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFF59E0B),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (summary.reviews.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ...summary.reviews.take(3).map(
+                        (review) => Container(
+                          margin: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      review.authorName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.darkTeal,
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: List.generate(
+                                      5,
+                                      (i) => Icon(
+                                        i < review.stars
+                                            ? Icons.star_rounded
+                                            : Icons.star_border_rounded,
+                                        size: 14,
+                                        color: const Color(0xFFF59E0B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (review.comment.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  review.comment,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openRateStoreSheet() async {
+    var selectedStars = 5;
+    final commentController = TextEditingController();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final mutedColor = isDark
+        ? const Color(0xFF9BB8B8)
+        : AppColors.textMuted;
+
+    final submitted = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? const Color(0xFF092427) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            MediaQuery.viewInsetsOf(ctx).bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Avaliar ${_currentStore.name}',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: titleColor,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Toque nas estrelas para registrar sua experiência.',
+                style: TextStyle(fontSize: 12.5, color: mutedColor),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  final starValue = index + 1;
+                  final filled = starValue <= selectedStars;
+                  return IconButton(
+                    onPressed: () =>
+                        setSheetState(() => selectedStars = starValue),
+                    icon: Icon(
+                      filled
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      size: 36,
+                      color: const Color(0xFFF59E0B),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: commentController,
+                maxLines: 3,
+                style: TextStyle(color: titleColor),
+                decoration: InputDecoration(
+                  hintText: 'Conte como foi seu atendimento ou compra (opcional)',
+                  hintStyle: TextStyle(color: mutedColor, fontSize: 13),
+                  filled: true,
+                  fillColor: isDark
+                      ? const Color(0xFF0E3437)
+                      : const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryGreen,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Enviar avaliação',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final comment = commentController.text;
+    commentController.dispose();
+    if (submitted != true) return;
+
+    final updated = await StoreReviewsStore.submitReview(
+      store: _currentStore,
+      stars: selectedStars,
+      comment: comment,
+    );
+    if (!mounted) return;
+    setState(() {
+      _currentStore = _currentStore.copyWith(
+        rating: updated.rating,
+        reviewCount: updated.reviewCount,
+      );
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Obrigado! Nota ${updated.rating.toStringAsFixed(1)} ★ salva para ${_currentStore.name}.',
+        ),
+        backgroundColor: AppColors.darkTeal,
       ),
     );
   }

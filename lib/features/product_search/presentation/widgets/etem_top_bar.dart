@@ -30,16 +30,23 @@ class EtemTopBar extends StatelessWidget {
     final fgColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
     final pillColor = isDark
         ? const Color(0xFF0E2E31)
-        : const Color(0xFFF2F9F6);
+        : Colors.white.withValues(alpha: 0.92);
     final pillBorder = isDark
         ? const Color(0xFF1B4B4F)
         : const Color(0xFFD9EFE6);
+    final themeCircleColor = isDark
+        ? const Color(0xFF0E2E31)
+        : const Color(0xFFE6F7F0);
     final accentGreen = isDark
         ? const Color(0xFF00E699)
         : AppColors.primaryGreen;
 
+    final isCompact = MediaQuery.sizeOf(context).width < 375;
+    final horizontalInset = isCompact ? 12.0 : 16.0;
+    final actionGap = isCompact ? 6.0 : 8.0;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      padding: EdgeInsets.fromLTRB(horizontalInset, 6, horizontalInset, 6),
       child: Row(
         children: [
           // Hambúrguer
@@ -47,19 +54,20 @@ class EtemTopBar extends StatelessWidget {
             color: Colors.transparent,
             child: InkWell(
               onTap: onOpenMenu,
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 36,
+                height: 36,
                 child: Icon(
                   Icons.menu_rounded,
                   color: fgColor,
-                  size: 24,
+                  size: 23,
                 ),
               ),
             ),
           ),
 
-          const SizedBox(width: 4),
+          SizedBox(width: isCompact ? 4 : 6),
 
           // Logo eT eTem
           Row(
@@ -67,8 +75,8 @@ class EtemTopBar extends StatelessWidget {
             children: [
               Image.asset(
                 'assets/logo/etem-logo.png',
-                width: 30,
-                height: 30,
+                width: isCompact ? 28 : 30,
+                height: isCompact ? 28 : 30,
                 fit: BoxFit.contain,
                 semanticLabel: 'Logo eTem',
               ),
@@ -76,7 +84,7 @@ class EtemTopBar extends StatelessWidget {
               Text(
                 'eTem',
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: isCompact ? 17.5 : 19,
                   fontWeight: FontWeight.w900,
                   color: fgColor,
                   letterSpacing: -0.8,
@@ -85,10 +93,10 @@ class EtemTopBar extends StatelessWidget {
             ],
           ),
 
-          // Localização centralizada com flexibilidade para telas estreitas
+          // Localização centralizada com folga para diferentes larguras de tela
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: EdgeInsets.symmetric(horizontal: isCompact ? 6 : 10),
               child: Center(
                 child: Material(
                   color: pillColor,
@@ -97,9 +105,9 @@ class EtemTopBar extends StatelessWidget {
                     onTap: onSelectLocation,
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 5,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isCompact ? 8 : 11,
+                        vertical: 6,
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(20),
@@ -111,19 +119,17 @@ class EtemTopBar extends StatelessWidget {
                         children: [
                           Icon(
                             Icons.location_on_rounded,
-                            size: 13,
+                            size: 13.5,
                             color: accentGreen,
                           ),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              locationLabel.contains('Centro')
-                                  ? 'Feira de Santana - BA'
-                                  : locationLabel,
+                              locationLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: isCompact ? 11 : 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: fgColor,
                               ),
@@ -132,7 +138,7 @@ class EtemTopBar extends StatelessWidget {
                           const SizedBox(width: 2),
                           Icon(
                             Icons.keyboard_arrow_down_rounded,
-                            size: 14,
+                            size: 15,
                             color: fgColor,
                           ),
                         ],
@@ -146,15 +152,16 @@ class EtemTopBar extends StatelessWidget {
 
           // Alternância de tema claro/escuro
           Material(
-            color: pillColor,
+            color: themeCircleColor,
             shape: const CircleBorder(),
             child: InkWell(
               onTap: AppTheme.toggleThemeMode,
               customBorder: const CircleBorder(),
               child: Tooltip(
                 message: isDark ? 'Ativar tema claro' : 'Ativar tema escuro',
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
                   child: Icon(
                     isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
                     color: accentGreen,
@@ -165,32 +172,35 @@ class EtemTopBar extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(width: 2),
+          SizedBox(width: actionGap),
 
-          // Carrinho de Compras com Badge Vermelho
+          // Carrinho de Compras com Badge Verde
           Material(
             color: Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
             child: InkWell(
               onTap: onTapCart ?? onTapCompare,
               borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
+              child: SizedBox(
+                width: 36,
+                height: 36,
                 child: Stack(
                   clipBehavior: Clip.none,
+                  alignment: Alignment.center,
                   children: [
                     Icon(
                       Icons.shopping_cart_outlined,
                       color: fgColor,
-                      size: 23,
+                      size: 22.5,
                     ),
                     if (effectiveCartCount > 0)
                       Positioned(
-                        top: -4,
-                        right: -6,
+                        top: 1,
+                        right: 0,
                         child: Container(
                           padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEF4444),
+                          decoration: BoxDecoration(
+                            color: accentGreen,
                             shape: BoxShape.circle,
                           ),
                           constraints: const BoxConstraints(
@@ -200,8 +210,10 @@ class EtemTopBar extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             effectiveCartCount.toString(),
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: isDark
+                                  ? const Color(0xFF03211E)
+                                  : Colors.white,
                               fontSize: 9.5,
                               fontWeight: FontWeight.w900,
                             ),

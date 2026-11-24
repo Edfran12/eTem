@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../profile/data/repositories/store_repository.dart';
+import '../../data/services/cep_location_service.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_categories.dart';
+import '../../domain/entities/store_profile.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/product_card.dart';
 
@@ -40,6 +42,12 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
   @override
   void initState() {
     super.initState();
+    final loc = UserLocationStore.locationNotifier.value;
+    _cityController.text = loc.allCities
+        ? ''
+        : (loc.state.isEmpty ? loc.city : '${loc.city} - ${loc.state}');
+    _postalCodeController.text = loc.formattedCep;
+    UserLocationStore.locationNotifier.addListener(_onLocationChanged);
     if (widget.loadPublishedProducts) {
       _publishedProductsStream = StoreRepository().watchPublishedProducts();
     }
@@ -48,33 +56,79 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
         : 'Todos';
   }
 
+  void _onLocationChanged() {
+    if (!mounted) return;
+    final loc = UserLocationStore.locationNotifier.value;
+    setState(() {
+      _cityController.text = loc.allCities
+          ? ''
+          : (loc.state.isEmpty ? loc.city : '${loc.city} - ${loc.state}');
+      _postalCodeController.text = loc.formattedCep;
+    });
+  }
+
   @override
   void dispose() {
+    UserLocationStore.locationNotifier.removeListener(_onLocationChanged);
     _searchController.dispose();
     _cityController.dispose();
     _postalCodeController.dispose();
     super.dispose();
   }
 
-  List<Product> _filteredProducts(Iterable<Product> availableProducts) {
+  List<Product> _filteredProducts(
+    Iterable<Product> availableProducts,
+    UserLocationState userLocation,
+  ) {
     final query = _searchController.text.trim().toLowerCase();
-    final city = _cityController.text.trim().toLowerCase();
+    final cityText = (userLocation.allCities
+            ? ''
+            : (userLocation.city.isNotEmpty
+                  ? userLocation.city
+                  : _cityController.text))
+        .split(' - ')
+        .first
+        .trim()
+        .toLowerCase();
+    final storesByKey = <String, StoreProfile>{
+      for (final store in StoreProfile.fromProducts(availableProducts))
+        '${store.ownerUid}|${store.name.toLowerCase()}': store,
+    };
+    CepLocationService.ensureStoresGeocoded(storesByKey.values);
 
-    final list = availableProducts.where((product) {
+    final list = <Product>[];
+    for (final product in availableProducts) {
       final matchesQuery =
           query.isEmpty ||
           product.name.toLowerCase().contains(query) ||
           product.store.toLowerCase().contains(query) ||
           product.category.toLowerCase().contains(query);
       final matchesCity =
-          city.isEmpty || product.city.toLowerCase().contains(city);
+          cityText.isEmpty ||
+          cityText.contains('toda') ||
+          product.city.toLowerCase().contains(cityText);
       final matchesCategory =
           _selectedCategory == 'Todos' || product.category == _selectedCategory;
-      final matchesDistance =
-          !_nearbyOnly || (product.hasDistance && product.distanceInKm <= 2);
+      if (!matchesQuery || !matchesCity || !matchesCategory) continue;
 
-      return matchesQuery && matchesCity && matchesCategory && matchesDistance;
-    }).toList();
+      final storeKey = '${product.ownerUid}|${product.store.toLowerCase()}';
+      final store = storesByKey[storeKey];
+      final computedKm = store != null
+          ? CepLocationService.distanceToStore(store, userLocation)
+          : null;
+      final resolvedProduct = computedKm != null
+          ? product.copyWith(distanceInKm: computedKm, hasDistance: true)
+          : product;
+
+      final maxRadius = _nearbyOnly ? 2.0 : userLocation.maxDistanceKm;
+      final matchesDistance =
+          maxRadius == null ||
+          (resolvedProduct.hasDistance &&
+              resolvedProduct.distanceInKm <= maxRadius);
+      if (matchesDistance) {
+        list.add(resolvedProduct);
+      }
+    }
 
     if (_sortBy == 'distance') {
       list.sort((first, second) {
@@ -88,12 +142,24 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
   }
 
   Widget _buildSearchPage(List<Product> availableProducts) {
-    final products = _filteredProducts(availableProducts);
+    return ValueListenableBuilder<UserLocationState>(
+      valueListenable: UserLocationStore.locationNotifier,
+      builder: (context, userLocation, _) => ValueListenableBuilder<int>(
+        valueListenable: UserLocationStore.storeCoordsRevision,
+        builder: (context, _, _) =>
+            _buildSearchScaffold(availableProducts, userLocation),
+      ),
+    );
+  }
+
+  Widget _buildSearchScaffold(
+    List<Product> availableProducts,
+    UserLocationState userLocation,
+  ) {
+    final products = _filteredProducts(availableProducts, userLocation);
     final categories = productCategories(availableProducts);
     if (!categories.contains(_selectedCategory)) _selectedCategory = 'Todos';
-    final cityLabel = _cityController.text.trim().isEmpty
-        ? 'Todas as cidades'
-        : _cityController.text.trim();
+    final cityLabel = userLocation.topBarLabel;
 
     return Scaffold(
       backgroundColor: AppColors.iceBackground,
@@ -434,7 +500,12 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                       ),
                     )
                   : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+                      padding: EdgeInsets.fromLTRB(
+                        14,
+                        8,
+                        14,
+                        MediaQuery.paddingOf(context).bottom + 24,
+                      ),
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(
                             maxCrossAxisExtent: 220,

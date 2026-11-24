@@ -8,6 +8,8 @@ import 'features/authentication/data/auth_gateway.dart';
 import 'features/authentication/screens/login_page.dart';
 import 'features/campaigns/data/datasources/campaigns_store.dart';
 import 'features/home/presentation/pages/home_page.dart';
+import 'features/product_search/data/services/cep_location_service.dart';
+import 'features/profile/data/repositories/store_reviews_store.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -34,8 +36,10 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
 
-  // Carrega o cache local e sincroniza as temporadas com o Firestore.
+  // Carrega o cache local e sincroniza as temporadas, localização e avaliações.
   await CampaignsStore.init();
+  await UserLocationStore.init();
+  await StoreReviewsStore.init();
 
   runApp(const ETemApp());
 }

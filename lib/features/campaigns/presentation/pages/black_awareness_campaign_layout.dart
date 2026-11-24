@@ -8,6 +8,7 @@ import '../../../product_search/domain/entities/store_profile.dart';
 import '../../../product_search/presentation/pages/store_profile_page.dart';
 import '../../../product_search/presentation/widgets/etem_top_bar.dart';
 import '../../../product_search/presentation/widgets/product_card.dart';
+import '../../../product_search/presentation/widgets/store_card_visual.dart';
 import '../../domain/entities/campaign.dart';
 
 class BlackAwarenessCampaignLayout extends StatefulWidget {
@@ -866,13 +867,8 @@ class _CampaignStoreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final imageProduct = store.products.firstWhere(
-      (product) => product.imageUrl.isNotEmpty,
-      orElse: () => store.products.first,
-    );
-    final imageUrl = imageProduct.imageUrl.isNotEmpty
-        ? imageProduct.imageUrl
-        : store.logoUrl;
+    final hasStoreVisual =
+        store.coverPhotoUrl.trim().isNotEmpty || store.logoUrl.trim().isNotEmpty;
 
     return Material(
       color: Colors.white,
@@ -894,14 +890,10 @@ class _CampaignStoreCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (imageUrl.isNotEmpty)
-                      Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _storeFallback(store),
-                      )
+                    if (hasStoreVisual)
+                      StoreCardVisual(store: store)
                     else
-                      _storeFallback(store),
+                      StorePlaceholderVisual(store: store, iconSize: 34),
                     if (store.hasDistance)
                       Positioned(
                         right: 8,
@@ -976,22 +968,6 @@ class _CampaignStoreCard extends StatelessWidget {
       ),
     );
   }
-}
-
-Widget _storeFallback(StoreProfile store) {
-  final color = Color(store.primaryColorValue);
-  return DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        colors: [color.withValues(alpha: 0.3), color],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-    ),
-    child: const Center(
-      child: Icon(Icons.storefront_rounded, size: 42, color: Colors.white),
-    ),
-  );
 }
 
 class _CampaignCategory {

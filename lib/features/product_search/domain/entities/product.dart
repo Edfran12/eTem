@@ -16,9 +16,14 @@ class Product {
     this.imageUrl = '',
     this.storePhone = '',
     this.storeAddress = '',
+    this.storePostalCode = '',
+    this.storeLatitude,
+    this.storeLongitude,
     this.storeDescription = '',
     this.storeStory = '',
     this.storeLogoUrl = '',
+    this.storeCoverPhotoUrl = '',
+    this.storeImageKind = 'auto',
     this.storePrimaryColorValue = 0xFF15B976,
     this.storeSecondaryColorValue = 0xFF073B3A,
     this.storeBannerTitle = '',
@@ -39,6 +44,8 @@ class Product {
     this.storePromoCardDescription2 = '',
     this.storePromoCardBadge2 = '',
     this.storePromoCardPhotoUrl2 = '',
+    this.storeRating = 0.0,
+    this.storeReviewCount = 0,
     this.published = true,
     this.sortOrder = 0,
   });
@@ -59,9 +66,14 @@ class Product {
   final String imageUrl;
   final String storePhone;
   final String storeAddress;
+  final String storePostalCode;
+  final double? storeLatitude;
+  final double? storeLongitude;
   final String storeDescription;
   final String storeStory;
   final String storeLogoUrl;
+  final String storeCoverPhotoUrl;
+  final String storeImageKind;
   final int storePrimaryColorValue;
   final int storeSecondaryColorValue;
   final String storeBannerTitle;
@@ -82,6 +94,8 @@ class Product {
   final String storePromoCardDescription2;
   final String storePromoCardBadge2;
   final String storePromoCardPhotoUrl2;
+  final double storeRating;
+  final int storeReviewCount;
   final bool published;
   final int sortOrder;
 
@@ -151,9 +165,16 @@ class Product {
       imageUrl: optionalString('imageUrl'),
       storePhone: optionalString('storePhone'),
       storeAddress: optionalString('storeAddress'),
+      storePostalCode: optionalString('storePostalCode'),
+      storeLatitude: (data['storeLatitude'] as num?)?.toDouble(),
+      storeLongitude: (data['storeLongitude'] as num?)?.toDouble(),
       storeDescription: optionalString('storeDescription'),
       storeStory: optionalString('storeStory'),
       storeLogoUrl: optionalString('storeLogoUrl'),
+      storeCoverPhotoUrl: optionalString('storeCoverPhotoUrl'),
+      storeImageKind: optionalString('storeImageKind').isEmpty
+          ? 'auto'
+          : optionalString('storeImageKind'),
       storePrimaryColorValue:
           (storePrimaryColorValue as num?)?.toInt() ?? 0xFF15B976,
       storeSecondaryColorValue:
@@ -178,6 +199,8 @@ class Product {
       storePromoCardDescription2: optionalString('storePromoCardDescription2'),
       storePromoCardBadge2: optionalString('storePromoCardBadge2'),
       storePromoCardPhotoUrl2: optionalString('storePromoCardPhotoUrl2'),
+      storeRating: (data['storeRating'] as num?)?.toDouble() ?? 0.0,
+      storeReviewCount: (data['storeReviewCount'] as num?)?.toInt() ?? 0,
       published: published as bool? ?? true,
       sortOrder: (sortOrder as num?)?.toInt() ?? 0,
     );
@@ -199,9 +222,14 @@ class Product {
     'imageUrl': imageUrl,
     'storePhone': storePhone,
     'storeAddress': storeAddress,
+    'storePostalCode': storePostalCode,
+    if (storeLatitude != null) 'storeLatitude': storeLatitude,
+    if (storeLongitude != null) 'storeLongitude': storeLongitude,
     'storeDescription': storeDescription,
     'storeStory': storeStory,
     'storeLogoUrl': storeLogoUrl,
+    'storeCoverPhotoUrl': storeCoverPhotoUrl,
+    'storeImageKind': storeImageKind,
     'storePrimaryColorValue': storePrimaryColorValue,
     'storeSecondaryColorValue': storeSecondaryColorValue,
     'storeBannerTitle': storeBannerTitle,
@@ -222,6 +250,8 @@ class Product {
     'storePromoCardDescription2': storePromoCardDescription2,
     'storePromoCardBadge2': storePromoCardBadge2,
     'storePromoCardPhotoUrl2': storePromoCardPhotoUrl2,
+    'storeRating': storeRating,
+    'storeReviewCount': storeReviewCount,
     'published': published,
     'sortOrder': sortOrder,
   };
@@ -243,9 +273,14 @@ class Product {
     String? imageUrl,
     String? storePhone,
     String? storeAddress,
+    String? storePostalCode,
+    double? storeLatitude,
+    double? storeLongitude,
     String? storeDescription,
     String? storeStory,
     String? storeLogoUrl,
+    String? storeCoverPhotoUrl,
+    String? storeImageKind,
     int? storePrimaryColorValue,
     int? storeSecondaryColorValue,
     String? storeBannerTitle,
@@ -266,6 +301,8 @@ class Product {
     String? storePromoCardDescription2,
     String? storePromoCardBadge2,
     String? storePromoCardPhotoUrl2,
+    double? storeRating,
+    int? storeReviewCount,
     bool? published,
     int? sortOrder,
   }) {
@@ -286,9 +323,14 @@ class Product {
       imageUrl: imageUrl ?? this.imageUrl,
       storePhone: storePhone ?? this.storePhone,
       storeAddress: storeAddress ?? this.storeAddress,
+      storePostalCode: storePostalCode ?? this.storePostalCode,
+      storeLatitude: storeLatitude ?? this.storeLatitude,
+      storeLongitude: storeLongitude ?? this.storeLongitude,
       storeDescription: storeDescription ?? this.storeDescription,
       storeStory: storeStory ?? this.storeStory,
       storeLogoUrl: storeLogoUrl ?? this.storeLogoUrl,
+      storeCoverPhotoUrl: storeCoverPhotoUrl ?? this.storeCoverPhotoUrl,
+      storeImageKind: storeImageKind ?? this.storeImageKind,
       storePrimaryColorValue:
           storePrimaryColorValue ?? this.storePrimaryColorValue,
       storeSecondaryColorValue:
@@ -319,6 +361,8 @@ class Product {
       storePromoCardBadge2: storePromoCardBadge2 ?? this.storePromoCardBadge2,
       storePromoCardPhotoUrl2:
           storePromoCardPhotoUrl2 ?? this.storePromoCardPhotoUrl2,
+      storeRating: storeRating ?? this.storeRating,
+      storeReviewCount: storeReviewCount ?? this.storeReviewCount,
       published: published ?? this.published,
       sortOrder: sortOrder ?? this.sortOrder,
     );

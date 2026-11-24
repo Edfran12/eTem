@@ -21,7 +21,7 @@ class PrebuiltSeasonalCampaigns {
     accentColor: Color(0xFF0284C7),
     backgroundColor: Color(0xFFEAF2FC),
     bannerImageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
-    cardImageUrl: 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=600&q=80',
+    cardImageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
     bannerImageLayout: CampaignImageLayout.full,
     cardImageLayout: CampaignImageLayout.full,
     relatedCategories: [
@@ -42,7 +42,7 @@ class PrebuiltSeasonalCampaigns {
   static const Campaign inverno = Campaign(
     id: 'campaign-inverno',
     title: 'Inverno',
-    subtitle: 'Conforto e calor',
+    subtitle: 'Conforto em cada detalhe',
     description: 'Casacos, cobertores, aquecedores, calçados e produtos de aconchego para os dias frios.',
     tag: 'Temporada de Inverno',
     headline: 'Inverno com mais conforto!',
@@ -54,7 +54,7 @@ class PrebuiltSeasonalCampaigns {
     accentColor: Color(0xFF0284C7),
     backgroundColor: Color(0xFFEAF2FC),
     bannerImageUrl: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?auto=format&fit=crop&w=1200&q=80',
-    cardImageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80',
+    cardImageUrl: 'https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=600&q=80',
     bannerImageLayout: CampaignImageLayout.full,
     cardImageLayout: CampaignImageLayout.full,
     relatedCategories: [

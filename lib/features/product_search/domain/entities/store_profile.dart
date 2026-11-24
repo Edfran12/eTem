@@ -12,7 +12,12 @@ class StoreProfile {
     this.storeStory = '',
     this.phone = '',
     this.address = '',
+    this.postalCode = '',
+    this.latitude,
+    this.longitude,
     this.logoUrl = '',
+    this.coverPhotoUrl = '',
+    this.imageKind = 'auto',
     this.ownerUid = '',
     this.primaryColorValue = 0xFF15B976,
     this.secondaryColorValue = 0xFF073B3A,
@@ -34,6 +39,8 @@ class StoreProfile {
     this.promoCardDescription2 = '',
     this.promoCardBadge2 = '',
     this.promoCardPhotoUrl2 = '',
+    this.rating = 0.0,
+    this.reviewCount = 0,
   });
 
   final String name;
@@ -46,7 +53,12 @@ class StoreProfile {
   final String storeStory;
   final String phone;
   final String address;
+  final String postalCode;
+  final double? latitude;
+  final double? longitude;
   final String logoUrl;
+  final String coverPhotoUrl;
+  final String imageKind;
   final String ownerUid;
   final int primaryColorValue;
   final int secondaryColorValue;
@@ -68,6 +80,8 @@ class StoreProfile {
   final String promoCardDescription2;
   final String promoCardBadge2;
   final String promoCardPhotoUrl2;
+  final double rating;
+  final int reviewCount;
 
   List<String> get categories {
     final cats = products.map((p) => p.category).toSet();
@@ -105,6 +119,33 @@ class StoreProfile {
         (a, b) => a.distanceInKm <= b.distanceInKm ? a : b,
       );
       final d = storeProducts.first;
+      final resolvedLogoUrl = storeProducts
+          .map((p) => p.storeLogoUrl.trim())
+          .firstWhere((url) => url.isNotEmpty, orElse: () => d.storeLogoUrl);
+      final resolvedCoverPhotoUrl = storeProducts
+          .map((p) => p.storeCoverPhotoUrl.trim())
+          .firstWhere(
+            (url) => url.isNotEmpty,
+            orElse: () => d.storeCoverPhotoUrl,
+          );
+      final resolvedImageKind = storeProducts
+          .map((p) => p.storeImageKind.trim())
+          .firstWhere(
+            (kind) => kind.isNotEmpty && kind != 'auto',
+            orElse: () => d.storeImageKind,
+          );
+      final resolvedPostalCode = storeProducts
+          .map((p) => p.storePostalCode.trim())
+          .firstWhere(
+            (cep) => cep.isNotEmpty,
+            orElse: () => d.storePostalCode,
+          );
+      final latProduct = storeProducts
+          .where((p) => p.storeLatitude != null && p.storeLongitude != null)
+          .firstOrNull;
+      final ratedProduct = storeProducts
+          .where((p) => p.storeReviewCount > 0)
+          .firstOrNull;
       return StoreProfile(
         name: d.store,
         products: storeProducts,
@@ -116,7 +157,12 @@ class StoreProfile {
         storeStory: d.storeStory,
         phone: d.storePhone,
         address: d.storeAddress,
-        logoUrl: d.storeLogoUrl,
+        postalCode: resolvedPostalCode,
+        latitude: latProduct?.storeLatitude ?? d.storeLatitude,
+        longitude: latProduct?.storeLongitude ?? d.storeLongitude,
+        logoUrl: resolvedLogoUrl,
+        coverPhotoUrl: resolvedCoverPhotoUrl,
+        imageKind: resolvedImageKind,
         ownerUid: d.ownerUid,
         primaryColorValue: d.storePrimaryColorValue,
         secondaryColorValue: d.storeSecondaryColorValue,
@@ -138,6 +184,8 @@ class StoreProfile {
         promoCardDescription2: d.storePromoCardDescription2,
         promoCardBadge2: d.storePromoCardBadge2,
         promoCardPhotoUrl2: d.storePromoCardPhotoUrl2,
+        rating: ratedProduct?.storeRating ?? d.storeRating,
+        reviewCount: ratedProduct?.storeReviewCount ?? d.storeReviewCount,
     );
   }).toList()
     ..sort((a, b) => a.distanceInKm.compareTo(b.distanceInKm));
@@ -154,7 +202,12 @@ StoreProfile copyWith({
   String? storeStory,
   String? phone,
   String? address,
+  String? postalCode,
+  double? latitude,
+  double? longitude,
   String? logoUrl,
+  String? coverPhotoUrl,
+  String? imageKind,
   String? ownerUid,
   int? primaryColorValue,
   int? secondaryColorValue,
@@ -176,6 +229,8 @@ StoreProfile copyWith({
   String? promoCardDescription2,
   String? promoCardBadge2,
   String? promoCardPhotoUrl2,
+  double? rating,
+  int? reviewCount,
 }) {
   return StoreProfile(
     name: name ?? this.name,
@@ -188,7 +243,12 @@ StoreProfile copyWith({
     storeStory: storeStory ?? this.storeStory,
     phone: phone ?? this.phone,
     address: address ?? this.address,
+    postalCode: postalCode ?? this.postalCode,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
     logoUrl: logoUrl ?? this.logoUrl,
+    coverPhotoUrl: coverPhotoUrl ?? this.coverPhotoUrl,
+    imageKind: imageKind ?? this.imageKind,
     ownerUid: ownerUid ?? this.ownerUid,
     primaryColorValue: primaryColorValue ?? this.primaryColorValue,
     secondaryColorValue: secondaryColorValue ?? this.secondaryColorValue,
@@ -210,6 +270,8 @@ StoreProfile copyWith({
     promoCardDescription2: promoCardDescription2 ?? this.promoCardDescription2,
     promoCardBadge2: promoCardBadge2 ?? this.promoCardBadge2,
     promoCardPhotoUrl2: promoCardPhotoUrl2 ?? this.promoCardPhotoUrl2,
+    rating: rating ?? this.rating,
+    reviewCount: reviewCount ?? this.reviewCount,
   );
 }
 }

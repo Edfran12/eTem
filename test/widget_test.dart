@@ -1,28 +1,40 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:etem/main.dart';
 import 'package:etem/firebase_options.dart';
 import 'package:etem/features/authentication/data/auth_gateway.dart';
+import 'package:etem/features/home/presentation/pages/home_page.dart';
 import 'package:etem/features/profile/presentation/pages/admin_carousel_settings_page.dart';
 import 'package:etem/features/profile/presentation/pages/store_management_page.dart';
 import 'package:etem/features/profile/presentation/pages/storefront_preview_page.dart';
 import 'package:etem/features/profile/data/repositories/store_repository.dart';
+import 'package:etem/features/profile/data/repositories/store_reviews_store.dart';
 import 'package:etem/features/profile/domain/entities/store_account_profile.dart';
 import 'package:etem/features/product_search/data/datasources/demo_products.dart';
 import 'package:etem/features/product_search/data/datasources/promo_banner_settings_store.dart';
+import 'package:etem/features/product_search/data/services/cep_location_service.dart';
 import 'package:etem/features/product_search/domain/entities/product.dart';
+import 'package:etem/features/product_search/domain/entities/store_profile.dart';
+import 'package:etem/features/product_search/presentation/pages/main_page.dart';
+import 'package:etem/features/product_search/presentation/widgets/nearby_stores_carousel.dart';
 import 'package:etem/features/product_search/presentation/widgets/nearby_stores_section.dart';
+import 'package:etem/features/product_search/presentation/widgets/store_card_visual.dart';
 import 'package:etem/features/product_search/presentation/widgets/etem_drawer.dart';
 import 'package:etem/features/product_search/presentation/widgets/product_card.dart';
 import 'package:etem/features/product_search/presentation/widgets/promo_banners_section.dart';
 import 'package:etem/features/campaigns/domain/entities/campaign.dart';
 import 'package:etem/features/campaigns/data/datasources/campaigns_store.dart';
+import 'package:etem/features/campaigns/data/datasources/prebuilt_seasonal_campaigns.dart';
+import 'package:etem/features/campaigns/presentation/widgets/campaign_hero_banner.dart';
+import 'package:etem/features/campaigns/presentation/widgets/seasonal_campaigns_section.dart';
 
 void main() {
   late _FakeAuthGateway authGateway;
@@ -922,6 +934,564 @@ void main() {
     // Limpeza
     await CampaignsStore.deleteCampaign('campaign-primavera');
   });
+
+  test('CEP lookup resolves address, coordinates, and distance in km', () async {
+    final client = _FakeCepHttpClient(
+      jsonEncode({
+        'cep': '44077240',
+        'state': 'BA',
+        'city': 'Feira de Santana',
+        'neighborhood': 'Santa Mônica',
+        'street': 'Avenida João Durval Carneiro',
+        'location': {
+          'coordinates': {'latitude': '-12.2518', 'longitude': '-38.9438'},
+        },
+      }),
+    );
+
+    final result = await CepLocationService.lookupCep('44077240', client: client);
+    expect(result, isNotNull);
+    expect(result!.cep, '44077-240');
+    expect(result.city, 'Feira de Santana');
+    expect(result.neighborhood, 'Santa Mônica');
+
+    final km = CepLocationService.haversineKm(
+      result.coordinates.latitude,
+      result.coordinates.longitude,
+      -12.2640,
+      -38.9650,
+    );
+    expect(km, greaterThan(2.0));
+    expect(km, lessThan(3.5));
+  });
+
+  testWidgets('MainPage hides Ofertas em Destaque and orders Lojas before Temporadas', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    UserLocationStore.locationNotifier.value = const UserLocationState();
+
+    await tester.pumpWidget(const MaterialApp(home: MainPage()));
+    await tester.pump();
+
+    expect(find.text('Ofertas em Destaque'), findsNothing);
+    expect(find.text('Temporadas especiais'), findsNothing);
+    expect(find.text('Lojas próximas de você'), findsOneWidget);
+    expect(find.text('Temporadas em destaque'), findsOneWidget);
+
+    final storesY = tester.getTopLeft(find.text('Lojas próximas de você')).dy;
+    final seasonsY = tester.getTopLeft(find.text('Temporadas em destaque')).dy;
+    expect(storesY, lessThan(seasonsY));
+  });
+
+  testWidgets('NearbyStoresCarousel recalculates store km and sorts by user CEP coordinates', (
+    WidgetTester tester,
+  ) async {
+    const santaMonicaLocation = UserLocationState(
+      postalCode: '44077-240',
+      city: 'Feira de Santana',
+      state: 'BA',
+      neighborhood: 'Santa Mônica',
+      latitude: -12.2518,
+      longitude: -38.9438,
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyStoresCarousel(
+            products: [],
+            city: 'Feira de Santana - BA',
+            userLocation: santaMonicaLocation,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Casa & Conforto (-12.2578, -38.9585) fica mais próxima de Santa Mônica do que Moda & Estilo (-12.2640, -38.9650)
+    final casaX = tester.getTopLeft(find.text('Casa & Conforto')).dx;
+    final modaX = tester.getTopLeft(find.text('Moda & Estilo')).dx;
+    expect(casaX, lessThan(modaX));
+    expect(find.textContaining(' km'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('Temporadas em destaque Ver todas opens list modal and fits cleanly above nav bar', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(414, 896);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    UserLocationStore.locationNotifier.value = const UserLocationState();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          extendBody: true,
+          body: const MainPage(),
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Container(
+              height: 68,
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final seasonsBottom = tester
+        .getBottomRight(find.byType(SeasonalCampaignsSection))
+        .dy;
+    final navBarTop = tester
+        .getTopLeft(find.byType(SafeArea).last)
+        .dy;
+    expect(seasonsBottom, lessThan(navBarTop));
+
+    // Verifica o espaçamento entre seções (20-24 px)
+    final nearbyTop = tester.getTopLeft(find.byType(NearbyStoresCarousel)).dy;
+    final seasonsTop = tester.getTopLeft(find.byType(SeasonalCampaignsSection)).dy;
+    final nearbyBottom = tester.getBottomRight(find.byType(NearbyStoresCarousel)).dy;
+    expect(nearbyTop, greaterThan(0));
+    expect(seasonsTop - nearbyBottom, inInclusiveRange(20.0, 26.0));
+
+    final seasonsHeaderY = tester
+        .getTopLeft(find.text('Temporadas em destaque'))
+        .dy;
+    final viewAllButtons = find.text('Ver todas');
+    expect(viewAllButtons, findsNWidgets(2));
+
+    final seasonViewAll = viewAllButtons.last;
+    expect(tester.getTopLeft(seasonViewAll).dy, closeTo(seasonsHeaderY, 24));
+
+    // Garante que os cards de Temporadas em destaque estão maiores (>= 164 px)
+    expect(
+      tester.getSize(find.byType(SeasonCard).first).height,
+      greaterThanOrEqualTo(164),
+    );
+
+    await tester.tap(seasonViewAll);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+    expect(find.textContaining('campanhas sazonais disponíveis'), findsOneWidget);
+    expect(find.text('Verão'), findsAtLeastNWidgets(2));
+  });
+
+  testWidgets('NearbyStoresCarousel displays customer star ratings and sorts best-rated when Top is toggled', (
+    WidgetTester tester,
+  ) async {
+    const santaMonicaLocation = UserLocationState(
+      postalCode: '44077-240',
+      city: 'Feira de Santana',
+      state: 'BA',
+      neighborhood: 'Santa Mônica',
+      latitude: -12.2518,
+      longitude: -38.9438,
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyStoresCarousel(
+            products: [],
+            city: 'Feira de Santana - BA',
+            userLocation: santaMonicaLocation,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Avaliações com estrelinha visíveis nos cards
+    expect(find.byIcon(Icons.star_rounded), findsAtLeastNWidgets(1));
+    expect(find.textContaining('4.9'), findsOneWidget);
+    expect(find.textContaining('4.8'), findsOneWidget);
+
+    // Por distância de Santa Mônica, Casa & Conforto (4.8) vem antes de Moda & Estilo (4.9)
+    expect(
+      tester.getTopLeft(find.text('Casa & Conforto')).dx,
+      lessThan(tester.getTopLeft(find.text('Moda & Estilo')).dx),
+    );
+
+    // Ao ativar o filtro de mais bem avaliadas ("Top"), Moda & Estilo (4.9 ★) assume a liderança
+    await tester.tap(find.text('Top').first);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getTopLeft(find.text('Moda & Estilo')).dx,
+      lessThan(tester.getTopLeft(find.text('Casa & Conforto')).dx),
+    );
+
+    // Submeter uma nova avaliação atualiza imediatamente a média da loja
+    const customStore = StoreProfile(
+      name: 'Loja Teste Estrela',
+      products: [],
+      neighborhood: 'Centro',
+      city: 'Feira de Santana',
+      distanceInKm: 0.5,
+      ownerUid: 'test-rating-uid',
+    );
+    final updated = await StoreReviewsStore.submitReview(
+      store: customStore,
+      stars: 5,
+      comment: 'Ótimo atendimento',
+    );
+    expect(updated.rating, 5.0);
+    expect(updated.reviewCount, 1);
+  });
+
+  testWidgets('NearbyStoresCarousel uses store profile photo instead of product image', (
+    WidgetTester tester,
+  ) async {
+    const storePhotoUrl = 'https://example.com/nike-store-profile.png';
+    const productPhotoUrl = 'https://example.com/nike-sneaker-product.png';
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyStoresCarousel(
+            products: [
+              Product(
+                id: 'p-nike-1',
+                ownerUid: 'nike-owner',
+                name: 'Tênis Runner',
+                store: 'Nike',
+                category: 'Esportes',
+                neighborhood: 'Centro',
+                distanceInKm: 0.9,
+                oldPrice: 'R\$ 499,90',
+                price: 'R\$ 399,90',
+                discount: 20,
+                city: 'Feira de Santana',
+                imageUrl: productPhotoUrl,
+                storeLogoUrl: storePhotoUrl,
+              ),
+              Product(
+                id: 'p-sem-logo',
+                ownerUid: 'sem-logo-owner',
+                name: 'Camisa Polo',
+                store: 'Alpha Modas',
+                category: 'Moda',
+                neighborhood: 'Centro',
+                distanceInKm: 1.5,
+                oldPrice: 'R\$ 129,90',
+                price: 'R\$ 99,90',
+                discount: 23,
+                city: 'Feira de Santana',
+                imageUrl: 'https://example.com/polo-product.png',
+                storeLogoUrl: '',
+              ),
+            ],
+            city: 'Feira de Santana - BA',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final networkImages = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((img) => img.image)
+        .whereType<NetworkImage>()
+        .map((ni) => ni.url)
+        .toList();
+
+    expect(networkImages, contains(storePhotoUrl));
+    expect(networkImages, isNot(contains(productPhotoUrl)));
+    expect(networkImages, isNot(contains('https://example.com/polo-product.png')));
+    // Loja sem foto ou logo exibe placeholder elegante com ícone de loja.
+    final alphaCard = find.ancestor(
+      of: find.text('Alpha Modas'),
+      matching: find.byType(InkWell),
+    );
+    expect(
+      find.descendant(
+        of: alphaCard,
+        matching: find.byType(StorePlaceholderVisual),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: alphaCard,
+        matching: find.byIcon(Icons.storefront_rounded),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  test('StoreImageClassifier differentiates company logos from storefront photos', () {
+    const w = 16;
+    const h = 16;
+
+    // 1. Imagem PNG com fundo transparente e marca central escura -> logo.
+    final transparentLogoBytes = Uint8List(w * h * 4);
+    for (var y = 4; y < 12; y++) {
+      for (var x = 4; x < 12; x++) {
+        final i = (y * w + x) * 4;
+        transparentLogoBytes[i] = 20;
+        transparentLogoBytes[i + 1] = 20;
+        transparentLogoBytes[i + 2] = 20;
+        transparentLogoBytes[i + 3] = 255;
+      }
+    }
+    final transparentResult = StoreImageClassifier.analyzeRgba(
+      transparentLogoBytes,
+      w,
+      h,
+    );
+    expect(transparentResult.kind, StoreVisualKind.logo);
+    expect(transparentResult.preferDarkBackdrop, isFalse);
+
+    // 2. Imagem opaca com fundo branco uniforme nas bordas -> logo com fundo branco.
+    final whiteBackdropLogoBytes = Uint8List(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final i = (y * w + x) * 4;
+        final isCenterMark = x >= 4 && x < 12 && y >= 4 && y < 12;
+        whiteBackdropLogoBytes[i] = isCenterMark ? 12 : 255;
+        whiteBackdropLogoBytes[i + 1] = isCenterMark ? 24 : 255;
+        whiteBackdropLogoBytes[i + 2] = isCenterMark ? 28 : 255;
+        whiteBackdropLogoBytes[i + 3] = 255;
+      }
+    }
+    final whiteResult = StoreImageClassifier.analyzeRgba(
+      whiteBackdropLogoBytes,
+      w,
+      h,
+    );
+    expect(whiteResult.kind, StoreVisualKind.logo);
+    expect(whiteResult.backdropColor, Colors.white);
+
+    // 3. Fotografia natural com bordas variadas e riqueza cromática -> photo.
+    final photoBytes = Uint8List(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final i = (y * w + x) * 4;
+        photoBytes[i] = (x * 16 + y * 5) % 256;
+        photoBytes[i + 1] = (y * 17 + x * 3) % 256;
+        photoBytes[i + 2] = (x * 11 + y * 13 + 40) % 256;
+        photoBytes[i + 3] = 255;
+      }
+    }
+    final photoResult = StoreImageClassifier.analyzeRgba(photoBytes, w, h);
+    expect(photoResult.kind, StoreVisualKind.photo);
+  });
+
+  testWidgets('NearbyStoresCarousel renders logos centered with contain and storefront photos with cover', (
+    WidgetTester tester,
+  ) async {
+    const nikeLogoUrl = 'https://example.com/nike-logo.png';
+    const facadePhotoUrl = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8';
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyStoresCarousel(
+            products: [
+              Product(
+                id: 'p-logo',
+                ownerUid: 'owner-nike',
+                name: 'Tênis Runner',
+                store: 'Nike',
+                category: 'Esportes',
+                neighborhood: 'Centro',
+                distanceInKm: 0.9,
+                oldPrice: 'R\$ 499,90',
+                price: 'R\$ 399,90',
+                discount: 20,
+                city: 'Feira de Santana',
+                storeLogoUrl: nikeLogoUrl,
+              ),
+              Product(
+                id: 'p-cover',
+                ownerUid: 'owner-boutique',
+                name: 'Jaqueta Jeans',
+                store: 'Boutique Centro',
+                category: 'Moda',
+                neighborhood: 'Centro',
+                distanceInKm: 1.4,
+                oldPrice: 'R\$ 229,90',
+                price: 'R\$ 179,90',
+                discount: 21,
+                city: 'Feira de Santana',
+                storeLogoUrl: 'https://example.com/boutique-logo.png',
+                storeCoverPhotoUrl: facadePhotoUrl,
+              ),
+            ],
+            city: 'Feira de Santana - BA',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
+    final logoImage = images.firstWhere(
+      (img) => (img.image as NetworkImage).url == nikeLogoUrl,
+    );
+    final coverImage = images.firstWhere(
+      (img) => (img.image as NetworkImage).url == facadePhotoUrl,
+    );
+
+    // Logo usa BoxFit.contain em área centralizada limitada, e fachada usa BoxFit.cover.
+    expect(logoImage.fit, BoxFit.contain);
+    expect(coverImage.fit, BoxFit.cover);
+  });
+
+  testWidgets('NearbyStoresCarousel fills width for single store and peeks next store when scrollable', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // 1. Apenas uma loja -> ocupa toda a largura disponível eliminando espaço vazio à direita.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyStoresCarousel(
+            products: [
+              Product(
+                id: 'single-1',
+                ownerUid: 'single-owner',
+                name: 'Tênis',
+                store: 'Loja Única',
+                category: 'Esportes',
+                neighborhood: 'Centro',
+                distanceInKm: 0.9,
+                oldPrice: 'R\$ 299,90',
+                price: 'R\$ 249,90',
+                discount: 17,
+                city: 'Feira de Santana',
+              ),
+            ],
+            city: 'Feira de Santana - BA',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final singleCard = find.ancestor(
+      of: find.text('Loja Única'),
+      matching: find.byType(InkWell),
+    ).first;
+    expect(tester.getSize(singleCard).width, greaterThanOrEqualTo(340));
+
+    // 2. Várias lojas -> exibe uma loja inteira e parte da próxima no carrossel horizontal.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NearbyStoresCarousel(
+            products: [],
+            city: 'Feira de Santana - BA',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final firstCard = find.ancestor(
+      of: find.text('Moda & Estilo'),
+      matching: find.byType(InkWell),
+    ).first;
+    final secondCard = find.ancestor(
+      of: find.text('Eletrônicos FSA'),
+      matching: find.byType(InkWell),
+    ).first;
+    expect(tester.getSize(firstCard).width, inInclusiveRange(200.0, 232.0));
+    expect(tester.getTopLeft(secondCard).dx, lessThan(390.0));
+    expect(tester.getBottomRight(secondCard).dx, greaterThan(390.0));
+  });
+
+  testWidgets('HomePage and MainPage adapt across iPhone XR, recent iPhones, and Samsung Galaxy without covering scrolled content', (
+    WidgetTester tester,
+  ) async {
+    const viewports = <Size>[
+      Size(414, 896), // iPhone XR / 11
+      Size(390, 844), // iPhone 14 / 15 / 16
+      Size(430, 932), // iPhone Pro Max
+      Size(360, 800), // Samsung Galaxy compact
+      Size(412, 915), // Samsung Galaxy S series
+    ];
+
+    UserLocationStore.locationNotifier.value = const UserLocationState();
+
+    for (final viewport in viewports) {
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1;
+
+      await tester.pumpWidget(const MaterialApp(home: HomePage()));
+      await tester.pump();
+
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Unexpected layout error on $viewport',
+      );
+
+      final homeScaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(homeScaffold.extendBody, isFalse);
+
+      // O corpo visível do HomePage termina acima da barra de navegação flutuante.
+      final mainPageRect = tester.getRect(find.byType(MainPage));
+      final navBarRect = tester.getRect(find.byType(NavigationBar));
+      expect(mainPageRect.bottom, lessThanOrEqualTo(navBarRect.top));
+
+      // Banner hero permite até 3 linhas de descrição sem cortes prematuros.
+      final natalCard = find.byType(CampaignHeroBannerCard);
+      expect(natalCard, findsOneWidget);
+    }
+
+    // Verifica descrição completa do banner de Natal sem corte de 2 linhas.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 390,
+            child: CampaignHeroBannerCard(
+              campaign: PrebuiltSeasonalCampaigns.natal,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final descText = tester.widget<Text>(
+      find.text(PrebuiltSeasonalCampaigns.natal.description),
+    );
+    expect(descText.maxLines, greaterThanOrEqualTo(3));
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+}
+
+class _FakeCepHttpClient extends http.BaseClient {
+  _FakeCepHttpClient(this.body);
+
+  final String body;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(body)),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  }
 }
 
 class _FakeAuthGateway implements AuthGateway {

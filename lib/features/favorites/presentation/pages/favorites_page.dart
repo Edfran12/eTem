@@ -128,9 +128,11 @@ class FavoritesPage extends StatelessWidget {
                     ),
                     Expanded(
                       child: GridView.builder(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          8,
+                          16,
+                          MediaQuery.paddingOf(context).bottom + 24,
                         ),
                         gridDelegate:
                             const SliverGridDelegateWithMaxCrossAxisExtent(

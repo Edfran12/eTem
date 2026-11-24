@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -7,14 +9,18 @@ import '../../../campaigns/domain/entities/campaign.dart';
 import '../../../campaigns/presentation/pages/campaign_page.dart';
 import '../../../campaigns/presentation/widgets/campaign_hero_banner.dart';
 import '../../../campaigns/presentation/widgets/seasonal_campaigns_section.dart';
+import '../../../profile/data/repositories/store_reviews_store.dart';
+import '../../../profile/domain/entities/store_account_profile.dart';
+import '../../data/services/cep_location_service.dart';
 import '../../domain/entities/product.dart';
+import '../../domain/entities/store_profile.dart';
 import '../../../profile/data/repositories/store_repository.dart';
-import 'product_detail_page.dart';
+import 'store_profile_page.dart';
 import '../widgets/etem_drawer.dart';
 import '../widgets/etem_top_bar.dart';
-import '../widgets/featured_offers_section.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/nearby_stores_carousel.dart';
+import '../widgets/store_card_visual.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({
@@ -40,121 +46,99 @@ class _MainPageState extends State<MainPage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _nearbyStoresKey = GlobalKey();
-  final GlobalKey _featuredOffersKey = GlobalKey();
   final PageController _heroPageController = PageController();
-  final _cityController = TextEditingController(text: 'Feira de Santana - BA');
-  final _postalCodeController = TextEditingController();
+  late final TextEditingController _cityController;
+  late final TextEditingController _postalCodeController;
+
+  static const _heroAutoPlayInterval = Duration(seconds: 4);
 
   int _heroPage = 0;
+  Timer? _heroAutoPlayTimer;
   Stream<List<Product>>? _publishedProductsStream;
+  Stream<Map<String, StoreAccountProfile>>? _storeProfilesStream;
 
   @override
   void initState() {
     super.initState();
+    final initialLoc = UserLocationStore.locationNotifier.value;
+    _cityController = TextEditingController(
+      text: initialLoc.city.isEmpty
+          ? 'Feira de Santana - BA'
+          : (initialLoc.state.isEmpty
+                ? initialLoc.city
+                : '${initialLoc.city} - ${initialLoc.state}'),
+    );
+    _postalCodeController = TextEditingController(text: initialLoc.formattedCep);
+    UserLocationStore.locationNotifier.addListener(_onUserLocationChanged);
     if (widget.loadPublishedPromos) {
-      _publishedProductsStream = StoreRepository().watchPublishedProducts();
+      final repo = StoreRepository();
+      _publishedProductsStream = repo.watchPublishedProducts();
+      _storeProfilesStream = repo.watchStoreProfiles();
+    }
+    CampaignsStore.campaignsNotifier.addListener(_onCampaignsChanged);
+    _scheduleHeroAutoPlay();
+  }
+
+  void _onUserLocationChanged() {
+    if (!mounted) return;
+    final loc = UserLocationStore.locationNotifier.value;
+    final cityText = loc.allCities
+        ? 'Todas as cidades'
+        : (loc.state.isEmpty ? loc.city : '${loc.city} - ${loc.state}');
+    if (_cityController.text != cityText) {
+      _cityController.text = cityText;
+    }
+    if (_postalCodeController.text != loc.formattedCep) {
+      _postalCodeController.text = loc.formattedCep;
     }
   }
 
-  void _openLocationRadiusPicker() {
-    final options = [
-      'Feira de Santana - BA',
-      'Centro • 2 km',
-      'Centro • 5 km',
-      'Toda a cidade',
-    ];
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Raio de busca local',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkTeal,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Mostrando lojas e preços próximos a você',
-                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 16),
-              ...options.map(
-                (opt) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.location_on_rounded,
-                    color: _cityController.text == opt
-                        ? AppColors.primaryGreen
-                        : AppColors.textMuted,
-                  ),
-                  title: Text(
-                    opt,
-                    style: TextStyle(
-                      fontWeight: _cityController.text == opt
-                          ? FontWeight.w800
-                          : FontWeight.w600,
-                      color: AppColors.darkTeal,
-                    ),
-                  ),
-                  trailing: _cityController.text == opt
-                      ? const Icon(
-                          Icons.check_circle_rounded,
-                          color: AppColors.primaryGreen,
-                        )
-                      : null,
-                  onTap: () {
-                    setState(() => _cityController.text = opt);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _openAdvancedLocationFilters();
-                  },
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: const Text('Filtro detalhado por cidade/CEP'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.darkTeal,
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+  List<Campaign> _activeHeroSlides([List<Campaign>? source]) {
+    final campaigns = source ?? CampaignsStore.campaignsNotifier.value;
+    final active = campaigns.where((c) => c.isActive).toList()
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    return active.isEmpty
+        ? [PrebuiltSeasonalCampaigns.conscienciaNegra]
+        : active;
+  }
+
+  void _onCampaignsChanged() {
+    if (!mounted) return;
+    final slides = _activeHeroSlides();
+    if (_heroPage >= slides.length) {
+      _heroPage = 0;
+      if (_heroPageController.hasClients) {
+        _heroPageController.animateToPage(
+          0,
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeInOutCubic,
         );
-      },
-    );
+      }
+    }
+    _scheduleHeroAutoPlay();
+  }
+
+  void _scheduleHeroAutoPlay() {
+    _heroAutoPlayTimer?.cancel();
+    final slides = _activeHeroSlides();
+    if (slides.length < 2) return;
+
+    _heroAutoPlayTimer = Timer(_heroAutoPlayInterval, () {
+      if (!mounted || !_heroPageController.hasClients) return;
+      final currentSlides = _activeHeroSlides();
+      if (currentSlides.length < 2) return;
+
+      final isLastSlide = _heroPage >= currentSlides.length - 1;
+      final nextPage = isLastSlide ? 0 : _heroPage + 1;
+
+      _heroPageController.animateToPage(
+        nextPage,
+        duration: isLastSlide
+            ? const Duration(milliseconds: 900)
+            : const Duration(milliseconds: 520),
+        curve: Curves.easeInOutCubic,
+      );
+    });
   }
 
   Future<void> _openAdvancedLocationFilters() async {
@@ -164,6 +148,332 @@ class _MainPageState extends State<MainPage> {
       postalCodeController: _postalCodeController,
     );
     if (mounted) setState(() {});
+  }
+
+  void _openNearbyStoresSheet(
+    List<StoreProfile> stores,
+    UserLocationState location,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF092427) : Colors.white;
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final mutedColor = isDark
+        ? const Color(0xFF9BB8B8)
+        : const Color(0xFF64748B);
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+    final borderColor = isDark
+        ? const Color(0xFF174549)
+        : const Color(0xFFE5E7EB);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) {
+        var sortByTopRated = false;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final sortedStores = List<StoreProfile>.from(stores)
+              ..sort((a, b) {
+                if (sortByTopRated) {
+                  final ratingCmp = b.rating.compareTo(a.rating);
+                  if (ratingCmp != 0) return ratingCmp;
+                  final countCmp = b.reviewCount.compareTo(a.reviewCount);
+                  if (countCmp != 0) return countCmp;
+                }
+                if (a.hasDistance != b.hasDistance) {
+                  return a.hasDistance ? -1 : 1;
+                }
+                return a.distanceInKm.compareTo(b.distanceInKm);
+              });
+
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.62,
+              maxChildSize: 0.9,
+              minChildSize: 0.4,
+              builder: (ctx, scrollController) => Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: borderColor,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Lojas próximas de você',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: titleColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                location.hasCep
+                                    ? 'Ordenadas por distância do CEP ${location.formattedCep}'
+                                    : 'Referência: ${location.topBarLabel}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: mutedColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _openAdvancedLocationFilters();
+                          },
+                          icon: Icon(
+                            Icons.pin_drop_outlined,
+                            size: 16,
+                            color: accentGreen,
+                          ),
+                          label: Text(
+                            location.hasCep ? 'Alterar CEP' : 'Usar CEP',
+                            style: TextStyle(
+                              color: accentGreen,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Mais próximas'),
+                          selected: !sortByTopRated,
+                          onSelected: (_) =>
+                              setSheetState(() => sortByTopRated = false),
+                          selectedColor: accentGreen,
+                          backgroundColor: isDark
+                              ? const Color(0xFF0E3437)
+                              : const Color(0xFFF4F8F6),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: !sortByTopRated ? Colors.white : titleColor,
+                          ),
+                        ),
+                        ChoiceChip(
+                          avatar: Icon(
+                            Icons.star_rounded,
+                            size: 15,
+                            color: sortByTopRated
+                                ? Colors.white
+                                : const Color(0xFFF59E0B),
+                          ),
+                          label: const Text('Mais bem avaliadas'),
+                          selected: sortByTopRated,
+                          onSelected: (_) =>
+                              setSheetState(() => sortByTopRated = true),
+                          selectedColor: const Color(0xFFF59E0B),
+                          backgroundColor: isDark
+                              ? const Color(0xFF0E3437)
+                              : const Color(0xFFF4F8F6),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: sortByTopRated ? Colors.white : titleColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (sortedStores.isEmpty)
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            'Nenhuma loja encontrada nessa localização.',
+                            style: TextStyle(
+                              color: mutedColor,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: ListView.separated(
+                          controller: scrollController,
+                          itemCount: sortedStores.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final store = sortedStores[index];
+                            final summary = StoreReviewsStore.summaryFor(store);
+                            return Material(
+                              color: isDark
+                                  ? const Color(0xFF0E3437)
+                                  : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(16),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  Navigator.of(this.context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          StoreProfilePage(store: store),
+                                    ),
+                                  );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Row(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: SizedBox(
+                                          width: 62,
+                                          height: 62,
+                                          child: StoreCardVisual(
+                                            store: store,
+                                            compact: true,
+                                            placeholderIconSize: 22,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    store.name,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 14.5,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: titleColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Icon(
+                                                  summary.reviewCount > 0
+                                                      ? Icons.star_rounded
+                                                      : Icons
+                                                            .star_outline_rounded,
+                                                  size: 13.5,
+                                                  color: const Color(
+                                                    0xFFF59E0B,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 2),
+                                                Text(
+                                                  summary.reviewCount > 0
+                                                      ? '${summary.rating.toStringAsFixed(1)} (${summary.reviewCount})'
+                                                      : 'Nova',
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color:
+                                                        summary.reviewCount > 0
+                                                        ? titleColor
+                                                        : mutedColor,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              [
+                                                if (store
+                                                    .neighborhood
+                                                    .isNotEmpty)
+                                                  store.neighborhood,
+                                                if (store.city.isNotEmpty)
+                                                  store.city,
+                                              ].join(' • '),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: mutedColor,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.location_on_rounded,
+                                                  size: 13,
+                                                  color: accentGreen,
+                                                ),
+                                                const SizedBox(width: 3),
+                                                Expanded(
+                                                  child: Text(
+                                                    store.hasDistance
+                                                        ? '${store.distanceInKm.toStringAsFixed(1)} km até a loja'
+                                                        : 'Localização aproximada',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: accentGreen,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: mutedColor,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _scrollToSection(GlobalKey key) {
@@ -177,86 +487,88 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  Widget _buildNearbyStoresSection() {
+  Widget _buildNearbyStoresSection(UserLocationState userLocation) {
     final stream = _publishedProductsStream;
-    if (stream == null) return _buildNearbyStoresCarousel(const []);
+    if (stream == null) {
+      return KeyedSubtree(
+        key: _nearbyStoresKey,
+        child: _buildNearbyStoresCarousel(const [], userLocation),
+      );
+    }
 
-    return StreamBuilder<List<Product>>(
-      key: _nearbyStoresKey,
-      stream: stream,
-      builder: (context, snapshot) {
-        final products = snapshot.hasData
-            ? _productsInSelectedRegion(snapshot.data!)
-            : const <Product>[];
-        return _buildNearbyStoresCarousel(products);
+    return StreamBuilder<Map<String, StoreAccountProfile>>(
+      stream: _storeProfilesStream,
+      builder: (context, profilesSnapshot) {
+        final profilesByOwner = profilesSnapshot.data ?? const {};
+        return StreamBuilder<List<Product>>(
+          key: _nearbyStoresKey,
+          stream: stream,
+          builder: (context, snapshot) {
+            final products = snapshot.hasData
+                ? snapshot.data!
+                      .where((p) => p.ownerUid.trim().isNotEmpty)
+                      .map((p) {
+                        final profile = profilesByOwner[p.ownerUid];
+                        if (profile == null) return p;
+                        return p.copyWith(
+                          store: profile.name.trim().isNotEmpty
+                              ? profile.name.trim()
+                              : p.store,
+                          neighborhood: profile.neighborhood.trim().isNotEmpty
+                              ? profile.neighborhood.trim()
+                              : p.neighborhood,
+                          city: profile.city.trim().isNotEmpty
+                              ? profile.city.trim()
+                              : p.city,
+                          storeLogoUrl: profile.logoUrl.trim().isNotEmpty
+                              ? profile.logoUrl.trim()
+                              : p.storeLogoUrl,
+                          storeCoverPhotoUrl:
+                              profile.coverPhotoUrl.trim().isNotEmpty
+                              ? profile.coverPhotoUrl.trim()
+                              : p.storeCoverPhotoUrl,
+                          storeImageKind:
+                              profile.imageKind.trim().isNotEmpty &&
+                                  profile.imageKind != 'auto'
+                              ? profile.imageKind
+                              : p.storeImageKind,
+                          storePostalCode: profile.postalCode.trim().isNotEmpty
+                              ? profile.postalCode.trim()
+                              : p.storePostalCode,
+                          storeLatitude: profile.latitude ?? p.storeLatitude,
+                          storeLongitude: profile.longitude ?? p.storeLongitude,
+                          storeRating: profile.reviewCount > p.storeReviewCount
+                              ? profile.rating
+                              : p.storeRating,
+                          storeReviewCount:
+                              profile.reviewCount > p.storeReviewCount
+                              ? profile.reviewCount
+                              : p.storeReviewCount,
+                          storePrimaryColorValue: profile.primaryColorValue,
+                          storeSecondaryColorValue: profile.secondaryColorValue,
+                        );
+                      })
+                      .toList()
+                : const <Product>[];
+            return _buildNearbyStoresCarousel(products, userLocation);
+          },
+        );
       },
     );
   }
 
-  NearbyStoresCarousel _buildNearbyStoresCarousel(List<Product> products) =>
-      NearbyStoresCarousel(
-        products: products,
-        city: _cityController.text,
-        onMapTap: _openAdvancedLocationFilters,
-      );
-
-  Widget _buildFeaturedOffersSection() {
-    final stream = _publishedProductsStream;
-    if (stream == null) {
-      return FeaturedOffersSection(
-        products: const [],
-        onTapProduct: _onProductTapped,
-        onTapViewAll: widget.onNavigateToSearch,
-      );
-    }
-
-    return StreamBuilder<List<Product>>(
-      stream: stream,
-      builder: (context, snapshot) => FeaturedOffersSection(
-        products: snapshot.hasData
-            ? _productsInSelectedRegion(snapshot.data!)
-            : const [],
-        onTapProduct: _onProductTapped,
-        onTapViewAll: widget.onNavigateToSearch,
-      ),
-    );
-  }
-
-  List<Product> _productsInSelectedRegion(Iterable<Product> products) {
-    final selection = _cityController.text.trim().toLowerCase();
-    if (selection.isEmpty || selection.contains('toda')) {
-      return products
-          .where((product) => product.ownerUid.trim().isNotEmpty)
-          .toList();
-    }
-
-    final region = selection.split('•').first.trim();
-    final cityOrNeighborhood = region.split(' - ').first.trim();
-    final radiusMatch = RegExp(r'(\d+(?:[.,]\d+)?)\s*km').firstMatch(selection);
-    final radius = radiusMatch == null
-        ? null
-        : double.tryParse(radiusMatch.group(1)!.replaceAll(',', '.'));
-
-    return products.where((product) {
-      if (product.ownerUid.trim().isEmpty) return false;
-      final city = product.city.trim().toLowerCase();
-      final neighborhood = product.neighborhood.trim().toLowerCase();
-      final matchesRegion =
-          city.contains(cityOrNeighborhood) ||
-          cityOrNeighborhood.contains(city) ||
-          neighborhood.contains(cityOrNeighborhood);
-      final matchesRadius =
-          radius == null ||
-          (product.hasDistance && product.distanceInKm <= radius);
-      return matchesRegion && matchesRadius;
-    }).toList();
-  }
-
-  void _onProductTapped(Product product) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ProductDetailPage(product: product)),
-    );
-  }
+  NearbyStoresCarousel _buildNearbyStoresCarousel(
+    List<Product> products,
+    UserLocationState userLocation,
+  ) => NearbyStoresCarousel(
+    products: products,
+    city: _cityController.text,
+    userLocation: userLocation,
+    onMapTap: _openAdvancedLocationFilters,
+    onViewAllStoresTap: (stores) =>
+        _openNearbyStoresSheet(stores, userLocation),
+    onResetLocation: _openAdvancedLocationFilters,
+  );
 
   void _openCampaignPage(Campaign campaign) {
     Navigator.of(context).push(
@@ -279,6 +591,9 @@ class _MainPageState extends State<MainPage> {
 
   @override
   void dispose() {
+    _heroAutoPlayTimer?.cancel();
+    UserLocationStore.locationNotifier.removeListener(_onUserLocationChanged);
+    CampaignsStore.campaignsNotifier.removeListener(_onCampaignsChanged);
     _scrollController.dispose();
     _heroPageController.dispose();
     _cityController.dispose();
@@ -346,353 +661,341 @@ class _MainPageState extends State<MainPage> {
           );
         },
       ),
-      body: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          padding: const EdgeInsets.only(bottom: 96),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      body: ValueListenableBuilder<UserLocationState>(
+        valueListenable: UserLocationStore.locationNotifier,
+        builder: (context, userLocation, _) {
+          return Stack(
             children: [
-              // 1. Top Bar com Hambúrguer, Logo eT eTem, Localização e Carrinho com Badge
-              EtemTopBar(
-                onOpenMenu: _openSideMenu,
-                locationLabel: _cityController.text.isEmpty
-                    ? 'Feira de Santana - BA'
-                    : _cityController.text,
-                onSelectLocation: _openLocationRadiusPicker,
-                compareCount: 0,
-                cartCount: 0,
-                onTapCompare: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text(
-                        'Adicione produtos para comparar preços.',
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      backgroundColor: AppColors.darkTeal,
-                    ),
-                  );
-                },
-                onTapCart: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('Seu carrinho ainda está vazio.'),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      backgroundColor: AppColors.darkTeal,
-                    ),
-                  );
-                },
+              // Efeito verde orgânico suave na lateral do topo à direita (igual à referência)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _HomeTopRightGlowPainter(isDark: isDark),
+                  ),
+                ),
               ),
+              SafeArea(
+                bottom: false,
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom + 24,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1. Cabeçalho com logo, localização por CEP/cidade, tema e carrinho
+                      EtemTopBar(
+                        onOpenMenu: _openSideMenu,
+                        locationLabel: userLocation.topBarLabel,
+                        onSelectLocation: _openAdvancedLocationFilters,
+                        compareCount: 0,
+                        cartCount: 0,
+                        onTapCompare: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'Adicione produtos para comparar preços.',
+                              ),
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              backgroundColor: AppColors.darkTeal,
+                            ),
+                          );
+                        },
+                        onTapCart: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'Seu carrinho ainda está vazio.',
+                              ),
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              backgroundColor: AppColors.darkTeal,
+                            ),
+                          );
+                        },
+                      ),
 
-              const SizedBox(height: 10),
+                      const SizedBox(height: 4),
 
-              // Busca e filtros em linha, como ponto principal de descoberta.
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Material(
-                        color: isDark
-                            ? const Color(0xFF0C2E31)
-                            : const Color(0xFFF4F8F6),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                          side: BorderSide(
-                            color: isDark
-                                ? const Color(0xFF1A474B)
-                                : const Color(0xFFDCECE5),
-                          ),
-                        ),
-                        child: InkWell(
-                          onTap: widget.onNavigateToSearch,
-                          borderRadius: BorderRadius.circular(30),
-                          child: SizedBox(
-                            height: 54,
-                            child: Row(
-                              children: [
-                                const SizedBox(width: 17),
-                                Icon(
-                                  Icons.search_rounded,
-                                  color: isDark
-                                      ? const Color(0xFF00E699)
-                                      : AppColors.primaryGreen,
-                                  size: 24,
+                      // 2. Barra de pesquisa e botão de filtros de localização / CEP
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Material(
+                                color: isDark
+                                    ? const Color(0xFF0C2E31)
+                                    : const Color(0xFFF4F8F6),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(28),
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF1A474B)
+                                        : const Color(0xFFE0ECE7),
+                                  ),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Buscar produtos, lojas ou categorias...',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: isDark
-                                          ? const Color(0xFF9BB8B8)
-                                          : const Color(0xFF64748B),
-                                      fontWeight: FontWeight.w500,
+                                child: InkWell(
+                                  onTap: widget.onNavigateToSearch,
+                                  borderRadius: BorderRadius.circular(28),
+                                  child: SizedBox(
+                                    height: 46,
+                                    child: Row(
+                                      children: [
+                                        const SizedBox(width: 15),
+                                        Icon(
+                                          Icons.search_rounded,
+                                          color: isDark
+                                              ? const Color(0xFF00E699)
+                                              : AppColors.primaryGreen,
+                                          size: 22,
+                                        ),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                          child: Text(
+                                            'Buscar produtos, lojas ou categorias...',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              color: isDark
+                                                  ? const Color(0xFF9BB8B8)
+                                                  : const Color(0xFF64748B),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 14),
-                              ],
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            Material(
+                              color: isDark
+                                  ? const Color(0xFF0F383B)
+                                  : const Color(0xFFE8F7F0),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF1B4E52)
+                                      : const Color(0xFFD2EFE2),
+                                ),
+                              ),
+                              child: InkWell(
+                                onTap: _openAdvancedLocationFilters,
+                                borderRadius: BorderRadius.circular(16),
+                                child: SizedBox(
+                                  width: 46,
+                                  height: 46,
+                                  child: Icon(
+                                    Icons.tune_rounded,
+                                    color: isDark
+                                        ? const Color(0xFF00E699)
+                                        : const Color(0xFF07845E),
+                                    size: 22.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Material(
-                      color: isDark
-                          ? const Color(0xFF0F383B)
-                          : const Color(0xFFE6F7F0),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(
-                          color: isDark
-                              ? const Color(0xFF1B4E52)
-                              : const Color(0xFFCDEEE0),
-                        ),
+
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).width < 360
+                            ? 10
+                            : 12,
                       ),
-                      child: InkWell(
-                        onTap: _openAdvancedLocationFilters,
-                        borderRadius: BorderRadius.circular(20),
-                        child: SizedBox(
-                          width: 54,
-                          height: 54,
-                          child: Icon(
-                            Icons.tune_rounded,
-                            color: isDark
-                                ? const Color(0xFF00E699)
-                                : const Color(0xFF07845E),
-                            size: 26,
-                          ),
-                        ),
+
+                      // 3. Banner promocional principal, 4. Lojas próximas, 5. Temporadas em destaque.
+                      ValueListenableBuilder<List<Campaign>>(
+                        valueListenable: CampaignsStore.campaignsNotifier,
+                        builder: (context, campaigns, _) {
+                          final slides = _activeHeroSlides(campaigns);
+                          if (_heroPage >= slides.length) _heroPage = 0;
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final availableWidth = constraints.maxWidth;
+                                  const horizontalMargin = 16.0;
+                                  final bannerWidth =
+                                      (availableWidth - (horizontalMargin * 2))
+                                          .clamp(0.0, availableWidth)
+                                          .toDouble();
+                                  final bannerHeight = campaignHeroBannerHeight(
+                                    context,
+                                    availableWidth: bannerWidth,
+                                  );
+
+                                  return SizedBox(
+                                    height: bannerHeight,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: horizontalMargin,
+                                      ),
+                                      child: PageView.builder(
+                                        controller: _heroPageController,
+                                        itemCount: slides.length,
+                                        physics: const BouncingScrollPhysics(),
+                                        onPageChanged: (index) {
+                                          setState(() => _heroPage = index);
+                                          _scheduleHeroAutoPlay();
+                                        },
+                                        itemBuilder: (context, index) {
+                                          final campaign = slides[index];
+                                          return AnimatedBuilder(
+                                            animation: _heroPageController,
+                                            builder: (context, child) {
+                                              double delta = 0;
+                                              if (_heroPageController
+                                                      .hasClients &&
+                                                  _heroPageController
+                                                      .position
+                                                      .haveDimensions) {
+                                                final page =
+                                                    _heroPageController.page ??
+                                                    _heroPage.toDouble();
+                                                delta = (page - index)
+                                                    .abs()
+                                                    .clamp(0.0, 1.0);
+                                              }
+                                              final scale =
+                                                  1.0 - (delta * 0.025);
+                                              final opacity =
+                                                  1.0 - (delta * 0.12);
+                                              return Opacity(
+                                                opacity: opacity,
+                                                child: Transform.scale(
+                                                  scale: scale,
+                                                  child: child,
+                                                ),
+                                              );
+                                            },
+                                            child: CampaignHeroBannerCard(
+                                              campaign: campaign,
+                                              pageCount: slides.length,
+                                              pageIndex: index,
+                                              onTapExplore: () =>
+                                                  _openCampaignPage(campaign),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+
+                              const SizedBox(height: 20),
+
+                              // 4. Lojas próximas de você (com distância em km baseada no CEP)
+                              _buildNearbyStoresSection(userLocation),
+
+                              SizedBox(
+                                height: MediaQuery.sizeOf(context).width < 360
+                                    ? 20
+                                    : 22,
+                              ),
+
+                              // 5. Temporadas em destaque (2 cards lado a lado)
+                              SeasonalCampaignsSection(
+                                showAdminManageButton: false,
+                                seasonalOnly: true,
+                                compactHomeCards: true,
+                                showPageIndicators: false,
+                                onTapCampaign: _openCampaignPage,
+                              ),
+                            ],
+                          );
+                        },
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-
-              SizedBox(
-                height: MediaQuery.sizeOf(context).width < 360 ? 12 : 16,
-              ),
-
-              _HomeQuickActions(
-                onNearbyStores: () => _scrollToSection(_nearbyStoresKey),
-                onComparePrices: () => _scrollToSection(_featuredOffersKey),
-                onSpecialOffers: () {
-                  if (widget.onNavigateToOffers != null) {
-                    widget.onNavigateToOffers!();
-                  } else {
-                    _scrollToSection(_featuredOffersKey);
-                  }
-                },
-                onCategories: widget.onNavigateToSearch,
-                onFavorites: widget.onNavigateToFavorites,
-              ),
-
-              SizedBox(
-                height: MediaQuery.sizeOf(context).width < 360 ? 12 : 18,
-              ),
-
-              // Campanhas em destaque em carrossel horizontal.
-              ValueListenableBuilder<List<Campaign>>(
-                valueListenable: CampaignsStore.campaignsNotifier,
-                builder: (context, campaigns, _) {
-                  final active = campaigns.where((c) => c.isActive).toList()
-                    ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-                  final slides = active.isEmpty
-                      ? [PrebuiltSeasonalCampaigns.conscienciaNegra]
-                      : active;
-                  if (_heroPage >= slides.length) _heroPage = 0;
-
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      final availableWidth = constraints.maxWidth;
-                      final bannerWidth = (availableWidth - 32)
-                          .clamp(0.0, availableWidth)
-                          .toDouble();
-                      final bannerHeight = campaignHeroBannerHeight(
-                        context,
-                        availableWidth: bannerWidth,
-                      );
-
-                      return SizedBox(
-                        height: bannerHeight,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: PageView.builder(
-                            controller: _heroPageController,
-                            itemCount: slides.length,
-                            onPageChanged: (index) =>
-                                setState(() => _heroPage = index),
-                            itemBuilder: (context, index) {
-                              final campaign = slides[index];
-                              return CampaignHeroBannerCard(
-                                campaign: campaign,
-                                pageCount: slides.length,
-                                pageIndex: index,
-                                onTapExplore: () => _openCampaignPage(campaign),
-                              );
-                            },
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-
-              SizedBox(
-                height: MediaQuery.sizeOf(context).width < 360 ? 14 : 20,
-              ),
-
-              // Temporadas sazonais editáveis.
-              SeasonalCampaignsSection(
-                showAdminManageButton: false,
-                onTapCampaign: _openCampaignPage,
-                onTapViewAll: () =>
-                    _openCampaignPage(PrebuiltSeasonalCampaigns.verao),
-              ),
-
-              SizedBox(
-                height: MediaQuery.sizeOf(context).width < 360 ? 14 : 20,
-              ),
-
-              _buildNearbyStoresSection(),
-
-              const SizedBox(height: 22),
-
-              // Mantém a descoberta de produtos e a comparação de ofertas.
-              KeyedSubtree(
-                key: _featuredOffersKey,
-                child: _buildFeaturedOffersSection(),
-              ),
-
-              const SizedBox(height: 24),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-class _HomeQuickActions extends StatelessWidget {
-  const _HomeQuickActions({
-    required this.onNearbyStores,
-    required this.onComparePrices,
-    required this.onSpecialOffers,
-    required this.onCategories,
-    required this.onFavorites,
-  });
+class _HomeTopRightGlowPainter extends CustomPainter {
+  const _HomeTopRightGlowPainter({required this.isDark});
 
-  final VoidCallback onNearbyStores;
-  final VoidCallback onComparePrices;
-  final VoidCallback? onSpecialOffers;
-  final VoidCallback? onCategories;
-  final VoidCallback? onFavorites;
-
-  static const _items = [
-    (Icons.location_on_rounded, 'Lojas\npróximas'),
-    (Icons.sell_outlined, 'Comparar\npreços'),
-    (Icons.workspace_premium_rounded, 'Ofertas\nespeciais'),
-    (Icons.storefront_rounded, 'Categorias'),
-    (Icons.favorite_border_rounded, 'Favoritos'),
-  ];
+  final bool isDark;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isCompact = MediaQuery.sizeOf(context).width < 360;
-    final tileHeight = isCompact ? 78.0 : 98.0;
-    final iconSize = isCompact ? 35.0 : 42.0;
+  void paint(Canvas canvas, Size size) {
+    final topRightWave = Path()
+      ..moveTo(size.width * 0.40, 0)
+      ..quadraticBezierTo(size.width * 0.64, 96, size.width, 185)
+      ..lineTo(size.width, 0)
+      ..close();
 
-    final callbacks = [
-      onNearbyStores,
-      onComparePrices,
-      onSpecialOffers,
-      onCategories,
-      onFavorites,
-    ];
+    final waveBounds = Rect.fromLTWH(
+      size.width * 0.35,
+      0,
+      size.width * 0.65,
+      200,
+    );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 13),
-      child: Row(
-        children: List.generate(_items.length, (index) {
-          final item = _items[index];
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: Material(
-                color: isDark
-                    ? const Color(0xFF0C2E31)
-                    : const Color(0xFFF5F9F8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(
-                    color: isDark
-                        ? const Color(0xFF1A474B)
-                        : const Color(0xFFE5F0EC),
-                  ),
-                ),
-                child: InkWell(
-                  onTap: callbacks[index],
-                  borderRadius: BorderRadius.circular(20),
-                  child: SizedBox(
-                    height: tileHeight,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: iconSize,
-                          height: iconSize,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF123F43)
-                                : const Color(0xFFE0F6EC),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            item.$1,
-                            color: isDark
-                                ? const Color(0xFF00E699)
-                                : const Color(0xFF07845E),
-                            size: isCompact ? 21 : 25,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          item.$2,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: isDark
-                                ? const Color(0xFFEBF7F6)
-                                : AppColors.darkTeal,
-                            fontSize: isCompact ? 9.5 : 10.5,
-                            height: 1.12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
+    canvas.drawPath(
+      topRightWave,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: isDark
+              ? [
+                  const Color(0xFF0E4A47).withValues(alpha: 0.72),
+                  const Color(0xFF093235).withValues(alpha: 0.35),
+                  Colors.transparent,
+                ]
+              : [
+                  const Color(0xFFD6F5E8).withValues(alpha: 0.88),
+                  const Color(0xFFE9FAF3).withValues(alpha: 0.50),
+                  Colors.transparent,
+                ],
+          stops: const [0.0, 0.52, 1.0],
+        ).createShader(waveBounds),
+    );
+
+    final glowCenter = Offset(size.width * 0.92, 24);
+    final glowRadius = size.width * 0.42;
+    canvas.drawCircle(
+      glowCenter,
+      glowRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: isDark
+              ? [
+                  const Color(0xFF00E699).withValues(alpha: 0.14),
+                  Colors.transparent,
+                ]
+              : [
+                  const Color(0xFF15B976).withValues(alpha: 0.11),
+                  Colors.transparent,
+                ],
+        ).createShader(Rect.fromCircle(center: glowCenter, radius: glowRadius)),
     );
   }
+
+  @override
+  bool shouldRepaint(covariant _HomeTopRightGlowPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }

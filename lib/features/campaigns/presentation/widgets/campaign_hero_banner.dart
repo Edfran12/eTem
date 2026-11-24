@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/prebuilt_seasonal_campaigns.dart';
 import '../../domain/entities/campaign.dart';
 import '../pages/campaign_page.dart';
@@ -11,7 +12,13 @@ double campaignHeroBannerHeight(
   double? availableWidth,
 }) {
   final width = availableWidth ?? MediaQuery.sizeOf(context).width;
-  return (width / 2.05).clamp(142.0, 180.0).toDouble();
+  if (width >= 600) {
+    return (width * 0.40).clamp(270.0, 336.0).toDouble();
+  }
+  if (width < 360) {
+    return (width * 0.56).clamp(186.0, 206.0).toDouble();
+  }
+  return (width * 0.54).clamp(198.0, 224.0).toDouble();
 }
 
 class CampaignHeroBanner extends StatelessWidget {
@@ -58,10 +65,12 @@ class CampaignHeroBannerCard extends StatelessWidget {
   final int pageCount;
   final int pageIndex;
 
+  static const _emeraldHighlight = Color(0xFF00E699);
+
   /// Retorna o widget de imagem do banner, priorizando os dados locais
   /// (picker do dispositivo), depois a URL salva e por fim o fallback padrão.
-  Widget _buildBannerImage() {
-    final fallbackUrl =
+  Widget _buildBannerImage({Alignment alignment = Alignment.center}) {
+    const fallbackUrl =
         'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
 
     // 1. Imagem escolhida no device (base64) tem prioridade máxima
@@ -72,6 +81,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
         return Image.memory(
           bytes,
           fit: BoxFit.cover,
+          alignment: alignment,
           errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
         );
       } catch (_) {
@@ -84,6 +94,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
       return Image.network(
         campaign.bannerImageUrl,
         fit: BoxFit.cover,
+        alignment: alignment,
         errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
@@ -96,6 +107,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
     return Image.network(
       fallbackUrl,
       fit: BoxFit.cover,
+      alignment: alignment,
       errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
@@ -127,6 +139,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
           availableWidth: availableWidth,
         );
         final isCompact = availableWidth < 360;
+        final isDesktop = availableWidth >= 600;
 
         return Container(
           width: double.infinity,
@@ -137,24 +150,29 @@ class CampaignHeroBannerCard extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [Color(0xFF043934), Color(0xFF074843), Color(0xFF0B5851)],
             ),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(22),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x18073B3A),
-                blurRadius: 16,
-                offset: Offset(0, 6),
+                color: Color(0x22073B3A),
+                blurRadius: 18,
+                offset: Offset(0, 8),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(22),
             child: SizedBox.expand(
               child: isFull
-                  ? _buildFullLayout(context, isCompact: isCompact)
+                  ? _buildFullLayout(
+                      context,
+                      isCompact: isCompact,
+                      isDesktop: isDesktop,
+                    )
                   : _buildSplitLayout(
                       context,
                       bannerHeight: bannerHeight,
                       isCompact: isCompact,
+                      isDesktop: isDesktop,
                     ),
             ),
           ),
@@ -168,6 +186,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
     BuildContext context, {
     required double bannerHeight,
     required bool isCompact,
+    required bool isDesktop,
   }) {
     return Stack(
       children: [
@@ -186,41 +205,88 @@ class CampaignHeroBannerCard extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              flex: 12,
+              flex: isDesktop ? 11 : 12,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
-                  isCompact ? 10 : 14,
-                  isCompact ? 8 : 12,
-                  4,
-                  isCompact ? 8 : 12,
+                  isCompact ? 14 : isDesktop ? 26 : 16,
+                  isCompact ? 12 : isDesktop ? 22 : 14,
+                  8,
+                  isCompact ? 12 : isDesktop ? 20 : 14,
                 ),
-                child: _buildBannerText(context, isCompact: isCompact),
+                child: _buildBannerText(
+                  context,
+                  isCompact: isCompact,
+                  isDesktop: isDesktop,
+                ),
               ),
             ),
             Expanded(
-              flex: 8,
+              flex: isDesktop ? 9 : 8,
               child: ClipRRect(
                 borderRadius: const BorderRadius.horizontal(
-                  right: Radius.circular(20),
+                  right: Radius.circular(22),
                 ),
                 child: SizedBox(
                   height: bannerHeight,
-                  child: _buildBannerImage(),
+                  child: _buildBannerImage(
+                    alignment: const Alignment(0.2, -0.1),
+                  ),
                 ),
               ),
             ),
           ],
         ),
+        if (pageCount > 1)
+          Positioned(
+            right: isDesktop ? 22 : 16,
+            bottom: isDesktop ? 18 : 14,
+            child: _buildPageIndicators(),
+          ),
       ],
     );
   }
 
-  /// Foto ocupando toda a área, com texto e botão sobrepostos.
-  Widget _buildFullLayout(BuildContext context, {required bool isCompact}) {
+  /// Foto ocupando toda a área, com degradê lateral + inferior suave e
+  /// conteúdo alinhado à esquerda preservando rostos e elementos principais.
+  Widget _buildFullLayout(
+    BuildContext context, {
+    required bool isCompact,
+    required bool isDesktop,
+  }) {
+    final textWidthFactor = isDesktop
+        ? 0.48
+        : isCompact
+        ? 0.65
+        : 0.62;
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        Positioned.fill(child: _buildBannerImage()),
+        // Fotografia original alinhada levemente à direita para preservar rostos
+        Positioned.fill(
+          child: _buildBannerImage(alignment: const Alignment(0.32, -0.14)),
+        ),
+
+        // Degradê escuro concentrado no texto para valorizar a fotografia à direita
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  const Color(0xFF04302C).withValues(alpha: 0.88),
+                  const Color(0xFF04302C).withValues(alpha: 0.66),
+                  const Color(0xFF04302C).withValues(alpha: 0.22),
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.34, 0.58, 0.78],
+              ),
+            ),
+          ),
+        ),
+
+        // Degradê escuro suave na base para ancorar botão e indicadores
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -228,62 +294,71 @@ class CampaignHeroBannerCard extends StatelessWidget {
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
                 colors: [
-                  Colors.black.withValues(alpha: 0.78),
-                  Colors.black.withValues(alpha: 0.35),
+                  const Color(0xFF021413).withValues(alpha: 0.64),
+                  const Color(0xFF021413).withValues(alpha: 0.22),
                   Colors.transparent,
                 ],
-                stops: const [0.0, 0.45, 1.0],
+                stops: const [0.0, 0.38, 0.74],
               ),
             ),
           ),
         ),
+
+        // Área organizada de conteúdo textual alinhada à esquerda
         Padding(
           padding: EdgeInsets.fromLTRB(
-            isCompact ? 12 : 14,
-            isCompact ? 8 : 10,
-            isCompact ? 12 : 14,
-            isCompact ? 8 : 10,
+            isCompact ? 14 : isDesktop ? 28 : 18,
+            isCompact ? 11 : isDesktop ? 22 : 13,
+            isCompact ? 14 : isDesktop ? 28 : 18,
+            isCompact ? 11 : isDesktop ? 20 : 13,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: isCompact ? 0.72 : 0.78,
-                  child: _buildBannerText(
-                    context,
-                    onImage: true,
-                    isCompact: isCompact,
-                  ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isDesktop ? 420 : double.infinity,
+              ),
+              child: FractionallySizedBox(
+                widthFactor: isDesktop ? 1.0 : textWidthFactor,
+                child: _buildBannerText(
+                  context,
+                  onImage: true,
+                  isCompact: isCompact,
+                  isDesktop: isDesktop,
                 ),
               ),
-            ],
-          ),
-        ),
-        if (pageCount > 1)
-          Positioned(
-            right: 16,
-            bottom: 14,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(pageCount, (index) {
-                final isCurrent = index == pageIndex;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: isCurrent ? 18 : 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: isCurrent ? 1 : 0.62),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                );
-              }),
             ),
           ),
+        ),
+
+        // Indicadores do carrossel preservados no canto inferior direito
+        if (pageCount > 1)
+          Positioned(
+            right: isDesktop ? 22 : 16,
+            bottom: isDesktop ? 18 : 14,
+            child: _buildPageIndicators(),
+          ),
       ],
+    );
+  }
+
+  Widget _buildPageIndicators() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(pageCount, (index) {
+        final isCurrent = index == pageIndex;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeInOutCubic,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: isCurrent ? 20 : 6.5,
+          height: 6.5,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: isCurrent ? 1 : 0.56),
+            borderRadius: BorderRadius.circular(8),
+          ),
+        );
+      }),
     );
   }
 
@@ -291,82 +366,223 @@ class CampaignHeroBannerCard extends StatelessWidget {
     BuildContext context, {
     bool onImage = false,
     bool? isCompact,
+    bool isDesktop = false,
   }) {
     final compact = isCompact ?? MediaQuery.sizeOf(context).width < 360;
-    final secondaryColor = onImage
-        ? Colors.white.withValues(alpha: 0.94)
-        : Colors.white.withValues(alpha: 0.88);
+    final rawHeadline = campaign.headline.trim().isEmpty
+        ? campaign.title.trim()
+        : campaign.headline.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Tag Pílula Verde
-        Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 6 : 8,
-            vertical: compact ? 2 : 3,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xFF22C55E),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            campaign.tag,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: compact ? 8.5 : 9.5,
-              fontWeight: FontWeight.w800,
-            ),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Pequena etiqueta (badge) acima do título
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 8 : isDesktop ? 11 : 9,
+                  vertical: compact ? 3 : isDesktop ? 5 : 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGreen.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: compact ? 9.5 : isDesktop ? 12 : 10.5,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        campaign.tag,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: compact ? 9 : isDesktop ? 11.5 : 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              SizedBox(height: compact ? 4 : isDesktop ? 9 : 5),
+
+              // Título de alto destaque com hierarquia tipográfica profissional
+              _buildHeadline(
+                rawHeadline,
+                compact: compact,
+                isDesktop: isDesktop,
+                onImage: onImage,
+              ),
+
+              SizedBox(height: compact ? 3 : isDesktop ? 7 : 4),
+
+              // Descrição legível sem cortes prematuros
+              Flexible(
+                child: Text(
+                  campaign.description,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: onImage ? 0.94 : 0.90),
+                    fontSize: compact
+                        ? 10.2
+                        : isDesktop
+                        ? 13.5
+                        : 11.3,
+                    height: 1.24,
+                    fontWeight: FontWeight.w500,
+                    shadows: onImage
+                        ? const [
+                            Shadow(
+                              color: Color(0x70000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
 
-        SizedBox(height: compact ? 3 : 4),
+        SizedBox(height: compact ? 6 : 8),
 
-        // Título / chamada
-        Text(
-          campaign.headline.isEmpty ? campaign.title : campaign.headline,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+        // Botão compacto arredondado
+        _buildActionButton(
+          context,
+          onImage: onImage,
+          isCompact: compact,
+          isDesktop: isDesktop,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeadline(
+    String headline, {
+    required bool compact,
+    required bool isDesktop,
+    required bool onImage,
+  }) {
+    final baseFontSize = compact
+        ? 18.0
+        : isDesktop
+        ? 28.0
+        : 21.0;
+    final accentFontSize = compact
+        ? 20.0
+        : isDesktop
+        ? 32.0
+        : 24.0;
+    final shadows = onImage
+        ? const [
+            Shadow(
+              color: Color(0x70000000),
+              blurRadius: 10,
+              offset: Offset(0, 2),
+            ),
+          ]
+        : null;
+
+    final words = headline
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    // Para títulos curtos de 2 palavras (ex.: "Consciência Negra"), cria
+    // composição editorial em 2 linhas com destaque em verde esmeralda.
+    if (words.length == 2) {
+      return Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '${words[0]}\n',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: baseFontSize,
+                fontWeight: FontWeight.w900,
+                height: 1.04,
+                letterSpacing: -0.6,
+                shadows: shadows,
+              ),
+            ),
+            TextSpan(
+              text: words[1],
+              style: TextStyle(
+                color: _emeraldHighlight,
+                fontSize: accentFontSize,
+                fontWeight: FontWeight.w900,
+                height: 1.02,
+                letterSpacing: -0.8,
+                shadows: shadows,
+              ),
+            ),
+          ],
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
+    // Para títulos com 3+ palavras, destaca a última palavra em verde esmeralda.
+    if (words.length >= 3) {
+      final lead = words.sublist(0, words.length - 1).join(' ');
+      final emphasis = words.last;
+      return Text.rich(
+        TextSpan(
           style: TextStyle(
             color: Colors.white,
-            fontSize: compact
-                ? 16
-                : onImage
-                ? 24
-                : 18,
+            fontSize: baseFontSize,
             fontWeight: FontWeight.w900,
-            height: 1.1,
-            letterSpacing: -0.5,
+            height: 1.08,
+            letterSpacing: -0.6,
+            shadows: shadows,
           ),
+          children: [
+            TextSpan(text: '$lead '),
+            TextSpan(
+              text: emphasis,
+              style: const TextStyle(color: _emeraldHighlight),
+            ),
+          ],
         ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
 
-        SizedBox(height: compact ? 3 : 4),
-
-        // Subtítulo / descrição
-        Text(
-          campaign.description,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: secondaryColor,
-            fontSize: compact
-                ? 9.5
-                : onImage
-                ? 13
-                : 10,
-            height: 1.2,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-
-        SizedBox(height: compact ? 4 : 6),
-
-        // Botão que abre a tela da temporada
-        _buildActionButton(context, onImage: onImage, isCompact: compact),
-      ],
+    return Text(
+      headline,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: accentFontSize,
+        fontWeight: FontWeight.w900,
+        height: 1.06,
+        letterSpacing: -0.7,
+        shadows: shadows,
+      ),
     );
   }
 
@@ -374,33 +590,34 @@ class CampaignHeroBannerCard extends StatelessWidget {
     BuildContext context, {
     bool onImage = false,
     bool isCompact = false,
+    bool isDesktop = false,
   }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () => _openCampaign(context),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(999),
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: isCompact
-                ? 8
-                : onImage
-                ? 13
-                : 10,
+                ? 11
+                : isDesktop
+                ? 18
+                : 14,
             vertical: isCompact
-                ? 4
-                : onImage
-                ? 8
-                : 5,
+                ? 5.5
+                : isDesktop
+                ? 10
+                : 7.5,
           ),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(999),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x1A000000),
-                blurRadius: 4,
-                offset: Offset(0, 2),
+                color: Color(0x24000000),
+                blurRadius: 8,
+                offset: Offset(0, 3),
               ),
             ],
           ),
@@ -413,21 +630,22 @@ class CampaignHeroBannerCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Color(0xFF073B3A),
+                    color: AppColors.darkTeal,
                     fontSize: isCompact
-                        ? 9.5
-                        : onImage
-                        ? 12
-                        : 10,
+                        ? 10.5
+                        : isDesktop
+                        ? 13.5
+                        : 12,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
                   ),
                 ),
               ),
-              const SizedBox(width: 3),
-              const Icon(
+              const SizedBox(width: 4),
+              Icon(
                 Icons.chevron_right_rounded,
-                size: 13,
-                color: Color(0xFF073B3A),
+                size: isDesktop ? 16 : 14,
+                color: AppColors.darkTeal,
               ),
             ],
           ),

@@ -6,6 +6,7 @@ import '../../../media/data/repositories/media_asset_repository.dart';
 import '../../../media/domain/entities/media_asset.dart';
 import '../../../media/presentation/widgets/media_gallery_dialog.dart';
 import '../../../product_search/data/datasources/cloudinary_image_uploader.dart';
+import '../../../product_search/data/services/cep_location_service.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../data/repositories/store_repository.dart';
 import '../../domain/entities/store_account_profile.dart';
@@ -73,10 +74,19 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
     final description = TextEditingController(text: profile.description);
     final storeStory = TextEditingController(text: profile.storeStory);
     final phone = TextEditingController(text: profile.phone);
+    final postalCode = TextEditingController(text: profile.postalCode);
     final address = TextEditingController(text: profile.address);
     final neighborhood = TextEditingController(text: profile.neighborhood);
     final city = TextEditingController(text: profile.city);
+    double? resolvedLat = profile.latitude;
+    double? resolvedLng = profile.longitude;
+    var lookingUpCep = false;
+    String? cepFeedback;
     final logoUrl = TextEditingController(text: profile.logoUrl);
+    final coverPhotoUrl = TextEditingController(text: profile.coverPhotoUrl);
+    var selectedImageKind = profile.imageKind.isEmpty
+        ? 'auto'
+        : profile.imageKind;
     final primaryColor = TextEditingController(
       text: _formatColorHex(profile.primaryColorValue),
     );
@@ -142,10 +152,12 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           description,
           storeStory,
           phone,
+          postalCode,
           address,
           neighborhood,
           city,
           logoUrl,
+          coverPhotoUrl,
           primaryColor,
           secondaryColor,
           bannerTitle,
@@ -180,15 +192,179 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     _textField(name, 'Nome da loja', required: true),
                     _textField(description, 'Descrição curta', maxLines: 2),
                     _textField(phone, 'Telefone / WhatsApp'),
+                    StatefulBuilder(
+                      builder: (context, setCepState) {
+                        Future<void> runCepSearch() async {
+                          final digits = CepLocationService.normalizeCep(
+                            postalCode.text,
+                          );
+                          if (digits.length != 8) {
+                            setCepState(
+                              () => cepFeedback =
+                                  'Informe os 8 dígitos do CEP da loja.',
+                            );
+                            return;
+                          }
+                          setCepState(() {
+                            lookingUpCep = true;
+                            cepFeedback = null;
+                          });
+                          final result = await CepLocationService.lookupCep(
+                            digits,
+                          );
+                          if (!context.mounted) return;
+                          setCepState(() {
+                            lookingUpCep = false;
+                            if (result == null) {
+                              cepFeedback =
+                                  'CEP não encontrado. Preencha o endereço manualmente.';
+                            } else {
+                              postalCode.text = result.cep;
+                              if (result.street.isNotEmpty) {
+                                address.text = result.street;
+                              }
+                              if (result.neighborhood.isNotEmpty) {
+                                neighborhood.text = result.neighborhood;
+                              }
+                              if (result.city.isNotEmpty) {
+                                city.text = result.city;
+                              }
+                              resolvedLat = result.coordinates.latitude;
+                              resolvedLng = result.coordinates.longitude;
+                              cepFeedback =
+                                  'Localização encontrada: ${result.neighborhood.isNotEmpty ? '${result.neighborhood}, ' : ''}${result.city} (${result.state})';
+                            }
+                          });
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: postalCode,
+                                    keyboardType: TextInputType.number,
+                                    decoration: InputDecoration(
+                                      labelText: 'CEP da loja',
+                                      hintText: 'Ex: 44001-000',
+                                      isDense: true,
+                                      suffixIcon: lookingUpCep
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(10),
+                                              child: SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                    onChanged: (value) {
+                                      resolvedLat = null;
+                                      resolvedLng = null;
+                                      if (CepLocationService.normalizeCep(
+                                            value,
+                                          ).length ==
+                                          8) {
+                                        runCepSearch();
+                                      }
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                OutlinedButton(
+                                  onPressed: lookingUpCep ? null : runCepSearch,
+                                  child: const Text('Buscar CEP'),
+                                ),
+                              ],
+                            ),
+                            if (cepFeedback != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                cepFeedback!,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: resolvedLat != null
+                                      ? AppColors.primaryGreen
+                                      : const Color(0xFFB45309),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                          ],
+                        );
+                      },
+                    ),
                     _textField(address, 'Endereço comercial'),
                     _textField(neighborhood, 'Bairro', required: true),
                     _textField(city, 'Cidade', required: true),
                     _imageUploadField(
                       context: dialogContext,
                       controller: logoUrl,
-                      label: 'Logotipo da Loja',
+                      label: 'Logotipo da Loja (Marca)',
                       folder: 'etem/perfis/${widget.ownerUid}',
                       assetType: 'perfil',
+                    ),
+                    _imageUploadField(
+                      context: dialogContext,
+                      controller: coverPhotoUrl,
+                      label: 'Foto da Fachada / Estabelecimento (Opcional)',
+                      folder: 'etem/fachadas/${widget.ownerUid}',
+                      assetType: 'banner',
+                    ),
+                    StatefulBuilder(
+                      builder: (context, setKindState) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: const {'auto', 'logo', 'photo'}
+                                  .contains(selectedImageKind)
+                              ? selectedImageKind
+                              : 'auto',
+                          decoration: const InputDecoration(
+                            labelText: 'Exibição da imagem nos cards',
+                            isDense: true,
+                            helperText:
+                                'Logos ficam centralizadas sem cortes; fotos preenchem o espaço.',
+                            helperMaxLines: 2,
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'auto',
+                              child: Text(
+                                'Detectar automaticamente',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'logo',
+                              child: Text(
+                                'Sempre Logo (centralizada)',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'photo',
+                              child: Text(
+                                'Sempre Foto da loja (capa)',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setKindState(() => selectedImageKind = value);
+                            }
+                          },
+                        ),
+                      ),
                     ),
 
                     const SizedBox(height: 14),
@@ -400,9 +576,14 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     storeStory: storeStory.text.trim(),
                     phone: phone.text.trim(),
                     address: address.text.trim(),
+                    postalCode: CepLocationService.formatCep(postalCode.text),
+                    latitude: resolvedLat,
+                    longitude: resolvedLng,
                     neighborhood: neighborhood.text.trim(),
                     city: city.text.trim(),
                     logoUrl: logoUrl.text.trim(),
+                    coverPhotoUrl: coverPhotoUrl.text.trim(),
+                    imageKind: selectedImageKind,
                     bannerTitle: bannerTitle.text.trim(),
                     bannerDescription: bannerDescription.text.trim(),
                     primaryColorValue: _parseColorHex(primaryColor.text)!,
@@ -432,13 +613,51 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
     );
 
     if (updatedProfile == null) return;
+    var profileToSave = updatedProfile;
+    if (profileToSave.latitude == null || profileToSave.longitude == null) {
+      final syncCoords = CepLocationService.resolveCoordinatesSync(
+        postalCode: profileToSave.postalCode,
+        neighborhood: profileToSave.neighborhood,
+        city: profileToSave.city,
+        address: profileToSave.address,
+      );
+      if (syncCoords != null) {
+        profileToSave = profileToSave.copyWith(
+          latitude: syncCoords.latitude,
+          longitude: syncCoords.longitude,
+        );
+      } else if (profileToSave.postalCode.trim().isNotEmpty) {
+        final cepResult = await CepLocationService.lookupCep(
+          profileToSave.postalCode,
+        );
+        if (cepResult != null) {
+          profileToSave = profileToSave.copyWith(
+            postalCode: cepResult.cep,
+            latitude: cepResult.coordinates.latitude,
+            longitude: cepResult.coordinates.longitude,
+          );
+        }
+      } else if (profileToSave.city.trim().isNotEmpty) {
+        final geocoded = await CepLocationService.geocodeAddress(
+          street: profileToSave.address,
+          neighborhood: profileToSave.neighborhood,
+          city: profileToSave.city,
+        );
+        if (geocoded != null) {
+          profileToSave = profileToSave.copyWith(
+            latitude: geocoded.latitude,
+            longitude: geocoded.longitude,
+          );
+        }
+      }
+    }
     try {
       await _repository.saveProfile(
         ownerUid: widget.ownerUid,
-        profile: updatedProfile,
+        profile: profileToSave,
       );
       if (!mounted) return;
-      setState(() => _profileFuture = Future.value(updatedProfile));
+      setState(() => _profileFuture = Future.value(profileToSave));
       _showMessage('Perfil da loja atualizado.');
     } on Object catch (error) {
       if (mounted) _showMessage('Não foi possível salvar o perfil: $error');
@@ -560,8 +779,13 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     imageUrl: imageUrl.text.trim(),
                     storePhone: profile.phone,
                     storeAddress: profile.address,
+                    storePostalCode: profile.postalCode,
+                    storeLatitude: profile.latitude,
+                    storeLongitude: profile.longitude,
                     storeDescription: profile.description,
                     storeLogoUrl: profile.logoUrl,
+                    storeCoverPhotoUrl: profile.coverPhotoUrl,
+                    storeImageKind: profile.imageKind,
                     storePrimaryColorValue: profile.primaryColorValue,
                     storeSecondaryColorValue: profile.secondaryColorValue,
                     storeBannerTitle: profile.bannerTitle,
@@ -581,6 +805,8 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                     storePromoCardDescription2: profile.promoCardDescription2,
                     storePromoCardBadge2: profile.promoCardBadge2,
                     storePromoCardPhotoUrl2: profile.promoCardPhotoUrl2,
+                    storeRating: profile.rating,
+                    storeReviewCount: profile.reviewCount,
                     published: product?.published ?? true,
                     sortOrder: product?.sortOrder ?? sortOrder,
                   ),
@@ -1651,9 +1877,10 @@ class _StoreLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(16),
-    child: SizedBox(
+    child: Container(
       width: size,
       height: size,
+      color: const Color(0xFFF8FAFC),
       child: url.isEmpty
           ? const ColoredBox(
               color: Color(0xFFD6F5E8),
@@ -1662,14 +1889,17 @@ class _StoreLogo extends StatelessWidget {
                 color: AppColors.primaryGreen,
               ),
             )
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const ColoredBox(
-                color: Color(0xFFD6F5E8),
-                child: Icon(
-                  Icons.storefront_rounded,
-                  color: AppColors.primaryGreen,
+          : Padding(
+              padding: const EdgeInsets.all(6),
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const ColoredBox(
+                  color: Color(0xFFD6F5E8),
+                  child: Icon(
+                    Icons.storefront_rounded,
+                    color: AppColors.primaryGreen,
+                  ),
                 ),
               ),
             ),

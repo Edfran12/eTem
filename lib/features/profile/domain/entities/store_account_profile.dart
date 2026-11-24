@@ -5,9 +5,14 @@ class StoreAccountProfile {
     this.storeStory = '',
     this.phone = '',
     this.address = '',
+    this.postalCode = '',
+    this.latitude,
+    this.longitude,
     this.neighborhood = '',
     this.city = '',
     this.logoUrl = '',
+    this.coverPhotoUrl = '',
+    this.imageKind = 'auto',
     this.primaryColorValue = 0xFF15B976,
     this.secondaryColorValue = 0xFF073B3A,
     this.bannerTitle = '',
@@ -28,6 +33,8 @@ class StoreAccountProfile {
     this.promoCardDescription2 = '',
     this.promoCardBadge2 = '',
     this.promoCardPhotoUrl2 = '',
+    this.rating = 0.0,
+    this.reviewCount = 0,
   });
 
   final String name;
@@ -36,9 +43,14 @@ class StoreAccountProfile {
   final String storeStory;
   final String phone;
   final String address;
+  final String postalCode;
+  final double? latitude;
+  final double? longitude;
   final String neighborhood;
   final String city;
   final String logoUrl;
+  final String coverPhotoUrl;
+  final String imageKind;
   final int primaryColorValue;
   final int secondaryColorValue;
   final String bannerTitle;
@@ -60,6 +72,8 @@ class StoreAccountProfile {
   final String promoCardDescription2;
   final String promoCardBadge2;
   final String promoCardPhotoUrl2;
+  final double rating;
+  final int reviewCount;
 
   factory StoreAccountProfile.fromMap(Map<String, dynamic> data) {
     String stringValue(String key) {
@@ -104,9 +118,16 @@ class StoreAccountProfile {
       storeStory: stringValue('storeStory'),
       phone: stringValue('phone'),
       address: stringValue('address'),
+      postalCode: stringValue('postalCode'),
+      latitude: (data['latitude'] as num?)?.toDouble(),
+      longitude: (data['longitude'] as num?)?.toDouble(),
       neighborhood: stringValue('neighborhood'),
       city: stringValue('city'),
       logoUrl: stringValue('logoUrl'),
+      coverPhotoUrl: stringValue('coverPhotoUrl'),
+      imageKind: stringValue('imageKind').isEmpty
+          ? 'auto'
+          : stringValue('imageKind'),
       primaryColorValue: colorValue('primaryColorValue', 0xFF15B976),
       secondaryColorValue: colorValue('secondaryColorValue', 0xFF073B3A),
       bannerTitle: stringValue('bannerTitle'),
@@ -131,6 +152,8 @@ class StoreAccountProfile {
       promoCardDescription2: stringValue('promoCardDescription2'),
       promoCardBadge2: stringValue('promoCardBadge2'),
       promoCardPhotoUrl2: stringValue('promoCardPhotoUrl2'),
+      rating: (data['rating'] as num?)?.toDouble() ?? 0.0,
+      reviewCount: (data['reviewCount'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -140,9 +163,14 @@ class StoreAccountProfile {
     String? storeStory,
     String? phone,
     String? address,
+    String? postalCode,
+    double? latitude,
+    double? longitude,
     String? neighborhood,
     String? city,
     String? logoUrl,
+    String? coverPhotoUrl,
+    String? imageKind,
     int? primaryColorValue,
     int? secondaryColorValue,
     String? bannerTitle,
@@ -163,15 +191,22 @@ class StoreAccountProfile {
     String? promoCardDescription2,
     String? promoCardBadge2,
     String? promoCardPhotoUrl2,
+    double? rating,
+    int? reviewCount,
   }) => StoreAccountProfile(
     name: name ?? this.name,
     description: description ?? this.description,
     storeStory: storeStory ?? this.storeStory,
     phone: phone ?? this.phone,
     address: address ?? this.address,
+    postalCode: postalCode ?? this.postalCode,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
     neighborhood: neighborhood ?? this.neighborhood,
     city: city ?? this.city,
     logoUrl: logoUrl ?? this.logoUrl,
+    coverPhotoUrl: coverPhotoUrl ?? this.coverPhotoUrl,
+    imageKind: imageKind ?? this.imageKind,
     primaryColorValue: primaryColorValue ?? this.primaryColorValue,
     secondaryColorValue: secondaryColorValue ?? this.secondaryColorValue,
     bannerTitle: bannerTitle ?? this.bannerTitle,
@@ -192,6 +227,8 @@ class StoreAccountProfile {
     promoCardDescription2: promoCardDescription2 ?? this.promoCardDescription2,
     promoCardBadge2: promoCardBadge2 ?? this.promoCardBadge2,
     promoCardPhotoUrl2: promoCardPhotoUrl2 ?? this.promoCardPhotoUrl2,
+    rating: rating ?? this.rating,
+    reviewCount: reviewCount ?? this.reviewCount,
   );
 
   Map<String, dynamic> toMap() => {
@@ -200,9 +237,14 @@ class StoreAccountProfile {
     'storeStory': storeStory,
     'phone': phone,
     'address': address,
+    'postalCode': postalCode,
+    if (latitude != null) 'latitude': latitude,
+    if (longitude != null) 'longitude': longitude,
     'neighborhood': neighborhood,
     'city': city,
     'logoUrl': logoUrl,
+    'coverPhotoUrl': coverPhotoUrl,
+    'imageKind': imageKind,
     'primaryColorValue': primaryColorValue,
     'secondaryColorValue': secondaryColorValue,
     'bannerTitle': bannerTitle,
@@ -223,5 +265,7 @@ class StoreAccountProfile {
     'promoCardDescription2': promoCardDescription2,
     'promoCardBadge2': promoCardBadge2,
     'promoCardPhotoUrl2': promoCardPhotoUrl2,
+    'rating': rating,
+    'reviewCount': reviewCount,
   };
 }

@@ -42,7 +42,12 @@ class ProfilePage extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          18,
+          20,
+          MediaQuery.paddingOf(context).bottom + 24,
+        ),
         children: [
           Container(
             padding: const EdgeInsets.all(18),

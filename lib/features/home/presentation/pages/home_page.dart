@@ -69,99 +69,118 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final barBg = isDark ? const Color(0xFF092427) : Colors.white;
+    final barBorder = isDark
+        ? const Color(0xFF174549)
+        : const Color(0xFFE6EEEB);
+    final activeColor = isDark
+        ? const Color(0xFF00E699)
+        : const Color(0xFF0EA96B);
+    final activeTextColor = isDark
+        ? const Color(0xFF00E699)
+        : const Color(0xFF066D50);
+    final indicatorBg = isDark
+        ? const Color(0xFF00E699).withValues(alpha: 0.16)
+        : AppColors.primaryGreen.withValues(alpha: 0.14);
+    final inactiveColor = isDark
+        ? const Color(0xFFC2DCDA)
+        : const Color(0xFF475569);
+    final scaffoldBg = switch (_currentIndex) {
+      0 => isDark ? const Color(0xFF051F20) : Colors.white,
+      2 || 4 => const Color(0xFFF7F9F8),
+      _ => AppColors.iceBackground,
+    };
+
     return Scaffold(
+      extendBody: false,
+      backgroundColor: scaffoldBg,
       body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          height: 76,
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+          height: 66,
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0C2E31) : Colors.white,
+            color: barBg,
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color: isDark ? const Color(0xFF1A474B) : const Color(0xFFF1F5F9),
-            ),
-            boxShadow: const [
+            border: Border.all(color: barBorder, width: 1.2),
+            boxShadow: [
               BoxShadow(
-                color: Color(0x12073B3A),
-                blurRadius: 18,
-                offset: Offset(0, 4),
+                color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.11),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: NavigationBarTheme(
-            data: NavigationBarThemeData(
-              height: 76,
-              backgroundColor: Colors.transparent,
-              indicatorColor: Colors.transparent,
-              elevation: 0,
-              iconTheme: WidgetStateProperty.resolveWith((states) {
-                final selected = states.contains(WidgetState.selected);
-                return IconThemeData(
-                  color: selected
-                      ? (isDark
-                            ? const Color(0xFF00E699)
-                            : AppColors.primaryGreen)
-                      : (isDark
-                            ? const Color(0xFF8FB0B0)
-                            : const Color(0xFF64748B)),
-                  size: 27,
-                );
-              }),
-              labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                final selected = states.contains(WidgetState.selected);
-                return TextStyle(
-                  color: selected
-                      ? (isDark
-                            ? const Color(0xFF00E699)
-                            : const Color(0xFF087456))
-                      : (isDark
-                            ? const Color(0xFF8FB0B0)
-                            : const Color(0xFF64748B)),
-                  fontSize: 11,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                );
-              }),
-            ),
-            child: NavigationBar(
-              selectedIndex: _currentIndex,
-              onDestinationSelected: (index) {
-                setState(() => _currentIndex = index);
-              },
-              height: 76,
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              indicatorColor: Colors.transparent,
-              elevation: 0,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Início',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: NavigationBarTheme(
+              data: NavigationBarThemeData(
+                height: 66,
+                backgroundColor: Colors.transparent,
+                indicatorColor: indicatorBg,
+                indicatorShape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined),
-                  selectedIcon: Icon(Icons.grid_view_rounded),
-                  label: 'Categorias',
+                elevation: 0,
+                iconTheme: WidgetStateProperty.resolveWith((states) {
+                  final selected = states.contains(WidgetState.selected);
+                  return IconThemeData(
+                    color: selected ? activeColor : inactiveColor,
+                    size: selected ? 24.5 : 23,
+                  );
+                }),
+                labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                  final selected = states.contains(WidgetState.selected);
+                  return TextStyle(
+                    color: selected ? activeTextColor : inactiveColor,
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  );
+                }),
+              ),
+              child: NavigationBar(
+                selectedIndex: _currentIndex,
+                onDestinationSelected: (index) {
+                  setState(() => _currentIndex = index);
+                },
+                height: 66,
+                backgroundColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                indicatorColor: indicatorBg,
+                indicatorShape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                NavigationDestination(
-                  icon: Icon(Icons.favorite_border_rounded),
-                  selectedIcon: Icon(Icons.favorite_rounded),
-                  label: 'Favoritos',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.local_offer_outlined),
-                  selectedIcon: Icon(Icons.local_offer_rounded),
-                  label: 'Ofertas',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
-                  label: 'Perfil',
-                ),
-              ],
+                elevation: 0,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home_rounded),
+                    label: 'Início',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.grid_view_outlined),
+                    selectedIcon: Icon(Icons.grid_view_rounded),
+                    label: 'Categorias',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.favorite_border_rounded),
+                    selectedIcon: Icon(Icons.favorite_rounded),
+                    label: 'Favoritos',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.local_offer_outlined),
+                    selectedIcon: Icon(Icons.local_offer_rounded),
+                    label: 'Ofertas',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.person_outline_rounded),
+                    selectedIcon: Icon(Icons.person_rounded),
+                    label: 'Perfil',
+                  ),
+                ],
+              ),
             ),
           ),
         ),
