@@ -256,6 +256,11 @@ class Campaign {
   bool isOpenForRegistrations([DateTime? now]) {
     final current = effectiveLifecycleStatus(now);
     if (current == SeasonLifecycleStatus.registrationsOpen) return true;
+    if (current == SeasonLifecycleStatus.published) {
+      if (registrationEndDate == null) return true;
+      final today = _dayOnly(now ?? DateTime.now());
+      return !today.isAfter(_dayOnly(registrationEndDate!));
+    }
     return false;
   }
 

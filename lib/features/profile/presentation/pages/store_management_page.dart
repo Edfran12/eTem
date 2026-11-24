@@ -9,6 +9,7 @@ import '../../../product_search/data/services/cep_location_service.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../data/repositories/store_repository.dart';
 import '../../domain/entities/store_account_profile.dart';
+import '../widgets/product_publish_wizard_sheet.dart';
 import '../widgets/store_profile_wizard_sheet.dart';
 
 class StoreManagementPage extends StatefulWidget {
@@ -17,22 +18,27 @@ class StoreManagementPage extends StatefulWidget {
     required this.accountName,
     super.key,
     this.repository,
+    this.openPublishOnStart = false,
   });
 
   final String ownerUid;
   final String accountName;
   final StoreManagementRepository? repository;
+  final bool openPublishOnStart;
 
   @override
   State<StoreManagementPage> createState() => _StoreManagementPageState();
 }
 
 class _StoreManagementPageState extends State<StoreManagementPage> {
-  final _productFormKey = GlobalKey<FormState>();
   late final StoreManagementRepository _repository;
   late Stream<List<Product>> _productsStream;
   late Future<StoreAccountProfile?> _profileFuture;
   int _nextProductSortOrder = 0;
+  bool _didAutoOpenPublish = false;
+  String? _selectedCategoryFilter;
+  String? _expandedCategory;
+  bool _hasInteractedWithCategoryAccordion = false;
 
   @override
   void initState() {
@@ -115,6 +121,7 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
   Future<void> _editProduct(
     StoreAccountProfile profile, {
     Product? product,
+    String? initialCategory,
     int sortOrder = 0,
   }) async {
     if (profile.name.trim().isEmpty ||
@@ -127,149 +134,20 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
       return;
     }
 
-    final name = TextEditingController(text: product?.name ?? '');
-    final category = TextEditingController(text: product?.category ?? '');
-    final description = TextEditingController(text: product?.description ?? '');
-    final price = TextEditingController(text: product?.price ?? '');
-    final oldPrice = TextEditingController(text: product?.oldPrice ?? '');
-    final imageUrl = TextEditingController(text: product?.imageUrl ?? '');
-
-    final updatedProduct = await showDialog<Product>(
-      context: context,
-      builder: (dialogContext) => _DialogControllerOwner(
-        controllers: [name, category, description, price, oldPrice, imageUrl],
-        child: AlertDialog(
-          title: Text(product == null ? 'Publicar produto' : 'Editar produto'),
-          content: Form(
-            key: _productFormKey,
-            child: SizedBox(
-              width: 460,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                  _textField(name, 'Nome do produto', required: true),
-                  _textField(category, 'Categoria', required: true),
-                  _textField(description, 'Descrição', maxLines: 3),
-                  _textField(
-                    price,
-                    'Preço atual (ex.: 49,90)',
-                    required: true,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    isPrice: true,
-                  ),
-                  _textField(
-                    oldPrice,
-                    'Preço anterior (opcional)',
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    isPrice: true,
-                    additionalValidator: (value) {
-                      if (value == null || value.trim().isEmpty) return null;
-                      final previousPrice = _parsePrice(value);
-                      final currentPrice = _parsePrice(price.text);
-                      if (previousPrice != null &&
-                          currentPrice != null &&
-                          previousPrice <= currentPrice) {
-                        return 'O preço anterior deve ser maior que o atual.';
-                      }
-                      return null;
-                    },
-                  ),
-                  StoreWizardImageUploadField(
-                    ownerUid: widget.ownerUid,
-                    controller: imageUrl,
-                    label: 'Foto do Produto',
-                    folder: 'etem/produtos/${widget.ownerUid}',
-                    assetType: 'produto',
-                  ),
-                ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (!_productFormKey.currentState!.validate()) return;
-                final currentPrice = _parsePrice(price.text)!;
-                final previousPrice = _parsePrice(oldPrice.text);
-                final discount =
-                    previousPrice != null && previousPrice > currentPrice
-                    ? ((previousPrice - currentPrice) / previousPrice * 100)
-                          .round()
-                    : 0;
-                Navigator.pop(
-                  dialogContext,
-                  Product(
-                    id: product?.id ?? '',
-                    ownerUid: widget.ownerUid,
-                    name: name.text.trim(),
-                    store: profile.name,
-                    category: category.text.trim(),
-                    neighborhood: profile.neighborhood,
-                    distanceInKm: 0,
-                    hasDistance: false,
-                    oldPrice: previousPrice == null
-                        ? ''
-                        : _formatPrice(previousPrice),
-                    price: _formatPrice(currentPrice),
-                    discount: discount,
-                    city: profile.city,
-                    description: description.text.trim(),
-                    imageUrl: imageUrl.text.trim(),
-                    storePhone: profile.phone,
-                    storeAddress: profile.address,
-                    storePostalCode: profile.postalCode,
-                    storeLatitude: profile.latitude,
-                    storeLongitude: profile.longitude,
-                    storeDescription: profile.description,
-                    storeLogoUrl: profile.logoUrl,
-                    storeCoverPhotoUrl: profile.coverPhotoUrl,
-                    storeImageKind: profile.imageKind,
-                    storePrimaryColorValue: profile.primaryColorValue,
-                    storeSecondaryColorValue: profile.secondaryColorValue,
-                    storeBannerTitle: profile.bannerTitle,
-                    storeBannerDescription: profile.bannerDescription,
-                    storeCategoryOrder: profile.categoryOrder,
-                    storeDirectorName1: profile.directorName1,
-                    storeDirectorRole1: profile.directorRole1,
-                    storeDirectorPhotoUrl1: profile.directorPhotoUrl1,
-                    storeDirectorName2: profile.directorName2,
-                    storeDirectorRole2: profile.directorRole2,
-                    storeDirectorPhotoUrl2: profile.directorPhotoUrl2,
-                    storePromoCardTitle1: profile.promoCardTitle1,
-                    storePromoCardDescription1: profile.promoCardDescription1,
-                    storePromoCardBadge1: profile.promoCardBadge1,
-                    storePromoCardPhotoUrl1: profile.promoCardPhotoUrl1,
-                    storePromoCardTitle2: profile.promoCardTitle2,
-                    storePromoCardDescription2: profile.promoCardDescription2,
-                    storePromoCardBadge2: profile.promoCardBadge2,
-                    storePromoCardPhotoUrl2: profile.promoCardPhotoUrl2,
-                    storeRating: profile.rating,
-                    storeReviewCount: profile.reviewCount,
-                    published: product?.published ?? true,
-                    sortOrder: product?.sortOrder ?? sortOrder,
-                  ),
-                );
-              },
-              child: Text(
-                product == null ? 'Publicar produto' : 'Salvar alterações',
-              ),
-            ),
-          ],
-        ),
-      ),
+    final wasFeatured =
+        product != null && profile.featuredProductIds.contains(product.id);
+    final result = await ProductPublishWizardSheet.show(
+      context,
+      ownerUid: widget.ownerUid,
+      profile: profile,
+      initialProduct: product,
+      initialCategory: initialCategory,
+      initialFeatured: wasFeatured,
+      sortOrder: sortOrder,
     );
 
-    if (updatedProduct == null) return;
+    if (result == null) return;
+    final updatedProduct = result.product;
     try {
       final existingProductId = product?.id;
       await _repository.saveProduct(
@@ -278,6 +156,28 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
             ? null
             : existingProductId,
       );
+      if (existingProductId != null &&
+          existingProductId.isNotEmpty &&
+          result.featured != wasFeatured) {
+        final nextFeatured = [...profile.featuredProductIds];
+        if (result.featured) {
+          if (!nextFeatured.contains(existingProductId)) {
+            nextFeatured.add(existingProductId);
+          }
+        } else {
+          nextFeatured.remove(existingProductId);
+        }
+        final updatedProfile = profile.copyWith(
+          featuredProductIds: nextFeatured,
+        );
+        await _repository.saveProfile(
+          ownerUid: widget.ownerUid,
+          profile: updatedProfile,
+        );
+        if (mounted) {
+          setState(() => _profileFuture = Future.value(updatedProfile));
+        }
+      }
       if (mounted) {
         _showMessage(
           product == null
@@ -365,18 +265,51 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
     }
   }
 
-  Future<void> _saveProductOrder(
+  List<({String category, List<Product> items})> _groupProductsByCategory(
+    StoreAccountProfile profile,
     List<Product> products,
+  ) {
+    final grouped = <String, List<Product>>{};
+    for (final product in products) {
+      final key = product.category.trim().isEmpty
+          ? 'Sem categoria'
+          : product.category.trim();
+      grouped.putIfAbsent(key, () => <Product>[]).add(product);
+    }
+
+    final remainingKeys = grouped.keys.toSet();
+    final orderedKeys = <String>[
+      for (final configured in profile.categoryOrder)
+        if (remainingKeys.remove(configured)) configured,
+      ...(remainingKeys.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))),
+    ];
+
+    return [
+      for (final key in orderedKeys) (category: key, items: grouped[key]!),
+    ];
+  }
+
+  Future<void> _saveCategoryProductOrder(
+    List<({String category, List<Product> items})> groups,
+    String category,
     int oldIndex,
     int newIndex,
   ) async {
     if (oldIndex == newIndex) return;
-
-    final reordered = [...products];
-    final product = reordered.removeAt(oldIndex);
-    reordered.insert(newIndex, product);
+    final flattened = <Product>[];
+    for (final group in groups) {
+      if (group.category == category) {
+        final reordered = [...group.items];
+        final moved = reordered.removeAt(oldIndex);
+        reordered.insert(newIndex, moved);
+        flattened.addAll(reordered);
+      } else {
+        flattened.addAll(group.items);
+      }
+    }
     try {
-      await _repository.saveProductOrder(reordered);
+      await _repository.saveProductOrder(flattened);
       if (mounted) _showMessage('Ordem dos produtos atualizada.');
     } on Object catch (error) {
       if (mounted) {
@@ -522,6 +455,14 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           }
 
           final profile = profileSnapshot.data ?? _defaultProfile();
+          if (widget.openPublishOnStart && !_didAutoOpenPublish) {
+            _didAutoOpenPublish = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                _editProduct(profile, sortOrder: _nextProductSortOrder);
+              }
+            });
+          }
           return ListView(
             padding: const EdgeInsets.all(18),
             children: [
@@ -575,42 +516,167 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
                   if (products.isEmpty) {
                     return const _EmptyProducts();
                   }
+
+                  final groups = _groupProductsByCategory(profile, products);
+                  final availableCategoryNames = groups
+                      .map((g) => g.category)
+                      .toSet();
+                  final activeFilter =
+                      _selectedCategoryFilter != null &&
+                          availableCategoryNames.contains(
+                            _selectedCategoryFilter,
+                          )
+                      ? _selectedCategoryFilter
+                      : null;
+                  final visibleGroups = activeFilter == null
+                      ? groups
+                      : groups
+                            .where((g) => g.category == activeFilter)
+                            .toList();
+                  final effectiveExpanded = activeFilter ??
+                      (_hasInteractedWithCategoryAccordion
+                          ? _expandedCategory
+                          : (groups.isNotEmpty ? groups.first.category : null));
+
                   return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () =>
-                              _organizeCategories(profile, products),
-                          icon: const Icon(Icons.category_outlined, size: 18),
-                          label: const Text('Organizar categorias'),
-                        ),
-                      ),
-                      ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        buildDefaultDragHandles: false,
-                        itemCount: products.length,
-                        onReorderItem: (oldIndex, newIndex) =>
-                            _saveProductOrder(products, oldIndex, newIndex),
-                        itemBuilder: (context, index) {
-                          final item = products[index];
-                          return _ProductManagementTile(
-                            key: ValueKey(item.id),
-                            index: index,
-                            product: item,
-                            isFeatured: profile.featuredProductIds.contains(
-                              item.id,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${products.length} ${products.length == 1 ? 'produto' : 'produtos'} · '
+                              '${groups.length} ${groups.length == 1 ? 'categoria' : 'categorias'}',
+                              style: TextStyle(
+                                color: tokens.muted,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                            onToggleFeatured: () =>
-                                _toggleProductFeatured(profile, item.id),
-                            onEdit: () => _editProduct(profile, product: item),
-                            onDelete: () => _deleteProduct(item),
-                            onToggleVisibility: () =>
-                                _toggleProductVisibility(item),
-                          );
-                        },
+                          ),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _organizeCategories(profile, products),
+                            icon: const Icon(Icons.category_outlined, size: 18),
+                            label: const Text('Organizar categorias'),
+                          ),
+                        ],
                       ),
+                      if (groups.length > 1) ...[
+                        const SizedBox(height: 4),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  visualDensity: VisualDensity.compact,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  label: Text('Todas (${products.length})'),
+                                  selected: activeFilter == null,
+                                  selectedColor: tokens.chipSelectedBg,
+                                  backgroundColor: tokens.cardBg,
+                                  side: BorderSide(
+                                    color: activeFilter == null
+                                        ? tokens.brandGreen
+                                        : tokens.border,
+                                  ),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: activeFilter == null
+                                        ? tokens.brandGreen
+                                        : tokens.body,
+                                  ),
+                                  onSelected: (_) {
+                                    setState(() {
+                                      _selectedCategoryFilter = null;
+                                    });
+                                  },
+                                ),
+                              ),
+                              for (final group in groups)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    label: Text(
+                                      '${group.category} (${group.items.length})',
+                                    ),
+                                    selected: activeFilter == group.category,
+                                    selectedColor: tokens.chipSelectedBg,
+                                    backgroundColor: tokens.cardBg,
+                                    side: BorderSide(
+                                      color: activeFilter == group.category
+                                          ? tokens.brandGreen
+                                          : tokens.border,
+                                    ),
+                                    labelStyle: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: activeFilter == group.category
+                                          ? tokens.brandGreen
+                                          : tokens.body,
+                                    ),
+                                    onSelected: (_) {
+                                      setState(() {
+                                        _selectedCategoryFilter =
+                                            activeFilter == group.category
+                                                ? null
+                                                : group.category;
+                                        _expandedCategory = group.category;
+                                        _hasInteractedWithCategoryAccordion =
+                                            true;
+                                      });
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      for (final group in visibleGroups)
+                        _CategoryProductsGroup(
+                          key: ValueKey('cat-group-${group.category}'),
+                          category: group.category,
+                          items: group.items,
+                          isExpanded: effectiveExpanded == group.category,
+                          onToggle: () {
+                            setState(() {
+                              _hasInteractedWithCategoryAccordion = true;
+                              _expandedCategory =
+                                  effectiveExpanded == group.category
+                                      ? null
+                                      : group.category;
+                            });
+                          },
+                          onAddProductInCategory: () => _editProduct(
+                            profile,
+                            initialCategory: group.category == 'Sem categoria'
+                                ? null
+                                : group.category,
+                            sortOrder: _nextProductSortOrder,
+                          ),
+                          featuredProductIds: profile.featuredProductIds,
+                          onReorder: (oldIndex, newIndex) =>
+                              _saveCategoryProductOrder(
+                                groups,
+                                group.category,
+                                oldIndex,
+                                newIndex,
+                              ),
+                          onToggleFeatured: (productId) =>
+                              _toggleProductFeatured(profile, productId),
+                          onEdit: (item) =>
+                              _editProduct(profile, product: item),
+                          onDelete: _deleteProduct,
+                          onToggleVisibility: _toggleProductVisibility,
+                        ),
                     ],
                   );
                 },
@@ -622,61 +688,6 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
       ),
     );
   }
-
-  Widget _textField(
-    TextEditingController controller,
-    String label, {
-    bool required = false,
-    bool isUrl = false,
-    bool isPrice = false,
-    int maxLines = 1,
-    TextInputType? keyboardType,
-    String? Function(String?)? additionalValidator,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: controller,
-        keyboardType: keyboardType,
-        maxLines: maxLines,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-          isDense: true,
-        ),
-        validator: (value) {
-          final text = value?.trim() ?? '';
-          if (required && text.isEmpty) return 'Campo obrigatório.';
-          if (isUrl && text.isNotEmpty) {
-            final uri = Uri.tryParse(text);
-            if (uri == null ||
-                !uri.hasScheme ||
-                !{'http', 'https'}.contains(uri.scheme)) {
-              return 'Informe uma URL http ou https válida.';
-            }
-          }
-          if (isPrice && text.isNotEmpty && _parsePrice(text) == null) {
-            return 'Informe um preço válido.';
-          }
-          if (additionalValidator != null) return additionalValidator(value);
-          return null;
-        },
-      ),
-    );
-  }
-
-  double? _parsePrice(String value) {
-    final text = value.trim().replaceAll(RegExp(r'[^0-9,.]'), '');
-    if (text.isEmpty) return null;
-    final normalized = text.contains(',')
-        ? text.replaceAll('.', '').replaceAll(',', '.')
-        : text;
-    final amount = double.tryParse(normalized);
-    return amount != null && amount > 0 ? amount : null;
-  }
-
-  String _formatPrice(double amount) =>
-      'R\$ ${amount.toStringAsFixed(2).replaceAll('.', ',')}';
 }
 
 class _StoreProfileCard extends StatelessWidget {
@@ -799,6 +810,166 @@ class _StoreProfileCard extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryProductsGroup extends StatelessWidget {
+  const _CategoryProductsGroup({
+    super.key,
+    required this.category,
+    required this.items,
+    required this.isExpanded,
+    required this.onToggle,
+    required this.onAddProductInCategory,
+    required this.featuredProductIds,
+    required this.onReorder,
+    required this.onToggleFeatured,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onToggleVisibility,
+  });
+
+  final String category;
+  final List<Product> items;
+  final bool isExpanded;
+  final VoidCallback onToggle;
+  final VoidCallback onAddProductInCategory;
+  final List<String> featuredProductIds;
+  final void Function(int oldIndex, int newIndex) onReorder;
+  final ValueChanged<String> onToggleFeatured;
+  final ValueChanged<Product> onEdit;
+  final ValueChanged<Product> onDelete;
+  final ValueChanged<Product> onToggleVisibility;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = WizardThemeTokens.of(context);
+    final publishedCount = items.where((p) => p.published).length;
+    final hiddenCount = items.length - publishedCount;
+    final subtitleText = hiddenCount > 0
+        ? '${items.length} ${items.length == 1 ? 'produto' : 'produtos'} · $hiddenCount ${hiddenCount == 1 ? 'oculto' : 'ocultos'}'
+        : '${items.length} ${items.length == 1 ? 'produto' : 'produtos'}';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: tokens.cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isExpanded
+              ? tokens.brandGreen.withValues(alpha: 0.45)
+              : tokens.border,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: isExpanded
+                ? tokens.softGreenBg.withValues(alpha: tokens.isDark ? 0.45 : 0.6)
+                : Colors.transparent,
+            child: InkWell(
+              onTap: onToggle,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: tokens.softGreenBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        isExpanded
+                            ? Icons.folder_open_rounded
+                            : Icons.folder_outlined,
+                        size: 18,
+                        color: tokens.brandGreen,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: tokens.title,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            subtitleText,
+                            style: TextStyle(
+                              color: tokens.muted,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Publicar em $category',
+                      onPressed: onAddProductInCategory,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.add_circle_outline_rounded,
+                        size: 20,
+                        color: tokens.brandGreen,
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: tokens.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (isExpanded) ...[
+            Divider(height: 1, color: tokens.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                itemCount: items.length,
+                onReorderItem: onReorder,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return _ProductManagementTile(
+                    key: ValueKey(item.id),
+                    index: index,
+                    product: item,
+                    isFeatured: featuredProductIds.contains(item.id),
+                    onToggleFeatured: () => onToggleFeatured(item.id),
+                    onEdit: () => onEdit(item),
+                    onDelete: () => onDelete(item),
+                    onToggleVisibility: () => onToggleVisibility(item),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1081,30 +1252,4 @@ class _LoadError extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _DialogControllerOwner extends StatefulWidget {
-  const _DialogControllerOwner({
-    required this.controllers,
-    required this.child,
-  });
-
-  final List<TextEditingController> controllers;
-  final Widget child;
-
-  @override
-  State<_DialogControllerOwner> createState() => _DialogControllerOwnerState();
-}
-
-class _DialogControllerOwnerState extends State<_DialogControllerOwner> {
-  @override
-  void dispose() {
-    for (final controller in widget.controllers) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

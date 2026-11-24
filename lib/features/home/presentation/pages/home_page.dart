@@ -8,7 +8,9 @@ import '../../../favorites/presentation/pages/favorites_page.dart';
 import '../../../offers/presentation/pages/offers_page.dart';
 import '../../../product_search/presentation/pages/main_page.dart';
 import '../../../product_search/presentation/pages/search_explore_page.dart';
+import '../../../profile/data/repositories/store_repository.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
+import '../../../profile/presentation/pages/storefront_preview_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -18,6 +20,7 @@ class HomePage extends StatefulWidget {
     this.authGateway,
     this.user,
     this.userRole = 'customer',
+    this.storeRepository,
   });
 
   final int initialIndex;
@@ -25,6 +28,7 @@ class HomePage extends StatefulWidget {
   final AuthGateway? authGateway;
   final AuthenticatedUser? user;
   final String userRole;
+  final StoreManagementRepository? storeRepository;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -34,12 +38,17 @@ class _HomePageState extends State<HomePage> {
   late int _currentIndex;
   late final List<Widget> _pages;
 
+  bool get _isMerchant => widget.userRole == 'advertiser';
+
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
     ComparisonsManager.instance.init();
     CartManager.instance.init();
+    final merchantName = widget.user?.displayName.trim().isNotEmpty == true
+        ? widget.user!.displayName.trim()
+        : 'Minha Loja';
     _pages = [
       MainPage(
         loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
@@ -50,6 +59,9 @@ class _HomePageState extends State<HomePage> {
         onNavigateToFavorites: () => setState(() => _currentIndex = 2),
         onNavigateToProfile: () => setState(() => _currentIndex = 4),
         onNavigateToOffers: () => setState(() => _currentIndex = 3),
+        onNavigateToStorefront: _isMerchant
+            ? () => setState(() => _currentIndex = 2)
+            : null,
       ),
       SearchExplorePage(
         initialCategory: widget.initialSearchCategory,
@@ -58,7 +70,15 @@ class _HomePageState extends State<HomePage> {
         onNavigateToFavorites: () => setState(() => _currentIndex = 2),
         onNavigateToProfile: () => setState(() => _currentIndex = 4),
       ),
-      const FavoritesPage(),
+      if (_isMerchant)
+        StorefrontPreviewPage(
+          ownerUid: widget.user?.uid ?? '',
+          accountName: merchantName,
+          repository: widget.storeRepository,
+          embeddedInTab: true,
+        )
+      else
+        const FavoritesPage(),
       OffersPage(
         loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
         onOpenCategories: () => setState(() => _currentIndex = 1),
@@ -172,28 +192,35 @@ class _HomePageState extends State<HomePage> {
                 ),
                 elevation: 0,
                 labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                destinations: const [
-                  NavigationDestination(
+                destinations: [
+                  const NavigationDestination(
                     icon: Icon(Icons.home_outlined),
                     selectedIcon: Icon(Icons.home_rounded),
                     label: 'Início',
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
                     icon: Icon(Icons.grid_view_outlined),
                     selectedIcon: Icon(Icons.grid_view_rounded),
                     label: 'Categorias',
                   ),
-                  NavigationDestination(
-                    icon: Icon(Icons.favorite_border_rounded),
-                    selectedIcon: Icon(Icons.favorite_rounded),
-                    label: 'Favoritos',
-                  ),
-                  NavigationDestination(
+                  if (_isMerchant)
+                    const NavigationDestination(
+                      icon: Icon(Icons.storefront_outlined),
+                      selectedIcon: Icon(Icons.storefront_rounded),
+                      label: 'Vitrine',
+                    )
+                  else
+                    const NavigationDestination(
+                      icon: Icon(Icons.favorite_border_rounded),
+                      selectedIcon: Icon(Icons.favorite_rounded),
+                      label: 'Favoritos',
+                    ),
+                  const NavigationDestination(
                     icon: Icon(Icons.local_offer_outlined),
                     selectedIcon: Icon(Icons.local_offer_rounded),
                     label: 'Ofertas',
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
                     icon: Icon(Icons.person_outline_rounded),
                     selectedIcon: Icon(Icons.person_rounded),
                     label: 'Perfil',

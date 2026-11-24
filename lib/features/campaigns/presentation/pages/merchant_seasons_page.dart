@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/step_wizard_sheet.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../../profile/data/repositories/store_repository.dart';
 import '../../data/datasources/campaigns_store.dart';
@@ -14,6 +15,7 @@ class MerchantSeasonsPage extends StatefulWidget {
     required this.storeName,
     this.storeRepository,
     this.submissionsRepository,
+    this.initialSeasonId,
     super.key,
   });
 
@@ -21,6 +23,7 @@ class MerchantSeasonsPage extends StatefulWidget {
   final String storeName;
   final StoreManagementRepository? storeRepository;
   final SeasonSubmissionsDataSource? submissionsRepository;
+  final String? initialSeasonId;
 
   @override
   State<MerchantSeasonsPage> createState() => _MerchantSeasonsPageState();
@@ -29,6 +32,7 @@ class MerchantSeasonsPage extends StatefulWidget {
 class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
   late final StoreManagementRepository _storeRepo;
   late final SeasonSubmissionsDataSource _subRepo;
+  bool _didAutoOpenInitialSeason = false;
 
   @override
   void initState() {
@@ -47,19 +51,21 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
     Campaign season,
     List<SeasonSubmission> existingSubmissions,
   ) async {
-    final submittedIds = existingSubmissions
-        .where((s) => s.seasonId == season.id)
-        .map((s) => s.productId)
-        .toSet();
+    final submittedByProductId = {
+      for (final s in existingSubmissions.where((s) => s.seasonId == season.id))
+        s.productId: s,
+    };
 
+    final sheetTokens = WizardThemeTokens.of(context);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: sheetTokens.sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
+        final tokens = WizardThemeTokens.of(ctx);
         return DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.72,
@@ -79,7 +85,7 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
+                          color: tokens.border,
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
@@ -87,16 +93,16 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                     const SizedBox(height: 14),
                     Text(
                       'Inscrever produtos · ${season.title}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.darkTeal,
+                        color: tokens.title,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Selecione itens já cadastrados no seu catálogo para enviar à avaliação administrativa.',
-                      style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 12.5, color: tokens.muted),
                     ),
                     const SizedBox(height: 14),
                     if (!snapshot.hasData &&
@@ -105,12 +111,12 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                         child: Center(child: CircularProgressIndicator()),
                       )
                     else if (products.isEmpty)
-                      const Expanded(
+                      Expanded(
                         child: Center(
                           child: Text(
                             'Cadastre produtos na sua loja antes de inscrevê-los em uma temporada.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF64748B)),
+                            style: TextStyle(color: tokens.muted),
                           ),
                         ),
                       )
@@ -122,17 +128,14 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                           separatorBuilder: (_, _) => const SizedBox(height: 8),
                           itemBuilder: (ctx, index) {
                             final product = products[index];
-                            final alreadySubmitted = submittedIds.contains(
-                              product.id,
-                            );
+                            final existingSub = submittedByProductId[product.id];
+                            final alreadySubmitted = existingSub != null;
                             return Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAFC),
+                                color: tokens.cardBg,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: const Color(0xFFE2E8F0),
-                                ),
+                                border: Border.all(color: tokens.border),
                               ),
                               child: Row(
                                 children: [
@@ -146,9 +149,9 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                               product.imageUrl,
                                               fit: BoxFit.cover,
                                               errorBuilder: (_, _, _) =>
-                                                  _fallbackIcon(),
+                                                  _fallbackIcon(tokens),
                                             )
-                                          : _fallbackIcon(),
+                                          : _fallbackIcon(tokens),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -161,16 +164,16 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                           product.name,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontWeight: FontWeight.w800,
-                                            color: AppColors.darkTeal,
+                                            color: tokens.title,
                                           ),
                                         ),
                                         Text(
                                           '${product.category} · ${product.price}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
-                                            color: AppColors.primaryGreen,
+                                            color: tokens.brandGreen,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -185,16 +188,52 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                         vertical: 6,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFE6F7F0),
+                                        color: existingSub.status ==
+                                                SubmissionStatus.approved
+                                            ? tokens.softGreenBg
+                                            : (tokens.isDark
+                                                  ? const Color(0xFF33260B)
+                                                  : const Color(0xFFFEF3C7)),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
-                                      child: const Text(
-                                        'Enviado',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.primaryGreen,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            existingSub.status ==
+                                                    SubmissionStatus.approved
+                                                ? Icons.check_circle_rounded
+                                                : Icons.hourglass_top_rounded,
+                                            size: 13,
+                                            color: existingSub.status ==
+                                                    SubmissionStatus.approved
+                                                ? tokens.brandGreen
+                                                : (tokens.isDark
+                                                      ? const Color(0xFFFBBF24)
+                                                      : const Color(0xFFD97706)),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            existingSub.status ==
+                                                    SubmissionStatus.pending
+                                                ? 'Pendente'
+                                                : existingSub.status.label,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: existingSub.status ==
+                                                      SubmissionStatus.approved
+                                                  ? tokens.brandGreen
+                                                  : (tokens.isDark
+                                                        ? const Color(
+                                                            0xFFFDE68A,
+                                                          )
+                                                        : const Color(
+                                                            0xFFD97706,
+                                                          )),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     )
                                   else
@@ -213,8 +252,14 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                               context,
                                             ).showSnackBar(
                                               SnackBar(
+                                                duration: const Duration(
+                                                  seconds: 6,
+                                                ),
+                                                behavior:
+                                                    SnackBarBehavior.floating,
                                                 content: Text(
-                                                  '"${product.name}" enviado para avaliação em ${season.title}!',
+                                                  '"${product.name}" enviado para validação em ${season.title}. '
+                                                  'A aprovação leva alguns minutos — aguarde enquanto o produto fica pendente.',
                                                 ),
                                                 backgroundColor:
                                                     AppColors.darkTeal,
@@ -265,38 +310,41 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
     );
   }
 
-  Widget _fallbackIcon() => Container(
-    color: const Color(0xFFE6F7F0),
+  Widget _fallbackIcon(WizardThemeTokens tokens) => Container(
+    color: tokens.softGreenBg,
     alignment: Alignment.center,
-    child: const Icon(
+    child: Icon(
       Icons.inventory_2_outlined,
-      color: AppColors.primaryGreen,
+      color: tokens.brandGreen,
     ),
   );
 
   @override
   Widget build(BuildContext context) {
+    final tokens = WizardThemeTokens.of(context);
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: tokens.sheetBg,
         appBar: AppBar(
-          title: const Text(
+          title: Text(
             'Participação em Temporadas',
             style: TextStyle(
-              color: AppColors.darkTeal,
+              color: tokens.title,
               fontWeight: FontWeight.w800,
             ),
           ),
-          backgroundColor: Colors.white,
+          backgroundColor: tokens.headerBg,
+          foregroundColor: tokens.title,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          bottom: const TabBar(
-            labelColor: AppColors.primaryGreen,
-            unselectedLabelColor: Color(0xFF64748B),
-            indicatorColor: AppColors.primaryGreen,
-            labelStyle: TextStyle(fontWeight: FontWeight.w800),
-            tabs: [
+          bottom: TabBar(
+            labelColor: tokens.brandGreen,
+            unselectedLabelColor: tokens.muted,
+            indicatorColor: tokens.brandGreen,
+            dividerColor: tokens.border,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+            tabs: const [
               Tab(text: 'Temporadas'),
               Tab(text: 'Minhas Inscrições'),
             ],
@@ -319,11 +367,25 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                               SeasonLifecycleStatus.canceled,
                         )
                         .toList();
+                    if (widget.initialSeasonId != null &&
+                        !_didAutoOpenInitialSeason) {
+                      final target = relevant
+                          .where((c) => c.id == widget.initialSeasonId)
+                          .firstOrNull;
+                      if (target != null) {
+                        _didAutoOpenInitialSeason = true;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) {
+                            _openSubmitProductSheet(target, submissions);
+                          }
+                        });
+                      }
+                    }
                     if (relevant.isEmpty) {
-                      return const Center(
+                      return Center(
                         child: Text(
                           'Nenhuma temporada disponível no momento.',
-                          style: TextStyle(color: Color(0xFF64748B)),
+                          style: TextStyle(color: tokens.muted),
                         ),
                       );
                     }
@@ -335,19 +397,23 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                         final season = relevant[index];
                         final lifecycle = season.effectiveLifecycleStatus();
                         final canRegister = season.isOpenForRegistrations();
-                        final myCount = submissions
+                        final seasonSubs = submissions
                             .where((s) => s.seasonId == season.id)
-                            .length;
+                            .toList();
+                        final myCount = seasonSubs.length;
+                        final pendingSubs = seasonSubs
+                            .where((s) => s.status == SubmissionStatus.pending)
+                            .toList();
 
                         return Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: tokens.cardBg,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
                               color: canRegister
-                                  ? AppColors.primaryGreen.withValues(alpha: 0.45)
-                                  : const Color(0xFFE2E8F0),
+                                  ? tokens.brandGreen.withValues(alpha: 0.45)
+                                  : tokens.border,
                             ),
                           ),
                           child: Column(
@@ -363,10 +429,10 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                   Expanded(
                                     child: Text(
                                       season.title,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 16.5,
                                         fontWeight: FontWeight.w800,
-                                        color: AppColors.darkTeal,
+                                        color: tokens.title,
                                       ),
                                     ),
                                   ),
@@ -377,8 +443,8 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: canRegister
-                                          ? const Color(0xFFE6F7F0)
-                                          : const Color(0xFFF1F5F9),
+                                          ? tokens.softGreenBg
+                                          : tokens.subtleBg,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
@@ -387,8 +453,8 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                         fontSize: 11,
                                         fontWeight: FontWeight.w800,
                                         color: canRegister
-                                            ? AppColors.primaryGreen
-                                            : const Color(0xFF475569),
+                                            ? tokens.brandGreen
+                                            : tokens.muted,
                                       ),
                                     ),
                                   ),
@@ -397,9 +463,9 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                               const SizedBox(height: 8),
                               Text(
                                 season.description,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF475569),
+                                  color: tokens.body,
                                   height: 1.35,
                                 ),
                               ),
@@ -409,14 +475,17 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                 runSpacing: 6,
                                 children: [
                                   _dateChip(
+                                    tokens,
                                     Icons.how_to_reg_outlined,
                                     'Inscrições: ${_formatDate(season.registrationStartDate)} - ${_formatDate(season.registrationEndDate)}',
                                   ),
                                   _dateChip(
+                                    tokens,
                                     Icons.rocket_launch_outlined,
                                     'Lançamento: ${_formatDate(season.effectiveLaunchDate)}',
                                   ),
                                   _dateChip(
+                                    tokens,
                                     Icons.event_busy_outlined,
                                     'Encerramento: ${_formatDate(season.endDate)}',
                                   ),
@@ -428,19 +497,102 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
+                                    color: tokens.subtleBg,
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
-                                    ),
+                                    border: Border.all(color: tokens.border),
                                   ),
                                   child: Text(
                                     'Regras: ${season.rules}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.darkTeal,
+                                      color: tokens.body,
                                       height: 1.35,
                                     ),
+                                  ),
+                                ),
+                              ],
+                              if (pendingSubs.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: tokens.isDark
+                                        ? const Color(0xFF2D220A)
+                                        : const Color(0xFFFFFBEB),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: tokens.isDark
+                                          ? const Color(0xFF78510B)
+                                          : const Color(0xFFFDE68A),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.hourglass_top_rounded,
+                                            size: 15,
+                                            color: tokens.isDark
+                                                ? const Color(0xFFFBBF24)
+                                                : const Color(0xFFD97706),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              'Aguardando validação (leva alguns minutos para aprovação)',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: tokens.isDark
+                                                    ? const Color(0xFFFDE68A)
+                                                    : const Color(0xFFB45309),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final pending in pendingSubs)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: tokens.isDark
+                                                    ? const Color(0xFF1F1707)
+                                                    : Colors.white,
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                                border: Border.all(
+                                                  color: tokens.isDark
+                                                      ? const Color(0xFF92610E)
+                                                      : const Color(0xFFFCD34D),
+                                                ),
+                                              ),
+                                              child: Text(
+                                                '${pending.productName} · Pendente',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: tokens.isDark
+                                                      ? const Color(0xFFFDE68A)
+                                                      : const Color(0xFF92400E),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -449,10 +601,10 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                 children: [
                                   Text(
                                     '$myCount ${myCount == 1 ? 'produto inscrito' : 'produtos inscritos'}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF64748B),
+                                      color: tokens.muted,
                                     ),
                                   ),
                                   const Spacer(),
@@ -491,13 +643,13 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                         !subSnap.hasData
                     ? const Center(child: CircularProgressIndicator())
                     : submissions.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Padding(
-                          padding: EdgeInsets.all(32),
+                          padding: const EdgeInsets.all(32),
                           child: Text(
                             'Você ainda não enviou produtos para avaliação em temporadas.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF64748B)),
+                            style: TextStyle(color: tokens.muted),
                           ),
                         ),
                       )
@@ -509,31 +661,41 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                           final sub = submissions[index];
                           final (badgeBg, badgeFg) = switch (sub.status) {
                             SubmissionStatus.approved => (
-                              const Color(0xFFE6F7F0),
-                              const Color(0xFF047857),
+                              tokens.softGreenBg,
+                              tokens.brandGreen,
                             ),
                             SubmissionStatus.rejected => (
-                              const Color(0xFFFEE2E2),
-                              const Color(0xFFB91C1C),
+                              tokens.isDark
+                                  ? const Color(0xFF3F1317)
+                                  : const Color(0xFFFEE2E2),
+                              tokens.isDark
+                                  ? const Color(0xFFFCA5A5)
+                                  : const Color(0xFFB91C1C),
                             ),
                             SubmissionStatus.changesRequested => (
-                              const Color(0xFFFEF3C7),
-                              const Color(0xFFB45309),
+                              tokens.isDark
+                                  ? const Color(0xFF33260B)
+                                  : const Color(0xFFFEF3C7),
+                              tokens.isDark
+                                  ? const Color(0xFFFDE68A)
+                                  : const Color(0xFFB45309),
                             ),
                             SubmissionStatus.pending => (
-                              const Color(0xFFE0F2FE),
-                              const Color(0xFF0369A1),
+                              tokens.isDark
+                                  ? const Color(0xFF0C2E42)
+                                  : const Color(0xFFE0F2FE),
+                              tokens.isDark
+                                  ? const Color(0xFF7DD3FC)
+                                  : const Color(0xFF0369A1),
                             ),
                           };
 
                           return Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: tokens.cardBg,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                              ),
+                              border: Border.all(color: tokens.border),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -547,17 +709,17 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
                                         children: [
                                           Text(
                                             sub.productName,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 15,
                                               fontWeight: FontWeight.w800,
-                                              color: AppColors.darkTeal,
+                                              color: tokens.title,
                                             ),
                                           ),
                                           Text(
                                             'Temporada: ${sub.seasonTitle} · ${sub.productPrice}',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12,
-                                              color: Color(0xFF64748B),
+                                              color: tokens.muted,
                                             ),
                                           ),
                                         ],
@@ -662,18 +824,18 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
     );
   }
 
-  Widget _dateChip(IconData icon, String text) {
+  Widget _dateChip(WizardThemeTokens tokens, IconData icon, String text) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: AppColors.primaryGreen),
+        Icon(icon, size: 14, color: tokens.brandGreen),
         const SizedBox(width: 4),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: AppColors.darkTeal,
+            color: tokens.body,
           ),
         ),
       ],

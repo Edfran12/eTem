@@ -26,6 +26,8 @@ import '../../../profile/data/repositories/store_reviews_store.dart';
 import '../../../profile/domain/entities/store_account_profile.dart';
 import '../../../profile/presentation/pages/admin_users_stores_page.dart';
 import '../../../profile/presentation/pages/store_management_page.dart';
+import '../../../profile/presentation/pages/storefront_preview_page.dart';
+import '../../../profile/presentation/widgets/merchant_home_dashboard.dart';
 import '../../../sponsors/domain/entities/sponsor.dart';
 import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
 import '../../../sponsors/presentation/pages/sponsor_profile_page.dart';
@@ -55,6 +57,7 @@ class MainPage extends StatefulWidget {
     this.onNavigateToFavorites,
     this.onNavigateToProfile,
     this.onNavigateToOffers,
+    this.onNavigateToStorefront,
   });
 
   final AuthenticatedUser? user;
@@ -65,6 +68,7 @@ class MainPage extends StatefulWidget {
   final VoidCallback? onNavigateToFavorites;
   final VoidCallback? onNavigateToProfile;
   final VoidCallback? onNavigateToOffers;
+  final VoidCallback? onNavigateToStorefront;
 
   @override
   State<MainPage> createState() => _MainPageState();
@@ -881,6 +885,18 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  void _openMerchantPublishProduct() {
+    _pushPage(
+      StoreManagementPage(
+        ownerUid: widget.user?.uid ?? '',
+        accountName: widget.user?.displayName.isNotEmpty == true
+            ? widget.user!.displayName
+            : 'Minha Loja',
+        openPublishOnStart: true,
+      ),
+    );
+  }
+
   void _openMerchantStore() {
     _pushPage(
       StoreManagementPage(
@@ -892,11 +908,27 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  void _openMerchantSeasons() {
+  void _openMerchantSeasons({String? initialSeasonId}) {
     _pushPage(
       MerchantSeasonsPage(
         ownerUid: widget.user?.uid ?? '',
         storeName: widget.user?.displayName.isNotEmpty == true
+            ? widget.user!.displayName
+            : 'Minha Loja',
+        initialSeasonId: initialSeasonId,
+      ),
+    );
+  }
+
+  void _openMerchantStorefront() {
+    if (widget.onNavigateToStorefront != null) {
+      widget.onNavigateToStorefront!();
+      return;
+    }
+    _pushPage(
+      StorefrontPreviewPage(
+        ownerUid: widget.user?.uid ?? '',
+        accountName: widget.user?.displayName.isNotEmpty == true
             ? widget.user!.displayName
             : 'Minha Loja',
       ),
@@ -927,6 +959,7 @@ class _MainPageState extends State<MainPage> {
       onNavigateToAccount: widget.onNavigateToProfile,
       onNavigateToSupport: () =>
           _showStatusSnackBar('Central de suporte e ajuda do eTem!'),
+      onOpenMerchantPublishProduct: _openMerchantPublishProduct,
       onOpenMerchantStore: _openMerchantStore,
       onOpenMerchantSeasons: _openMerchantSeasons,
       onOpenMerchantMessages: _openMessagesPage,
@@ -968,6 +1001,7 @@ class _MainPageState extends State<MainPage> {
       onNavigateToAccount: widget.onNavigateToProfile,
       onNavigateToSupport: () =>
           _showStatusSnackBar('Central de suporte e ajuda do eTem!'),
+      onOpenMerchantPublishProduct: _openMerchantPublishProduct,
       onOpenMerchantStore: _openMerchantStore,
       onOpenMerchantSeasons: _openMerchantSeasons,
       onOpenMerchantMessages: _openMessagesPage,
@@ -1035,8 +1069,25 @@ class _MainPageState extends State<MainPage> {
                             : 18,
                       ),
 
-                      // 2. Banner promocional principal, 3. Lojas próximas, 4. Temporadas em destaque.
-                      ValueListenableBuilder<List<Campaign>>(
+                      if (widget.userRole == 'advertiser')
+                        MerchantHomeDashboard(
+                          storeName: widget.user?.displayName ?? 'Minha Loja',
+                          onPublishProduct: _openMerchantPublishProduct,
+                          onOpenStorefront: _openMerchantStorefront,
+                          onOpenStoreManagement: _openMerchantStore,
+                          onOpenMessages: _openMessagesPage,
+                          onOpenSuppliers: () => _pushPage(
+                            const SuppliersCatalogPage(isAdmin: false),
+                          ),
+                          onOpenAllSeasons: () => _openMerchantSeasons(),
+                          onAddProductToCampaign: (campaign) =>
+                              _openMerchantSeasons(
+                                initialSeasonId: campaign.id,
+                              ),
+                        )
+                      else
+                        // 2. Banner promocional principal, 3. Lojas próximas, 4. Temporadas em destaque.
+                        ValueListenableBuilder<List<Campaign>>(
                         valueListenable: CampaignsStore.campaignsNotifier,
                         builder: (context, campaigns, _) {
                           final slides = _activeHeroSlides(campaigns);

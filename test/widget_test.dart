@@ -173,6 +173,11 @@ void main() {
   testWidgets('merchant can publish a product from the store profile', (
     WidgetTester tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final repository = _FakeStoreRepository();
     await tester.pumpWidget(
       MaterialApp(
@@ -187,24 +192,40 @@ void main() {
 
     await tester.tap(find.text('Publicar produto').first);
     await tester.pumpAndSettle();
+
+    // Etapa 1: Produto & Categoria
+    expect(find.text('Etapa 1 de 3'), findsOneWidget);
     await tester.enterText(
       find.byType(TextFormField).at(0),
       'Cafeteira elétrica',
     );
-    await tester.enterText(find.byType(TextFormField).at(1), 'Casa');
-    await tester.enterText(find.byType(TextFormField).at(3), '149,90');
-    await tester.tap(
-      find
-          .descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('Publicar produto'),
-          )
-          .last,
-    );
+    await tester.ensureVisible(find.text('Casa & Decoração'));
+    await tester.tap(find.text('Casa & Decoração'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Próxima etapa'));
+    await tester.pumpAndSettle();
+
+    // Etapa 2: Preço & Oferta
+    expect(find.text('Etapa 2 de 3'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), '149,90');
+    await tester.tap(find.text('Este produto está em promoção?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(1), '199,90');
+    await tester.pumpAndSettle();
+    expect(find.text('25% OFF'), findsOneWidget);
+    await tester.tap(find.text('Próxima etapa'));
+    await tester.pumpAndSettle();
+
+    // Etapa 3: Foto & Pré-visualização
+    expect(find.text('Etapa 3 de 3'), findsOneWidget);
+    expect(find.text('Cafeteira elétrica'), findsOneWidget);
+    await tester.tap(find.text('Publicar produto').last);
     await tester.pumpAndSettle();
 
     expect(repository.savedProducts, hasLength(1));
     expect(repository.savedProducts.single.name, 'Cafeteira elétrica');
+    expect(repository.savedProducts.single.category, 'Casa & Decoração');
+    expect(repository.savedProducts.single.discount, 25);
     expect(repository.savedProductIds.single, isNull);
     expect(find.text('Produto publicado na loja.'), findsOneWidget);
   });
@@ -1850,6 +1871,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Lojista: vê Fornecedores em Explorar e Área do Lojista recolhida; não vê Administração.
+      var merchantPublishTapped = false;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -1863,6 +1885,7 @@ void main() {
               sponsorDataSource: sponsorRepo,
               chatDataSource: chatRepo,
               communicationDataSource: commRepo,
+              onOpenMerchantPublishProduct: () => merchantPublishTapped = true,
             ),
           ),
         ),
@@ -1871,13 +1894,18 @@ void main() {
       expect(find.text('Lojista'), findsOneWidget);
       expect(find.text('Fornecedores'), findsOneWidget);
       expect(find.text('ÁREA DO LOJISTA'), findsOneWidget);
+      expect(find.text('Publicar produto'), findsNothing);
       expect(find.text('Participar de temporadas'), findsNothing);
       await tester.tap(find.text('ÁREA DO LOJISTA'));
       await tester.pumpAndSettle();
+      expect(find.text('Publicar produto'), findsOneWidget);
       expect(find.text('Participar de temporadas'), findsOneWidget);
       expect(find.text('Explorar produtos'), findsNothing);
       expect(find.text('ADMINISTRAÇÃO'), findsNothing);
       expect(find.text('Ótica Visão'), findsOneWidget);
+      await tester.tap(find.text('Publicar produto'));
+      await tester.pumpAndSettle();
+      expect(merchantPublishTapped, isTrue);
 
       // Admin: vê Administração recolhida e abre somente seus itens ao tocar.
       await tester.pumpWidget(
@@ -1907,7 +1935,7 @@ void main() {
       expect(find.text('Avaliar inscrições'), findsOneWidget);
       expect(find.text('Gestão de Fornecedores'), findsOneWidget);
       expect(find.text('Explorar produtos'), findsNothing);
-      expect(find.text('Ótica Visão'), findsOneWidget);
+      expect(find.text('PATROCINADORES'), findsOneWidget);
     },
   );
 
@@ -1981,6 +2009,13 @@ void main() {
 
       expect(submissionsRepo.submissions.length, 1);
       expect(submissionsRepo.submissions.first.status, SubmissionStatus.pending);
+      expect(
+        find.text(
+          'Aguardando validação (leva alguns minutos para aprovação)',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Camisa Xadrez · Pendente'), findsOneWidget);
 
       // Área de avaliação administrativa
       await tester.pumpWidget(
@@ -3649,6 +3684,266 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ProfilePage hides removed legacy campaign and store publish tiles',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // Lojista não vê mais "Minhas campanhas" nem "Gerenciar loja e produtos" na aba Perfil.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ProfilePage(
+            user: AuthenticatedUser(
+              uid: 'merchant-1',
+              email: 'loja@etem.com',
+              displayName: 'Loja Central',
+            ),
+            userRole: 'advertiser',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+
+      expect(find.text('MINHA LOJA'), findsOneWidget);
+      expect(find.text('Minhas campanhas'), findsNothing);
+      expect(find.text('Gerenciar loja e produtos'), findsNothing);
+      expect(find.text('Ver perfil público da loja'), findsOneWidget);
+
+      // Admin não vê mais "Gerenciar campanhas" legado na aba Perfil.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ProfilePage(
+            key: ValueKey('profile-admin'),
+            user: AuthenticatedUser(
+              uid: 'admin-1',
+              email: 'admin@etem.com',
+              displayName: 'Admin eTem',
+            ),
+            userRole: 'admin',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('ADMINISTRAÇÃO'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('ADMINISTRAÇÃO'), findsOneWidget);
+      expect(find.text('Gerenciar campanhas'), findsNothing);
+      expect(find.text('Gestão de Temporadas'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'StoreManagementPage with openPublishOnStart opens ProductPublishWizardSheet automatically',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StoreManagementPage(
+            ownerUid: 'merchant-uid',
+            accountName: 'Loja Exemplo',
+            repository: _FakeStoreRepository(),
+            openPublishOnStart: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Etapa 1 de 3'), findsOneWidget);
+      expect(find.text('DADOS DO PRODUTO'), findsOneWidget);
+      expect(find.text('CATEGORIA NA VITRINE'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'StoreManagementPage groups products by category with collapsible accordions and quick category publish',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repository = _FakeStoreRepository()
+        ..products.addAll(const [
+          Product(
+            id: 'p-1',
+            ownerUid: 'merchant-uid',
+            name: 'Air Force 1',
+            store: 'Nike',
+            category: 'Calçados',
+            neighborhood: 'Centro',
+            distanceInKm: 0,
+            hasDistance: false,
+            oldPrice: '',
+            price: 'R\$ 499,90',
+            discount: 0,
+            city: 'Feira de Santana',
+          ),
+          Product(
+            id: 'p-2',
+            ownerUid: 'merchant-uid',
+            name: 'Camiseta Dry Fit',
+            store: 'Nike',
+            category: 'Vestuário',
+            neighborhood: 'Centro',
+            distanceInKm: 0,
+            hasDistance: false,
+            oldPrice: '',
+            price: 'R\$ 129,90',
+            discount: 0,
+            city: 'Feira de Santana',
+          ),
+        ]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StoreManagementPage(
+            ownerUid: 'merchant-uid',
+            accountName: 'Nike',
+            repository: repository,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Mostra resumo de produtos e categorias + chips de filtro rápido
+      expect(find.text('2 produtos · 2 categorias'), findsOneWidget);
+      expect(find.text('Todas (2)'), findsOneWidget);
+      expect(find.text('Calçados (1)'), findsOneWidget);
+      expect(find.text('Vestuário (1)'), findsOneWidget);
+
+      // Primeira categoria (Calçados) começa aberta; segunda (Vestuário) começa recolhida
+      expect(find.text('Air Force 1'), findsOneWidget);
+      expect(find.text('Camiseta Dry Fit'), findsNothing);
+
+      // Ao tocar na categoria Vestuário, expande seus produtos e recolhe Calçados
+      await tester.ensureVisible(find.text('Vestuário'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vestuário'));
+      await tester.pumpAndSettle();
+      expect(find.text('Camiseta Dry Fit'), findsOneWidget);
+      expect(find.text('Air Force 1'), findsNothing);
+
+      // Ao tocar em "+" de Vestuário, abre o assistente já com "Vestuário" pré-selecionado
+      await tester.ensureVisible(find.byTooltip('Publicar em Vestuário'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Publicar em Vestuário'));
+      await tester.pumpAndSettle();
+      expect(find.text('Etapa 1 de 3'), findsOneWidget);
+      expect(find.text('Trocar'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'HomePage for advertiser shows dedicated Merchant Home with open campaigns and Vitrine tab with edit and publish actions',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final previousCampaigns = List<Campaign>.from(
+        CampaignsStore.campaignsNotifier.value,
+      );
+      addTearDown(
+        () => CampaignsStore.campaignsNotifier.value = previousCampaigns,
+      );
+
+      CampaignsStore.campaignsNotifier.value = [
+        Campaign(
+          id: 'camp-liberada',
+          title: 'Liquida Feira',
+          headline: 'Liquida Feira',
+          subtitle: 'Campanha especial liberada para lojistas locais',
+          description: 'Cadastre ofertas para aparecer no destaque.',
+          tag: 'Especial',
+          actionLabel: 'Explorar',
+          iconEmoji: '✨',
+          iconData: Icons.local_offer_rounded,
+          accentColor: const Color(0xFF00C48C),
+          backgroundColor: const Color(0xFF073B3A),
+          bannerImageUrl: 'assets/campaigns/consciencia_negra_banner.jpg',
+          cardImageUrl: 'assets/campaigns/consciencia_negra_banner.jpg',
+          startDate: DateTime.now().subtract(const Duration(days: 1)),
+          endDate: DateTime.now().add(const Duration(days: 15)),
+          registrationStartDate: DateTime.now().subtract(
+            const Duration(days: 2),
+          ),
+          registrationEndDate: null,
+          lifecycleStatus: SeasonLifecycleStatus.published,
+        ),
+        PrebuiltSeasonalCampaigns.verao,
+      ];
+
+      final repository = _FakeStoreRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomePage(
+            user: const AuthenticatedUser(
+              uid: 'merchant-uid',
+              email: 'loja@etem.com',
+              displayName: 'Loja Central',
+            ),
+            userRole: 'advertiser',
+            storeRepository: repository,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tela inicial exclusiva do lojista com ações rápidas e campanha liberada
+      expect(find.text('PAINEL DO LOJISTA'), findsOneWidget);
+      expect(find.text('Olá, Loja Central'), findsOneWidget);
+      expect(find.text('Campanhas liberadas'), findsOneWidget);
+      expect(find.text('Liquida Feira'), findsOneWidget);
+      expect(find.text('Verão'), findsOneWidget);
+      expect(find.text('Inscrições abertas'), findsNWidgets(2));
+      expect(find.text('Adicionar produto na campanha'), findsNWidgets(2));
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  'assets/campaigns/consciencia_negra_banner.jpg',
+        ),
+        findsOneWidget,
+      );
+
+      // Menu inferior mostra "Vitrine" no lugar de "Favoritos"
+      expect(find.text('Vitrine'), findsOneWidget);
+      expect(find.text('Favoritos'), findsNothing);
+
+      // Ao tocar na aba Vitrine, abre a vitrine da loja com ações de Editar loja e Publicar direto ali
+      await tester.tap(find.text('Vitrine'));
+      await tester.pumpAndSettle();
+      expect(find.text('Minha vitrine'), findsWidgets);
+      expect(find.text('Editar loja'), findsOneWidget);
+      expect(find.text('Publicar'), findsOneWidget);
+
+      // Ao tocar em "Publicar" direto na vitrine, abre o assistente de publicação de produto
+      await tester.tap(find.text('Publicar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Etapa 1 de 3'), findsOneWidget);
+      expect(find.text('DADOS DO PRODUTO'), findsOneWidget);
     },
   );
 

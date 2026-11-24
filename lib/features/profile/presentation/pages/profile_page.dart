@@ -15,9 +15,7 @@ import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
 import '../../../sponsors/presentation/pages/sponsor_profile_page.dart';
 import '../../../suppliers/presentation/pages/admin_suppliers_page.dart';
 import '../../../suppliers/presentation/pages/suppliers_catalog_page.dart';
-import 'admin_carousel_settings_page.dart';
 import 'admin_users_stores_page.dart';
-import 'store_management_page.dart';
 import 'storefront_preview_page.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -473,22 +471,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     Divider(height: 1, indent: 56, color: dividerColor),
                     _ProfileTile(
-                      icon: Icons.view_carousel_outlined,
-                      label: 'Gerenciar campanhas',
-                      subtitle: 'Gerencie campanhas de todos os anunciantes',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => AdminCarouselSettingsPage(
-                              ownerUid: activeUser?.uid,
-                              isAdmin: true,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Divider(height: 1, indent: 56, color: dividerColor),
-                    _ProfileTile(
                       icon: Icons.admin_panel_settings_outlined,
                       label: 'Usuários e lojas',
                       subtitle: 'Administrar contas, papéis e lojas parceiras',
@@ -576,22 +558,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     Divider(height: 1, indent: 56, color: dividerColor),
                     _ProfileTile(
-                      icon: Icons.view_carousel_outlined,
-                      label: 'Minhas campanhas',
-                      subtitle: 'Gerencie as campanhas da sua loja',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => AdminCarouselSettingsPage(
-                              ownerUid: activeUser.uid,
-                              isAdmin: false,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Divider(height: 1, indent: 56, color: dividerColor),
-                    _ProfileTile(
                       icon: Icons.storefront_outlined,
                       label: 'Ver perfil público da loja',
                       subtitle: 'Veja sua vitrine como os clientes veem',
@@ -599,22 +565,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => StorefrontPreviewPage(
-                              ownerUid: activeUser.uid,
-                              accountName: displayName,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Divider(height: 1, indent: 56, color: dividerColor),
-                    _ProfileTile(
-                      icon: Icons.inventory_2_outlined,
-                      label: 'Gerenciar loja e produtos',
-                      subtitle: 'Edite os dados da loja e publique produtos',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => StoreManagementPage(
                               ownerUid: activeUser.uid,
                               accountName: displayName,
                             ),

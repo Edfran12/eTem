@@ -72,7 +72,10 @@ service cloud.firestore {
     }
 
     match /seasonSubmissions/{submissionId} {
-      allow read: if isAdmin()
+      allow get: if isAdmin()
+        || (signedIn()
+          && (resource == null || resource.data.storeOwnerUid == request.auth.uid));
+      allow list: if isAdmin()
         || (signedIn() && resource.data.storeOwnerUid == request.auth.uid);
       allow create: if isAdmin()
         || (signedIn()

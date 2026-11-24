@@ -66,6 +66,7 @@ void abrirMenuEtem(
   VoidCallback? onNavigateToAlerts,
   VoidCallback? onNavigateToAccount,
   VoidCallback? onNavigateToSupport,
+  VoidCallback? onOpenMerchantPublishProduct,
   VoidCallback? onOpenMerchantStore,
   VoidCallback? onOpenMerchantSeasons,
   VoidCallback? onOpenMerchantMessages,
@@ -106,6 +107,7 @@ void abrirMenuEtem(
           onNavigateToAlerts: onNavigateToAlerts,
           onNavigateToAccount: onNavigateToAccount,
           onNavigateToSupport: onNavigateToSupport,
+          onOpenMerchantPublishProduct: onOpenMerchantPublishProduct,
           onOpenMerchantStore: onOpenMerchantStore,
           onOpenMerchantSeasons: onOpenMerchantSeasons,
           onOpenMerchantMessages: onOpenMerchantMessages,
@@ -154,6 +156,7 @@ class EtemSideMenu extends StatefulWidget {
     this.onNavigateToAlerts,
     this.onNavigateToAccount,
     this.onNavigateToSupport,
+    this.onOpenMerchantPublishProduct,
     this.onOpenMerchantStore,
     this.onOpenMerchantSeasons,
     this.onOpenMerchantMessages,
@@ -187,6 +190,7 @@ class EtemSideMenu extends StatefulWidget {
   final VoidCallback? onNavigateToAlerts;
   final VoidCallback? onNavigateToAccount;
   final VoidCallback? onNavigateToSupport;
+  final VoidCallback? onOpenMerchantPublishProduct;
   final VoidCallback? onOpenMerchantStore;
   final VoidCallback? onOpenMerchantSeasons;
   final VoidCallback? onOpenMerchantMessages;
@@ -657,6 +661,14 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                         isExpanded: _activeSection == _DrawerSection.merchant,
                         onToggle: () => _toggleSection(_DrawerSection.merchant),
                         children: [
+                          _DrawerNavItem(
+                            icon: Icons.add_box_outlined,
+                            label: 'Publicar produto',
+                            onTap: () => _closeAndRun(
+                              widget.onOpenMerchantPublishProduct ??
+                                  widget.onOpenMerchantStore,
+                            ),
+                          ),
                           _DrawerNavItem(
                             icon: Icons.inventory_2_outlined,
                             label: 'Gerenciar loja e produtos',

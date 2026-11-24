@@ -81,13 +81,16 @@ class SeasonSubmissionsRepository implements SeasonSubmissionsDataSource {
     return db
         .collection(_collection)
         .where('storeOwnerUid', isEqualTo: ownerUid.trim())
-        .orderBy('submittedAt', descending: true)
         .snapshots()
-        .map(
-          (snap) => snap.docs
+        .map((snap) {
+          final items = snap.docs
               .map((doc) => SeasonSubmission.fromMap(doc.id, doc.data()))
-              .toList(),
-        );
+              .toList();
+          items.sort(
+            (a, b) => b.submittedAt.compareTo(a.submittedAt),
+          );
+          return items;
+        });
   }
 
   @override
@@ -125,11 +128,10 @@ class SeasonSubmissionsRepository implements SeasonSubmissionsDataSource {
 
     final docId = SeasonSubmission.buildId(season.id, product.id);
     final ref = db.collection(_collection).doc(docId);
-    final existing = await ref.get();
-    final currentCount =
-        (existing.data()?['resubmissionCount'] as num?)?.toInt() ?? 0;
 
     // Força status 'pending' — lojista nunca pode aprovar o próprio produto.
+    // Evita ref.get() antes de criar o documento para não disparar permission-denied
+    // nas regras de segurança quando o documento ainda não existe.
     await ref.set({
       'seasonId': season.id,
       'seasonTitle': season.title,
@@ -144,7 +146,7 @@ class SeasonSubmissionsRepository implements SeasonSubmissionsDataSource {
       'rejectionReason': '',
       'reviewNote': '',
       'addedManuallyByAdmin': false,
-      'resubmissionCount': existing.exists ? currentCount + 1 : 0,
+      'resubmissionCount': 0,
       'submittedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
