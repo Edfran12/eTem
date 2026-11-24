@@ -8,6 +8,7 @@ import '../../data/datasources/campaigns_store.dart';
 import '../../domain/entities/campaign.dart';
 import '../pages/campaign_page.dart';
 import '../pages/seasonal_campaigns_management_page.dart';
+import 'campaign_visual_style.dart';
 
 const double _seasonCardPageExtent = 200;
 const double _seasonCardGap = 8;
@@ -116,7 +117,7 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
     final headerTextColor = isDark
         ? const Color(0xFFF1F8F7)
         : AppColors.darkTeal;
-    final badgeBg = isDark ? const Color(0xFF0E3437) : const Color(0xFFE6F7F0);
+    final badgeBg = isDark ? const Color(0xFF093329) : const Color(0xFFE6F7F0);
     final accentGreen = isDark
         ? const Color(0xFF00E699)
         : AppColors.primaryGreen;
@@ -280,7 +281,7 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0C2E31)
+                        ? const Color(0xFF06251E)
                         : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -648,14 +649,13 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
         );
       } catch (_) {}
     }
-    final url = campaign.cardImageUrl.isNotEmpty
-        ? campaign.cardImageUrl
-        : campaign.bannerImageUrl;
-    if (campaign.useBannerImage && url.isNotEmpty) {
-      return Image.network(
+    final url = resolveCampaignCardSource(campaign);
+    if ((url.startsWith('assets/') || campaign.useBannerImage) &&
+        url.isNotEmpty) {
+      return buildCampaignSourceImage(
         url,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _FallbackHeader(campaign: campaign),
+        fallbackBuilder: (_) => _FallbackHeader(campaign: campaign),
       );
     }
     return _FallbackHeader(campaign: campaign);
@@ -691,16 +691,14 @@ class SeasonCard extends StatelessWidget {
         return Image.memory(bytes, fit: BoxFit.cover);
       } catch (_) {}
     }
-    // 2. URL de rede (campanhas pré-definidas com Unsplash)
-    if (campaign.useBannerImage && campaign.cardImageUrl.isNotEmpty) {
-      return Image.network(
-        campaign.cardImageUrl,
+    // 2. Asset curado ou URL de rede
+    final cardUrl = resolveCampaignCardSource(campaign);
+    if ((cardUrl.startsWith('assets/') || campaign.useBannerImage) &&
+        cardUrl.isNotEmpty) {
+      return buildCampaignSourceImage(
+        cardUrl,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _FallbackHeader(campaign: campaign),
-        loadingBuilder: (_, child, progress) {
-          if (progress == null) return child;
-          return _FallbackHeader(campaign: campaign);
-        },
+        fallbackBuilder: (_) => _FallbackHeader(campaign: campaign),
       );
     }
     // 3. Gradiente temático
@@ -744,6 +742,10 @@ class SeasonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = CampaignVisualPalette.resolve(
+      campaign,
+      Theme.of(context).brightness,
+    );
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -752,8 +754,13 @@ class SeasonCard extends StatelessWidget {
         child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: campaign.backgroundColor,
+            color: palette.isDark
+                ? palette.surfaceBg
+                : campaign.backgroundColor,
             borderRadius: BorderRadius.circular(20),
+            border: palette.isDark
+                ? Border.all(color: palette.borderColor)
+                : null,
             boxShadow: const [
               BoxShadow(
                 color: Color(0x0A073B3A),
@@ -771,8 +778,12 @@ class SeasonCard extends StatelessWidget {
                 final isCompact =
                     constraints.maxWidth < 220 || constraints.maxHeight < 155;
                 return isFull
-                    ? _buildFullCard(context, isCompact: isCompact)
-                    : _buildSplitCard();
+                    ? _buildFullCard(
+                        context,
+                        palette: palette,
+                        isCompact: isCompact,
+                      )
+                    : _buildSplitCard(palette);
               },
             ),
           ),
@@ -782,7 +793,7 @@ class SeasonCard extends StatelessWidget {
   }
 
   /// Foto dividindo espaço com o texto (foto no topo, texto abaixo).
-  Widget _buildSplitCard() {
+  Widget _buildSplitCard(CampaignVisualPalette palette) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -815,7 +826,7 @@ class SeasonCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.darkTeal,
+                        color: palette.titleColor,
                       ),
                     ),
                   ),
@@ -827,10 +838,10 @@ class SeasonCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF64748B),
+                  color: palette.mutedColor,
                 ),
               ),
             ],
@@ -841,7 +852,11 @@ class SeasonCard extends StatelessWidget {
   }
 
   /// Foto ocupando toda a área do card, com texto e botão sobrepostos.
-  Widget _buildFullCard(BuildContext context, {required bool isCompact}) {
+  Widget _buildFullCard(
+    BuildContext context, {
+    required CampaignVisualPalette palette,
+    required bool isCompact,
+  }) {
     final summary = _storeCount > 0 || _offerCount > 0
         ? [
             if (_storeCount > 0)
@@ -859,7 +874,7 @@ class SeasonCard extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         _buildCardImage(),
-        // Gradiente escuro para legibilidade do texto sobre a foto
+        // Gradiente na cor da campanha para legibilidade e identidade visual
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -867,12 +882,21 @@ class SeasonCard extends StatelessWidget {
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
                 colors: [
-                  Colors.black.withValues(alpha: 0.82),
-                  Colors.black.withValues(alpha: 0.42),
+                  palette.bannerGradient.first.withValues(alpha: 0.90),
+                  palette.bannerGradient.first.withValues(alpha: 0.44),
                   Colors.transparent,
                 ],
                 stops: const [0.0, 0.58, 1.0],
               ),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CampaignShapesBackdrop(
+              shape: campaign.effectiveVisualShape,
+              primaryColor: palette.headlineAccent,
+              secondaryColor: Colors.white,
             ),
           ),
         ),
@@ -888,7 +912,7 @@ class SeasonCard extends StatelessWidget {
                   vertical: isCompact ? 4 : 5,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981),
+                  color: palette.badgeBg,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: const [
                     BoxShadow(
@@ -904,13 +928,13 @@ class SeasonCard extends StatelessWidget {
                     Icon(
                       campaign.iconData,
                       size: 11.5,
-                      color: Colors.white,
+                      color: palette.badgeText,
                     ),
                     const SizedBox(width: 4),
-                    const Text(
+                    Text(
                       'Temporada',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: palette.badgeText,
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                       ),
@@ -927,16 +951,18 @@ class SeasonCard extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.94),
+                      color: palette.isDark
+                          ? palette.surfaceBg.withValues(alpha: 0.94)
+                          : Colors.white.withValues(alpha: 0.94),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.calendar_today_rounded,
                           size: 12,
-                          color: AppColors.darkTeal,
+                          color: palette.titleColor,
                         ),
                         const SizedBox(width: 5),
                         Flexible(
@@ -944,8 +970,8 @@ class SeasonCard extends StatelessWidget {
                             _dateLabel!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.darkTeal,
+                            style: TextStyle(
+                              color: palette.titleColor,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                             ),
@@ -1095,19 +1121,34 @@ class _FallbackHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = CampaignVisualPalette.resolve(
+      campaign,
+      Theme.of(context).brightness,
+    );
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            campaign.accentColor.withValues(alpha: 0.8),
-            campaign.accentColor,
-          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: palette.bannerGradient,
         ),
       ),
-      alignment: Alignment.center,
-      child: Text(campaign.iconEmoji, style: const TextStyle(fontSize: 28)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CampaignShapesBackdrop(
+            shape: campaign.effectiveVisualShape,
+            primaryColor: palette.headlineAccent,
+            secondaryColor: Colors.white,
+          ),
+          Center(
+            child: Text(
+              campaign.iconEmoji,
+              style: const TextStyle(fontSize: 28),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1133,7 +1174,7 @@ class SpecialCampaignsSection extends StatelessWidget {
     final headerTextColor = isDark
         ? const Color(0xFFF1F8F7)
         : AppColors.darkTeal;
-    final badgeBg = isDark ? const Color(0xFF0E3437) : const Color(0xFFE6F7F0);
+    final badgeBg = isDark ? const Color(0xFF093329) : const Color(0xFFE6F7F0);
     final accentGreen = isDark
         ? const Color(0xFF00E699)
         : AppColors.primaryGreen;
@@ -1295,15 +1336,17 @@ class _SpecialPromoBannerCard extends StatelessWidget {
         );
       } catch (_) {}
     }
-    final url = campaign.bannerImageUrl.isNotEmpty
-        ? campaign.bannerImageUrl
-        : campaign.cardImageUrl;
-    if (campaign.useBannerImage && url.isNotEmpty) {
-      return Image.network(
+    final bannerUrl = resolveCampaignBannerSource(campaign);
+    final url = bannerUrl.isNotEmpty ? bannerUrl : campaign.cardImageUrl;
+    if ((url.startsWith('assets/') || campaign.useBannerImage) &&
+        url.isNotEmpty) {
+      return buildCampaignSourceImage(
         url,
         fit: BoxFit.cover,
-        alignment: const Alignment(0.3, -0.1),
-        errorBuilder: (_, _, _) => _FallbackHeader(campaign: campaign),
+        alignment: url.startsWith('assets/')
+            ? Alignment.centerRight
+            : const Alignment(0.3, -0.1),
+        fallbackBuilder: (_) => _FallbackHeader(campaign: campaign),
       );
     }
     return _FallbackHeader(campaign: campaign);
@@ -1311,6 +1354,14 @@ class _SpecialPromoBannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = CampaignVisualPalette.resolve(
+      campaign,
+      Theme.of(context).brightness,
+    );
+    final tintBase = palette.bannerGradient.first;
+    final pillBg = palette.isDark ? palette.surfaceBg : Colors.white;
+    final pillTextColor = palette.isDark ? palette.headlineAccent : tintBase;
+
     return SizedBox(
       width: width,
       child: Material(
@@ -1330,20 +1381,25 @@ class _SpecialPromoBannerCard extends StatelessWidget {
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        const Color(0xFF041C1B).withValues(alpha: 0.90),
-                        const Color(0xFF041C1B).withValues(alpha: 0.70),
-                        const Color(0xFF041C1B).withValues(alpha: 0.22),
+                        tintBase.withValues(alpha: 0.92),
+                        tintBase.withValues(alpha: 0.72),
+                        tintBase.withValues(alpha: 0.24),
                       ],
                       stops: const [0.0, 0.56, 1.0],
                     ),
                   ),
                 ),
               ),
+              CampaignShapesBackdrop(
+                shape: campaign.effectiveVisualShape,
+                primaryColor: palette.headlineAccent,
+                secondaryColor: Colors.white,
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: FractionallySizedBox(
                   alignment: Alignment.centerLeft,
-                  widthFactor: 0.72,
+                  widthFactor: 0.76,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1358,9 +1414,7 @@ class _SpecialPromoBannerCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primaryGreen.withValues(
-                                alpha: 0.92,
-                              ),
+                              color: palette.badgeBg,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
@@ -1369,25 +1423,22 @@ class _SpecialPromoBannerCard extends StatelessWidget {
                                   : campaign.tag,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: palette.badgeText,
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            campaign.title,
+                          CampaignStyledHeadline(
+                            text: campaign.title,
+                            highlightColor: palette.headlineAccent,
+                            baseColor: Colors.white,
+                            baseFontSize: 18,
+                            accentFontSize: 19,
+                            splitTwoWordsOnNewLine: false,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              height: 1.08,
-                              letterSpacing: -0.3,
-                            ),
                           ),
                           const SizedBox(height: 3),
                           Text(
@@ -1397,7 +1448,7 @@ class _SpecialPromoBannerCard extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.88),
+                              color: Colors.white.withValues(alpha: 0.90),
                               fontSize: 10.5,
                               height: 1.25,
                               fontWeight: FontWeight.w500,
@@ -1411,27 +1462,32 @@ class _SpecialPromoBannerCard extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: pillBg,
                           borderRadius: BorderRadius.circular(999),
+                          border: palette.isDark
+                              ? Border.all(color: palette.borderColor)
+                              : null,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              campaign.actionLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.darkTeal,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                            Flexible(
+                              child: Text(
+                                campaign.actionLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: pillTextColor,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 2),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right_rounded,
                               size: 13,
-                              color: AppColors.darkTeal,
+                              color: pillTextColor,
                             ),
                           ],
                         ),

@@ -21,6 +21,19 @@ class MapPlaceholderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+    final borderColor = isDark
+        ? const Color(0xFF174549)
+        : productSearchBorder;
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkPetrol;
+    final markerBg = isDark ? const Color(0xFF0A2A2D) : Colors.white;
+    final gradientColors = isDark
+        ? const [Color(0xFF0C3032), Color(0xFF103C3F), Color(0xFF0A2628)]
+        : const [Color(0xFFE8F1EE), Color(0xFFD7E8E2), Color(0xFFCBE0D8)];
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -30,11 +43,11 @@ class MapPlaceholderTile extends StatelessWidget {
           height: 132,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: productSearchBorder),
-            gradient: const LinearGradient(
+            border: Border.all(color: borderColor),
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFE8F1EE), Color(0xFFD7E8E2), Color(0xFFCBE0D8)],
+              colors: gradientColors,
             ),
           ),
           child: Stack(
@@ -45,7 +58,7 @@ class MapPlaceholderTile extends StatelessWidget {
                 right: 18,
                 child: CustomPaint(
                   size: const Size(double.infinity, 56),
-                  painter: _StreetGridPainter(),
+                  painter: _StreetGridPainter(isDark: isDark),
                 ),
               ),
               Positioned(
@@ -57,12 +70,9 @@ class MapPlaceholderTile extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: markerBg,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.primaryGreen,
-                        width: 2,
-                      ),
+                      border: Border.all(color: accentGreen, width: 2),
                       boxShadow: const [
                         BoxShadow(
                           color: Color(0x22173738),
@@ -71,9 +81,9 @@ class MapPlaceholderTile extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.location_on_rounded,
-                      color: AppColors.primaryGreen,
+                      color: accentGreen,
                       size: 24,
                     ),
                   ),
@@ -95,8 +105,8 @@ class MapPlaceholderTile extends StatelessWidget {
                               ].where((part) => part.isNotEmpty).join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.darkPetrol,
+                        style: TextStyle(
+                          color: titleColor,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -105,7 +115,7 @@ class MapPlaceholderTile extends StatelessWidget {
                     TextButton(
                       onPressed: onMapTap,
                       style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF138B69),
+                        foregroundColor: accentGreen,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -128,10 +138,15 @@ class MapPlaceholderTile extends StatelessWidget {
 }
 
 class _StreetGridPainter extends CustomPainter {
+  const _StreetGridPainter({required this.isDark});
+
+  final bool isDark;
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF9BB8AE).withValues(alpha: 0.45)
+      ..color = (isDark ? const Color(0xFF4CA59C) : const Color(0xFF9BB8AE))
+          .withValues(alpha: isDark ? 0.34 : 0.45)
       ..strokeWidth = 1.4
       ..style = PaintingStyle.stroke;
 
@@ -156,5 +171,6 @@ class _StreetGridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _StreetGridPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }

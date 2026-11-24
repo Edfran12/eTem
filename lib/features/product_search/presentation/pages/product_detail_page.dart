@@ -3,6 +3,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../cart/data/cart_manager.dart';
+import '../../../cart/presentation/pages/cart_page.dart';
+import '../../../cart/presentation/widgets/cart_feedback.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../../comparisons/data/comparisons_manager.dart';
@@ -68,9 +71,24 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   void _showInterestModal() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? const Color(0xFF0A2A2D) : Colors.white;
+    final subtleBg = isDark ? const Color(0xFF0F363A) : const Color(0xFFF9FBFB);
+    final softGreenBg = isDark
+        ? const Color(0xFF0D3D38)
+        : productSearchSoftGreen;
+    final borderColor = isDark
+        ? const Color(0xFF174549)
+        : productSearchBorder;
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkPetrol;
+    final mutedColor = isDark ? const Color(0xFF9BB8B8) : productSearchMuted;
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: sheetBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -85,7 +103,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: productSearchBorder,
+                  color: borderColor,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -96,12 +114,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: productSearchSoftGreen,
+                    color: softGreenBg,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.storefront_rounded,
-                    color: AppColors.primaryGreen,
+                    color: accentGreen,
                     size: 28,
                   ),
                 ),
@@ -112,8 +130,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     children: [
                       Text(
                         widget.product.store,
-                        style: const TextStyle(
-                          color: AppColors.darkPetrol,
+                        style: TextStyle(
+                          color: titleColor,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
@@ -122,8 +140,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         widget.product.hasDistance
                             ? '${widget.product.neighborhood} · ${widget.product.distanceInKm.toStringAsFixed(1)} km de você'
                             : '${widget.product.neighborhood} · ${widget.product.city}',
-                        style: const TextStyle(
-                          color: productSearchMuted,
+                        style: TextStyle(
+                          color: mutedColor,
                           fontSize: 12,
                         ),
                       ),
@@ -136,14 +154,14 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF9FBFB),
+                color: subtleBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: productSearchBorder),
+                border: Border.all(color: borderColor),
               ),
               child: Text(
                 'Olá, ${widget.product.store}! Vi o anúncio de "${widget.product.name}" no eTem! por ${widget.product.price}. Vocês ainda têm disponibilidade para retirada?',
-                style: const TextStyle(
-                  color: AppColors.darkPetrol,
+                style: TextStyle(
+                  color: titleColor,
                   fontSize: 13,
                   height: 1.4,
                 ),
@@ -277,9 +295,35 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   Widget build(BuildContext context) {
     final product = widget.product;
     final productColor = _productColor(product.category);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldBg = isDark
+        ? const Color(0xFF051F20)
+        : AppColors.iceBackground;
+    final surfaceBg = isDark ? const Color(0xFF0A2A2D) : Colors.white;
+    final subtleBg = isDark
+        ? const Color(0xFF0F363A)
+        : const Color(0xFFF2F5F4);
+    final pillBg = isDark
+        ? const Color(0xFF0F363A)
+        : AppColors.slateLight;
+    final softGreenBg = isDark ? const Color(0xFF0D3D38) : AppColors.softMint;
+    final borderColor = isDark
+        ? const Color(0xFF174549)
+        : const Color(0xFFF1F5F9);
+    final floatingBtnBg = isDark
+        ? const Color(0xFF0C2E31).withValues(alpha: 0.92)
+        : Colors.white.withValues(alpha: 0.92);
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.textDark;
+    final subtitleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final mutedColor = isDark
+        ? const Color(0xFF9BB8B8)
+        : AppColors.textMuted;
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
 
     return Scaffold(
-      backgroundColor: AppColors.iceBackground,
+      backgroundColor: scaffoldBg,
       extendBodyBehindAppBar: true,
       // Cabeçalho Imersivo: elementos desnecessários foram ocultados,
       // mantendo apenas os controles essenciais flutuantes.
@@ -297,8 +341,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.92),
+                  color: floatingBtnBg,
                   shape: BoxShape.circle,
+                  border: isDark ? Border.all(color: borderColor) : null,
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x18073B3A),
@@ -308,10 +353,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const Icon(
+                child: Icon(
                   Icons.arrow_back_ios_new_rounded,
                   size: 17,
-                  color: AppColors.darkTeal,
+                  color: subtitleColor,
                 ),
               ),
             ),
@@ -327,8 +372,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.92),
+                  color: floatingBtnBg,
                   shape: BoxShape.circle,
+                  border: isDark ? Border.all(color: borderColor) : null,
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x18073B3A),
@@ -343,9 +389,20 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
                   size: 20,
-                  color: _isFavorite ? AppColors.coral : AppColors.darkTeal,
+                  color: _isFavorite ? AppColors.coral : subtitleColor,
                 ),
               ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: CartIconBadgeButton(
+              size: 38,
+              iconSize: 20,
+              iconColor: subtitleColor,
+              backgroundColor: floatingBtnBg,
+              borderColor: isDark ? borderColor : null,
+              showShadow: true,
             ),
           ),
           Padding(
@@ -361,8 +418,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.92),
+                  color: floatingBtnBg,
                   shape: BoxShape.circle,
+                  border: isDark ? Border.all(color: borderColor) : null,
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x18073B3A),
@@ -372,10 +430,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const Icon(
+                child: Icon(
                   Icons.share_outlined,
                   size: 19,
-                  color: AppColors.darkTeal,
+                  color: subtitleColor,
                 ),
               ),
             ),
@@ -391,12 +449,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             Container(
               height: 310,
               width: double.infinity,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(
+              decoration: BoxDecoration(
+                color: surfaceBg,
+                borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(32),
                 ),
-                boxShadow: [
+                boxShadow: const [
                   BoxShadow(
                     color: Color(0x0C073B3A),
                     blurRadius: 16,
@@ -410,7 +468,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   Container(
                     margin: const EdgeInsets.fromLTRB(20, 68, 20, 20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF2F5F4),
+                      color: subtleBg,
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: ClipRRect(
@@ -472,8 +530,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               margin: const EdgeInsets.symmetric(horizontal: 14),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: surfaceBg,
                 borderRadius: BorderRadius.circular(24),
+                border: isDark ? Border.all(color: borderColor) : null,
                 boxShadow: const [
                   BoxShadow(
                     color: AppColors.diffuseShadow,
@@ -485,37 +544,36 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         product.price,
-                        style: const TextStyle(
-                          color: AppColors.primaryGreen,
-                          fontSize: 30,
+                        style: TextStyle(
+                          color: accentGreen,
+                          fontSize: 28,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.5,
                         ),
                       ),
-                      if (product.oldPrice.isNotEmpty) ...[
-                        const SizedBox(width: 10),
+                      if (product.oldPrice.isNotEmpty)
                         Text(
                           product.oldPrice,
-                          style: const TextStyle(
-                            color: Color(0xFF9AA5A3),
-                            fontSize: 16,
+                          style: TextStyle(
+                            color: mutedColor,
+                            fontSize: 15,
                             decoration: TextDecoration.lineThrough,
                           ),
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     product.name,
-                    style: const TextStyle(
-                      color: AppColors.textDark,
+                    style: TextStyle(
+                      color: titleColor,
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                       height: 1.25,
@@ -525,8 +583,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     const SizedBox(height: 8),
                     Text(
                       product.description,
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
+                      style: TextStyle(
+                        color: mutedColor,
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -537,30 +595,34 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   // Avaliações
                   Row(
                     children: [
-                      const Text(
+                      Text(
                         '★★★★★',
                         style: TextStyle(
-                          color: AppColors.primaryGreen,
+                          color: accentGreen,
                           fontSize: 14,
                           letterSpacing: -1,
                         ),
                       ),
                       const SizedBox(width: 6),
-                      const Text(
+                      Text(
                         '4.9',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 13,
-                          color: AppColors.darkTeal,
+                          color: subtitleColor,
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Text(
-                        '(48 avaliações locais)',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                          fontWeight: FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          '(48 avaliações locais)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: mutedColor,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -573,24 +635,26 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.softMint,
+                      color: softGreenBg,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.check_circle_rounded,
                           size: 15,
-                          color: AppColors.primaryGreen,
+                          color: accentGreen,
                         ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Disponível para pronta retirada na loja',
-                          style: TextStyle(
-                            color: AppColors.primaryGreen,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Disponível para pronta retirada na loja',
+                            style: TextStyle(
+                              color: accentGreen,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -607,8 +671,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               margin: const EdgeInsets.symmetric(horizontal: 14),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: surfaceBg,
                 borderRadius: BorderRadius.circular(24),
+                border: isDark ? Border.all(color: borderColor) : null,
                 boxShadow: const [
                   BoxShadow(
                     color: AppColors.diffuseShadow,
@@ -620,10 +685,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'ONDE ENCONTRAR NO BAIRRO',
                     style: TextStyle(
-                      color: AppColors.textMuted,
+                      color: mutedColor,
                       fontSize: 11,
                       letterSpacing: 1,
                       fontWeight: FontWeight.w800,
@@ -648,12 +713,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             width: 48,
                             height: 48,
                             decoration: BoxDecoration(
-                              color: AppColors.softMint,
+                              color: softGreenBg,
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.storefront_rounded,
-                              color: AppColors.primaryGreen,
+                              color: accentGreen,
                               size: 26,
                             ),
                           ),
@@ -664,8 +729,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               children: [
                                 Text(
                                   product.store,
-                                  style: const TextStyle(
-                                    color: AppColors.darkTeal,
+                                  style: TextStyle(
+                                    color: subtitleColor,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -675,8 +740,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                   product.hasDistance
                                       ? '${product.neighborhood}, ${product.city} • ${product.distanceInKm.toStringAsFixed(1)} km'
                                       : '${product.neighborhood}, ${product.city}',
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
+                                  style: TextStyle(
+                                    color: mutedColor,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -684,10 +749,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.arrow_forward_ios_rounded,
                             size: 15,
-                            color: AppColors.textMuted,
+                            color: mutedColor,
                           ),
                         ],
                       ),
@@ -707,87 +772,206 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           ],
         ),
       ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x0C073B3A),
-              blurRadius: 12,
-              offset: Offset(0, -4),
+      bottomNavigationBar: ListenableBuilder(
+        listenable: CartManager.instance,
+        builder: (context, _) {
+          final cartQty = CartManager.instance.quantityFor(product);
+          return Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+            decoration: BoxDecoration(
+              color: surfaceBg,
+              border: Border(top: BorderSide(color: borderColor)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0C073B3A),
+                  blurRadius: 12,
+                  offset: Offset(0, -4),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            IconButton.filledTonal(
-              tooltip: 'Favoritar',
-              onPressed: _toggleFavorite,
-              icon: Icon(
-                _isFavorite
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                color: _isFavorite ? AppColors.coral : AppColors.darkTeal,
-              ),
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.slateLight,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'Comparar',
-              onPressed: _toggleComparison,
-              icon: Icon(
-                Icons.compare_arrows_rounded,
-                color: _isCompared ? AppColors.primaryGreen : AppColors.darkTeal,
-              ),
-              style: IconButton.styleFrom(
-                backgroundColor: _isCompared
-                    ? const Color(0xFFE6F7F0)
-                    : AppColors.slateLight,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _showInterestModal,
-                icon: Icon(
-                  _hasExpressedInterest
-                      ? Icons.check_circle_rounded
-                      : Icons.chat_outlined,
-                  size: 18,
-                ),
-                label: Text(
-                  _hasExpressedInterest
-                      ? 'Mensagem registrada'
-                      : 'Perguntar na loja',
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _hasExpressedInterest
-                      ? const Color(0xFF138B69)
-                      : AppColors.primaryGreen,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (cartQty > 0) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: softGreenBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.shopping_cart_checkout_rounded,
+                          size: 16,
+                          color: accentGreen,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '$cartQty ${cartQty == 1 ? 'unidade no carrinho' : 'unidades no carrinho'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: subtitleColor,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => CartManager.instance.decrement(product),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.remove_circle_outline_rounded,
+                              size: 18,
+                              color: subtitleColor,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            '$cartQty',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: subtitleColor,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => CartManager.instance.increment(product),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.add_circle_outline_rounded,
+                              size: 18,
+                              color: accentGreen,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CartPage(),
+                            ),
+                          ),
+                          child: Text(
+                            'Ver carrinho',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: accentGreen,
+                              decoration: TextDecoration.underline,
+                              decorationColor: accentGreen,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  textStyle: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
+                ],
+                Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Favoritar',
+                      onPressed: _toggleFavorite,
+                      icon: Icon(
+                        _isFavorite
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: _isFavorite ? AppColors.coral : subtitleColor,
+                      ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: pillBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filledTonal(
+                      tooltip: 'Comparar',
+                      onPressed: _toggleComparison,
+                      icon: Icon(
+                        Icons.compare_arrows_rounded,
+                        color: _isCompared ? accentGreen : subtitleColor,
+                      ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: _isCompared ? softGreenBg : pillBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filledTonal(
+                      tooltip: 'Perguntar na loja',
+                      onPressed: _showInterestModal,
+                      icon: Icon(
+                        _hasExpressedInterest
+                            ? Icons.mark_chat_read_rounded
+                            : Icons.chat_outlined,
+                        color: _hasExpressedInterest
+                            ? accentGreen
+                            : subtitleColor,
+                      ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: _hasExpressedInterest
+                            ? softGreenBg
+                            : pillBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () =>
+                            addProductToCartWithFeedback(context, product),
+                        icon: Icon(
+                          cartQty > 0
+                              ? Icons.add_shopping_cart_rounded
+                              : Icons.shopping_cart_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          cartQty > 0
+                              ? 'Adicionar mais 1'
+                              : 'Adicionar ao carrinho',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primaryGreen,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

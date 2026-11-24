@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 enum AccountType {
   customer('customer', 'Cliente'),
@@ -18,11 +19,45 @@ class AuthenticatedUser {
     required this.uid,
     required this.email,
     required this.displayName,
+    this.photoUrl = '',
   });
 
   final String uid;
   final String email;
   final String displayName;
+  final String photoUrl;
+
+  AuthenticatedUser copyWith({
+    String? uid,
+    String? email,
+    String? displayName,
+    String? photoUrl,
+  }) {
+    return AuthenticatedUser(
+      uid: uid ?? this.uid,
+      email: email ?? this.email,
+      displayName: displayName ?? this.displayName,
+      photoUrl: photoUrl ?? this.photoUrl,
+    );
+  }
+}
+
+/// Notificador reativo para refletir imediatamente alterações de nome/foto do
+/// perfil sem precisar reiniciar a sessão do Firebase Auth.
+abstract final class UserProfileSync {
+  static final ValueNotifier<AuthenticatedUser?> notifier =
+      ValueNotifier<AuthenticatedUser?>(null);
+
+  static AuthenticatedUser? resolve(AuthenticatedUser? base) {
+    final override = notifier.value;
+    if (override == null) return base;
+    if (base == null || override.uid == base.uid) return override;
+    return base;
+  }
+
+  static void clear() {
+    notifier.value = null;
+  }
 }
 
 class ManagedAccount {
@@ -62,6 +97,13 @@ abstract interface class AuthGateway {
 
   Future<void> sendPasswordReset(String email);
 
+  Future<AuthenticatedUser> updateProfile({
+    String? displayName,
+    String? photoUrl,
+  });
+
+  Future<String> profilePhotoUrlFor(String uid);
+
   Future<void> signOut();
 }
 
@@ -83,6 +125,7 @@ class FirebaseAuthGateway implements AuthGateway {
     uid: user.uid,
     email: user.email ?? '',
     displayName: user.displayName ?? '',
+    photoUrl: user.photoURL ?? '',
   );
 
   @override
@@ -172,7 +215,7 @@ class FirebaseAuthGateway implements AuthGateway {
     }
     final role = snapshot.data()?['role'];
     if (role is! String ||
-        !{'admin', 'customer', 'advertiser'}.contains(role)) {
+        !{'admin', 'customer', 'advertiser', 'sponsor'}.contains(role)) {
       throw StateError('O perfil desta conta tem um papel inválido.');
     }
     return role;
@@ -225,7 +268,80 @@ class FirebaseAuthGateway implements AuthGateway {
       _auth.sendPasswordResetEmail(email: email.trim());
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<AuthenticatedUser> updateProfile({
+    String? displayName,
+    String? photoUrl,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('Nenhuma conta autenticada para atualizar.');
+    }
+
+    final trimmedName = displayName?.trim();
+    final trimmedPhoto = photoUrl?.trim();
+
+    if (trimmedName != null && trimmedName.isNotEmpty) {
+      await user.updateDisplayName(trimmedName);
+    }
+    if (trimmedPhoto != null) {
+      await user.updatePhotoURL(trimmedPhoto.isEmpty ? null : trimmedPhoto);
+    }
+
+    final updates = <String, dynamic>{
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (trimmedName != null && trimmedName.isNotEmpty) {
+      updates['displayName'] = trimmedName;
+    }
+    if (trimmedPhoto != null) {
+      updates['photoUrl'] = trimmedPhoto;
+    }
+    try {
+      await _firestore.collection('users').doc(user.uid).update(updates);
+    } catch (_) {
+      // Ignora caso o documento ainda não possua metadados para merge simples.
+    }
+
+    try {
+      await user.reload();
+    } catch (_) {}
+
+    final refreshed = _auth.currentUser ?? user;
+    final updated = AuthenticatedUser(
+      uid: refreshed.uid,
+      email: refreshed.email ?? user.email ?? '',
+      displayName: (trimmedName != null && trimmedName.isNotEmpty)
+          ? trimmedName
+          : (refreshed.displayName ?? ''),
+      photoUrl: trimmedPhoto ?? (refreshed.photoURL ?? ''),
+    );
+    UserProfileSync.notifier.value = updated;
+    return updated;
+  }
+
+  @override
+  Future<String> profilePhotoUrlFor(String uid) async {
+    final current = _auth.currentUser;
+    if (current != null &&
+        current.uid == uid &&
+        (current.photoURL ?? '').trim().isNotEmpty) {
+      return current.photoURL!.trim();
+    }
+    try {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      final raw = doc.data()?['photoUrl'];
+      if (raw is String && raw.trim().isNotEmpty) {
+        return raw.trim();
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  @override
+  Future<void> signOut() async {
+    UserProfileSync.clear();
+    await _auth.signOut();
+  }
 }
 
 String authenticationErrorMessage(Object error) {

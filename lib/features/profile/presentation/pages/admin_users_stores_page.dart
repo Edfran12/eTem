@@ -3,15 +3,34 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/account_access_dialog.dart';
 import '../../../../core/widgets/adaptive_logo_box.dart';
+import '../../../../core/widgets/step_wizard_sheet.dart';
 import '../../../authentication/data/auth_gateway.dart';
+import '../../../product_search/domain/entities/product.dart';
+import '../../data/repositories/admin_store_provisioning_service.dart';
 import '../../data/repositories/store_repository.dart';
 import '../../domain/entities/store_account_profile.dart';
+import '../widgets/admin_create_store_wizard_sheet.dart';
+import 'store_management_page.dart';
 
 class AdminUsersStoresPage extends StatefulWidget {
-  const AdminUsersStoresPage({this.firestore, super.key});
+  const AdminUsersStoresPage({
+    this.firestore,
+    this.storeRepository,
+    this.provisioningGateway,
+    this.accountsStream,
+    this.storeProfilesStream,
+    this.productsStream,
+    super.key,
+  });
 
   final FirebaseFirestore? firestore;
+  final StoreManagementRepository? storeRepository;
+  final AdminStoreProvisioningGateway? provisioningGateway;
+  final Stream<List<ManagedAccount>>? accountsStream;
+  final Stream<Map<String, StoreAccountProfile>>? storeProfilesStream;
+  final Stream<List<Product>>? productsStream;
 
   @override
   State<AdminUsersStoresPage> createState() => _AdminUsersStoresPageState();
@@ -19,11 +38,87 @@ class AdminUsersStoresPage extends StatefulWidget {
 
 class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
   String _search = '';
+  late Stream<List<ManagedAccount>> _accountsStream;
+  late Stream<Map<String, StoreAccountProfile>> _storesStream;
+  late Stream<List<Product>> _productsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStreams();
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminUsersStoresPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.firestore != widget.firestore ||
+        oldWidget.storeRepository != widget.storeRepository ||
+        oldWidget.accountsStream != widget.accountsStream ||
+        oldWidget.storeProfilesStream != widget.storeProfilesStream ||
+        oldWidget.productsStream != widget.productsStream) {
+      _initStreams();
+    }
+  }
+
+  void _initStreams() {
+    final db = _db;
+    _accountsStream =
+        widget.accountsStream ??
+        (db == null
+            ? Stream.value(const <ManagedAccount>[])
+            : db.collection('users').snapshots().map(
+                (snapshot) => snapshot.docs.map((doc) {
+                  final d = doc.data();
+                  return ManagedAccount(
+                    uid: doc.id,
+                    email: d['email'] as String? ?? '',
+                    displayName: d['displayName'] as String? ?? '',
+                    role: d['role'] as String? ?? 'customer',
+                  );
+                }).toList(),
+              ));
+    _storesStream =
+        widget.storeProfilesStream ??
+        (db == null
+            ? Stream.value(const <String, StoreAccountProfile>{})
+            : StoreRepository(firestore: db).watchStoreProfiles());
+    final repo = _storeRepo;
+    _productsStream =
+        widget.productsStream ??
+        (repo == null
+            ? Stream.value(const <Product>[])
+            : repo.watchPublishedProducts());
+  }
 
   FirebaseFirestore? get _db {
     if (widget.firestore != null) return widget.firestore;
     if (Firebase.apps.isEmpty) return null;
     return FirebaseFirestore.instance;
+  }
+
+  AdminStoreProvisioningGateway? get _provisioning {
+    if (widget.provisioningGateway != null) return widget.provisioningGateway;
+    final db = _db;
+    if (db == null) return null;
+    return FirebaseAdminStoreProvisioningService(firestore: db);
+  }
+
+  StoreManagementRepository? get _storeRepo {
+    if (widget.storeRepository != null) return widget.storeRepository;
+    final db = _db;
+    if (db == null) return null;
+    return StoreRepository(firestore: db);
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red.shade700 : AppColors.darkTeal,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _updateUserRole(ManagedAccount account, String newRole) async {
@@ -54,73 +149,350 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
       'role': newRole,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Papel atualizado para $newRole.'),
-          backgroundColor: AppColors.darkTeal,
-        ),
-      );
+    _showSnack('Papel atualizado para $newRole.');
+  }
+
+  Future<void> _openCreateStoreWizard() async {
+    final gateway = _provisioning;
+    if (gateway == null) {
+      _showSnack('Serviço de criação indisponível sem Firebase.', isError: true);
+      return;
     }
+    final result = await AdminCreateStoreWizardSheet.show(
+      context,
+      provisioningGateway: gateway,
+    );
+    if (result == null || !mounted) return;
+    _showSnack(
+      'Loja "${result.profile.name}" criada (${result.account.email}) com ${result.publishedCount} produto(s)!',
+    );
+  }
+
+  Future<void> _openStoreAccessDialog({
+    required String ownerUid,
+    required StoreAccountProfile store,
+    ManagedAccount? account,
+  }) async {
+    final gateway = _provisioning;
+    if (gateway == null) {
+      _showSnack('Serviço de acesso indisponível sem Firebase.', isError: true);
+      return;
+    }
+
+    await showAccountAccessDialog(
+      context,
+      ownerUid: ownerUid,
+      entityLabel: store.name,
+      account: account,
+      gateway: gateway,
+      onMessage: _showSnack,
+    );
+  }
+
+  Future<void> _openBatchProductsSheet({
+    required String ownerUid,
+    required StoreAccountProfile store,
+  }) async {
+    final gateway = _provisioning;
+    if (gateway == null) {
+      _showSnack('Serviço de catálogo indisponível sem Firebase.', isError: true);
+      return;
+    }
+
+    var selectedSegmentId = AdminCatalogTemplates.segments.first.id;
+    var selectedIndices = <int>{0, 1, 2, 3, 4};
+    var busy = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final tokens = WizardThemeTokens.of(context);
+          final segment = AdminCatalogTemplates.byId(selectedSegmentId);
+          final safeIndices = selectedIndices
+              .where((i) => i < segment.products.length)
+              .toSet();
+
+          return Material(
+            color: tokens.sheetBg,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(24),
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                14,
+                18,
+                MediaQuery.paddingOf(context).bottom + 16,
+              ),
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, color: tokens.brandGreen),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Gerar Produtos · ${store.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          color: tokens.title,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: busy ? null : () => Navigator.pop(sheetCtx),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Escolha um segmento e publique vários produtos prontos de uma só vez:',
+                  style: TextStyle(fontSize: 12.5, color: tokens.muted),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: AdminCatalogTemplates.segments.map((item) {
+                    final selected = item.id == selectedSegmentId;
+                    return ChoiceChip(
+                      label: Text(item.label),
+                      selected: selected,
+                      onSelected: busy
+                          ? null
+                          : (_) => setSheetState(() {
+                              selectedSegmentId = item.id;
+                              selectedIndices = {
+                                for (var i = 0; i < item.products.length; i++) i,
+                              };
+                            }),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 260),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: segment.products.length,
+                    itemBuilder: (_, index) {
+                      final prod = segment.products[index];
+                      final checked = safeIndices.contains(index);
+                      return CheckboxListTile(
+                        dense: true,
+                        value: checked,
+                        activeColor: AppColors.primaryGreen,
+                        onChanged: busy
+                            ? null
+                            : (v) => setSheetState(() {
+                                if (v == true) {
+                                  selectedIndices.add(index);
+                                } else {
+                                  selectedIndices.remove(index);
+                                }
+                              }),
+                        title: Text(
+                          prod.name,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.title,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${prod.category} · ${prod.price} (antes ${prod.oldPrice})',
+                          style: TextStyle(fontSize: 11.5, color: tokens.muted),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: busy || safeIndices.isEmpty
+                      ? null
+                      : () async {
+                          setSheetState(() => busy = true);
+                          try {
+                            final chosen = safeIndices.toList()..sort();
+                            final products = chosen
+                                .map(
+                                  (idx) => segment.products[idx].toProduct(
+                                    ownerUid: ownerUid,
+                                    store: store,
+                                    sortOrder: idx,
+                                  ),
+                                )
+                                .toList();
+                            final count = await gateway.publishProductsBatch(
+                              ownerUid: ownerUid,
+                              storeProfile: store,
+                              products: products,
+                            );
+                            if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                            _showSnack(
+                              '$count produto(s) publicados em ${store.name}!',
+                            );
+                          } on Object catch (e) {
+                            _showSnack(
+                              'Erro ao publicar lote: $e',
+                              isError: true,
+                            );
+                          } finally {
+                            if (sheetCtx.mounted) {
+                              setSheetState(() => busy = false);
+                            }
+                          }
+                        },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryGreen,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.publish_rounded),
+                  label: Text(
+                    busy
+                        ? 'Publicando...'
+                        : 'Publicar ${safeIndices.length} produto(s)',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openStoreManager(String ownerUid, StoreAccountProfile store) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StoreManagementPage(
+          ownerUid: ownerUid,
+          accountName: store.name,
+          repository: _storeRepo,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final db = _db;
+    final tokens = WizardThemeTokens.of(context);
+    final hasAnySource =
+        db != null ||
+        widget.accountsStream != null ||
+        widget.storeProfilesStream != null;
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: tokens.sheetBg,
         appBar: AppBar(
-          title: const Text(
+          title: Text(
             'Usuários e Lojas',
             style: TextStyle(
-              color: AppColors.darkTeal,
+              color: tokens.title,
               fontWeight: FontWeight.w800,
             ),
           ),
-          backgroundColor: Colors.white,
+          backgroundColor: tokens.headerBg,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          bottom: const TabBar(
-            labelColor: AppColors.primaryGreen,
-            unselectedLabelColor: Color(0xFF64748B),
-            indicatorColor: AppColors.primaryGreen,
-            labelStyle: TextStyle(fontWeight: FontWeight.w800),
-            tabs: [
+          actions: [
+            if (hasAnySource)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: TextButton.icon(
+                  onPressed: _openCreateStoreWizard,
+                  icon: const Icon(Icons.add_business_rounded, size: 18),
+                  label: const Text('Nova Loja'),
+                ),
+              ),
+          ],
+          bottom: TabBar(
+            labelColor: tokens.brandGreen,
+            unselectedLabelColor: tokens.muted,
+            indicatorColor: tokens.brandGreen,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+            tabs: const [
               Tab(text: 'Usuários'),
               Tab(text: 'Lojas Cadastradas'),
             ],
           ),
         ),
-        body: db == null
+        floatingActionButton: hasAnySource
+            ? FloatingActionButton.extended(
+                onPressed: _openCreateStoreWizard,
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_business_rounded),
+                label: const Text(
+                  'Nova Loja',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              )
+            : null,
+        body: !hasAnySource
             ? const Center(child: Text('Firebase não inicializado.'))
             : Column(
                 children: [
                   Container(
-                    color: Colors.white,
+                    color: tokens.headerBg,
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                     child: TextField(
                       onChanged: (v) =>
                           setState(() => _search = v.trim().toLowerCase()),
-                      decoration: InputDecoration(
-                        hintText: 'Filtrar por nome, e-mail ou cidade...',
+                      decoration: wizardInputDecoration(
+                        context,
+                        label: 'Filtrar por nome, e-mail, bairro ou CEP...',
                         prefixIcon: const Icon(Icons.search_rounded),
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        isDense: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFE2E8F0),
-                          ),
-                        ),
                       ),
                     ),
                   ),
                   Expanded(
-                    child: TabBarView(
-                      children: [_buildUsersTab(db), _buildStoresTab(db)],
+                    child: StreamBuilder<List<ManagedAccount>>(
+                      stream: _accountsStream,
+                      builder: (context, accountsSnap) {
+                        return StreamBuilder<Map<String, StoreAccountProfile>>(
+                          stream: _storesStream,
+                          builder: (context, storesSnap) {
+                            return StreamBuilder<List<Product>>(
+                              stream: _productsStream,
+                              builder: (context, productsSnap) {
+                                return TabBarView(
+                                  children: [
+                                    _buildUsersTab(accountsSnap, tokens),
+                                    _buildStoresTab(
+                                      accountsSnap,
+                                      storesSnap,
+                                      productsSnap,
+                                      tokens,
+                                    ),
+                                  ],
+                                );
+                              },
+                            );
+                          },
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -129,46 +501,37 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
     );
   }
 
-  Widget _buildUsersTab(FirebaseFirestore db) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: db.collection('users').snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(
-            child: Text('Erro ao listar usuários: ${snapshot.error}'),
-          );
-        }
-        if (!snapshot.hasData &&
-            snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final accounts =
-            (snapshot.data?.docs ?? const []).map((doc) {
-              final d = doc.data();
-              return ManagedAccount(
-                uid: doc.id,
-                email: d['email'] as String? ?? '',
-                displayName: d['displayName'] as String? ?? '',
-                role: d['role'] as String? ?? 'customer',
-              );
-            }).where((a) {
-              if (_search.isEmpty) return true;
-              return a.displayName.toLowerCase().contains(_search) ||
-                  a.email.toLowerCase().contains(_search) ||
-                  a.role.toLowerCase().contains(_search);
-            }).toList()
-              ..sort(
-                (a, b) => a.displayName.toLowerCase().compareTo(
-                  b.displayName.toLowerCase(),
-                ),
-              );
+  Widget _buildUsersTab(
+    AsyncSnapshot<List<ManagedAccount>> snapshot,
+    WizardThemeTokens tokens,
+  ) {
+    if (snapshot.hasError) {
+      return Center(
+        child: Text('Erro ao listar usuários: ${snapshot.error}'),
+      );
+    }
+    if (!snapshot.hasData &&
+        snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final accounts =
+        (snapshot.data ?? const <ManagedAccount>[]).where((a) {
+          if (_search.isEmpty) return true;
+          return a.displayName.toLowerCase().contains(_search) ||
+              a.email.toLowerCase().contains(_search) ||
+              a.role.toLowerCase().contains(_search);
+        }).toList()..sort(
+          (a, b) => a.displayName.toLowerCase().compareTo(
+            b.displayName.toLowerCase(),
+          ),
+        );
 
-        if (accounts.isEmpty) {
-          return const Center(child: Text('Nenhum usuário encontrado.'));
-        }
+    if (accounts.isEmpty) {
+      return const Center(child: Text('Nenhum usuário encontrado.'));
+    }
 
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
+    return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
           itemCount: accounts.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
@@ -176,21 +539,23 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
             return Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: tokens.cardBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: tokens.border),
               ),
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: const Color(0xFFE6F7F0),
+                    backgroundColor: tokens.softGreenBg,
                     child: Icon(
                       acc.role == 'admin'
                           ? Icons.shield_outlined
                           : (acc.role == 'advertiser'
                               ? Icons.storefront_rounded
-                              : Icons.person_outline_rounded),
-                      color: AppColors.primaryGreen,
+                              : (acc.role == 'sponsor'
+                                  ? Icons.workspace_premium_outlined
+                                  : Icons.person_outline_rounded)),
+                      color: tokens.brandGreen,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -202,23 +567,43 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
                           acc.displayName.isEmpty
                               ? 'Sem nome'
                               : acc.displayName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            color: AppColors.darkTeal,
+                            color: tokens.title,
                           ),
                         ),
                         Text(
                           acc.email,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
+                          style: TextStyle(fontSize: 12, color: tokens.muted),
                         ),
                       ],
                     ),
                   ),
+                  if (_provisioning != null && acc.email.trim().isNotEmpty)
+                    IconButton(
+                      tooltip: 'Configurar acesso / senha',
+                      onPressed: () => _openStoreAccessDialog(
+                        ownerUid: acc.uid,
+                        store: StoreAccountProfile(
+                          name: acc.displayName.isEmpty
+                              ? acc.email
+                              : acc.displayName,
+                        ),
+                        account: acc,
+                      ),
+                      icon: Icon(
+                        Icons.vpn_key_outlined,
+                        size: 19,
+                        color: tokens.brandGreen,
+                      ),
+                    ),
                   DropdownButton<String>(
-                    value: {'customer', 'advertiser', 'admin'}.contains(acc.role)
+                    value: {
+                          'customer',
+                          'advertiser',
+                          'sponsor',
+                          'admin',
+                        }.contains(acc.role)
                         ? acc.role
                         : 'customer',
                     underline: const SizedBox.shrink(),
@@ -231,6 +616,10 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
                         value: 'advertiser',
                         child: Text('Lojista'),
                       ),
+                      DropdownMenuItem(
+                        value: 'sponsor',
+                        child: Text('Patrocinador'),
+                      ),
                       DropdownMenuItem(value: 'admin', child: Text('Admin')),
                     ],
                     onChanged: (nextRole) {
@@ -242,92 +631,235 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
             );
           },
         );
-      },
-    );
   }
 
-  Widget _buildStoresTab(FirebaseFirestore db) {
-    return StreamBuilder<Map<String, StoreAccountProfile>>(
-      stream: StoreRepository(firestore: db).watchStoreProfiles(),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData &&
-            snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final entries =
-            (snapshot.data ?? const <String, StoreAccountProfile>{}).entries
-                .where((e) {
-                  if (_search.isEmpty) return true;
-                  return e.value.name.toLowerCase().contains(_search) ||
-                      e.value.city.toLowerCase().contains(_search) ||
-                      e.value.neighborhood.toLowerCase().contains(_search);
-                })
-                .toList()
-              ..sort((a, b) => a.value.name.compareTo(b.value.name));
+  Widget _buildStoresTab(
+    AsyncSnapshot<List<ManagedAccount>> accountsSnap,
+    AsyncSnapshot<Map<String, StoreAccountProfile>> snapshot,
+    AsyncSnapshot<List<Product>> productsSnap,
+    WizardThemeTokens tokens,
+  ) {
+    final accountsByUid = <String, ManagedAccount>{
+      for (final acc in accountsSnap.data ?? const <ManagedAccount>[])
+        acc.uid: acc,
+    };
+    final countsByUid = <String, int>{};
+    for (final p in productsSnap.data ?? const <Product>[]) {
+      if (p.ownerUid.trim().isNotEmpty) {
+        countsByUid[p.ownerUid] = (countsByUid[p.ownerUid] ?? 0) + 1;
+      }
+    }
+    if (!snapshot.hasData &&
+        snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final entries =
+        (snapshot.data ?? const <String, StoreAccountProfile>{}).entries.where((
+          e,
+        ) {
+          if (_search.isEmpty) return true;
+          final email = accountsByUid[e.key]?.email.toLowerCase() ?? '';
+          return e.value.name.toLowerCase().contains(_search) ||
+              e.value.city.toLowerCase().contains(_search) ||
+              e.value.neighborhood.toLowerCase().contains(_search) ||
+              e.value.postalCode.toLowerCase().contains(_search) ||
+              email.contains(_search);
+                        })
+                        .toList()
+                      ..sort(
+                        (a, b) => a.value.name.toLowerCase().compareTo(
+                          b.value.name.toLowerCase(),
+                        ),
+                      );
 
-        if (entries.isEmpty) {
-          return const Center(child: Text('Nenhuma loja encontrada.'));
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: entries.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final entry = entries[index];
-            final store = entry.value;
-            return Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  AdaptiveLogoBox(
-                    imageUrl: store.logoUrl,
-                    size: 44,
-                    borderRadius: 12,
-                    borderColor: const Color(0xFFE2E8F0),
-                    fallbackIcon: Icons.storefront_rounded,
-                    fallbackIconColor: AppColors.primaryGreen,
-                    fallbackBackgroundColor: const Color(0xFFF8FAFC),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+                if (entries.isEmpty) {
+                  return Center(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          store.name,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.darkTeal,
-                          ),
+                          'Nenhuma loja encontrada.',
+                          style: TextStyle(color: tokens.muted),
                         ),
-                        Text(
-                          [
-                            if (store.neighborhood.isNotEmpty) store.neighborhood,
-                            if (store.city.isNotEmpty) store.city,
-                            'UID: ${entry.key}',
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _openCreateStoreWizard,
+                          icon: const Icon(Icons.add_business_rounded),
+                          label: const Text('Criar primeira loja'),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
+                  );
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+                  itemCount: entries.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    final ownerUid = entry.key;
+                    final store = entry.value;
+                    final account = accountsByUid[ownerUid];
+                    final productCount = countsByUid[ownerUid] ?? 0;
+                    final locationLine = [
+                      if (store.address.trim().isNotEmpty) store.address.trim(),
+                      if (store.neighborhood.trim().isNotEmpty)
+                        store.neighborhood.trim(),
+                      if (store.city.trim().isNotEmpty) store.city.trim(),
+                      if (store.postalCode.trim().isNotEmpty)
+                        'CEP ${store.postalCode.trim()}',
+                    ].join(' · ');
+
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: tokens.cardBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: tokens.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              AdaptiveLogoBox(
+                                imageUrl: store.logoUrl,
+                                size: 48,
+                                borderRadius: 12,
+                                borderColor: tokens.border,
+                                fallbackIcon: Icons.storefront_rounded,
+                                fallbackIconColor: tokens.brandGreen,
+                                fallbackBackgroundColor: tokens.softGreenBg,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            store.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              color: tokens.title,
+                                            ),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: tokens.softGreenBg,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '$productCount prod.',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: tokens.brandGreen,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (locationLine.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        locationLine,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: tokens.muted,
+                                        ),
+                                      ),
+                                    ],
+                                    if (account != null &&
+                                        account.email.trim().isNotEmpty) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'Login: ${account.email}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: tokens.brandGreen,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _openStoreAccessDialog(
+                                  ownerUid: ownerUid,
+                                  store: store,
+                                  account: account,
+                                ),
+                                icon: const Icon(
+                                  Icons.vpn_key_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Acesso (E-mail/Senha)'),
+                                style: OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  side: BorderSide(color: tokens.border),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _openBatchProductsSheet(
+                                  ownerUid: ownerUid,
+                                  store: store,
+                                ),
+                                icon: const Icon(
+                                  Icons.auto_awesome_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('Gerar produtos'),
+                                style: OutlinedButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  side: BorderSide(color: tokens.border),
+                                ),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () =>
+                                    _openStoreManager(ownerUid, store),
+                                icon: const Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Gerenciar loja'),
+                                style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  backgroundColor: tokens.softGreenBg,
+                                  foregroundColor: tokens.brandGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
   }
 }

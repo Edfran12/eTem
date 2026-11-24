@@ -74,6 +74,19 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final emptyBg = isDark ? const Color(0xFF0C3033) : const Color(0xFFF4F8F6);
+    final emptyBorder = isDark
+        ? const Color(0xFF194B4E)
+        : const Color(0xFFD8EFE4);
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final mutedColor = isDark
+        ? const Color(0xFF9BB8B8)
+        : const Color(0xFF64748B);
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+
     if (widget.sponsors.isEmpty) {
       if (!widget.isAdmin) return const SizedBox.shrink();
       return Padding(
@@ -81,31 +94,34 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFF4F8F6),
+            color: emptyBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFD8EFE4)),
+            border: Border.all(color: emptyBorder),
           ),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.campaign_outlined,
-                color: AppColors.primaryGreen,
+                color: accentGreen,
                 size: 20,
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Nenhum patrocinador ativo no menu.',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.darkTeal,
+                    color: titleColor,
                   ),
                 ),
               ),
               TextButton(
                 onPressed: widget.onManageSponsors,
-                child: const Text('Configurar'),
+                child: Text(
+                  'Configurar',
+                  style: TextStyle(color: accentGreen),
+                ),
               ),
             ],
           ),
@@ -124,13 +140,13 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
           padding: const EdgeInsets.fromLTRB(16, 6, 14, 8),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.workspace_premium_outlined,
                 size: 15,
-                color: AppColors.primaryGreen,
+                color: accentGreen,
               ),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'PATROCINADORES',
                   maxLines: 1,
@@ -139,7 +155,7 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.9,
-                    color: Color(0xFF64748B),
+                    color: mutedColor,
                   ),
                 ),
               ),
@@ -149,12 +165,12 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
                   child: InkWell(
                     onTap: widget.onManageSponsors,
                     borderRadius: BorderRadius.circular(8),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
                       child: Icon(
                         Icons.tune_rounded,
                         size: 16,
-                        color: Color(0xFF64748B),
+                        color: mutedColor,
                       ),
                     ),
                   ),
@@ -163,8 +179,11 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
                 InkWell(
                   onTap: () => widget.onOpenSponsorsProfile!(currentSponsor),
                   borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -173,14 +192,14 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.primaryGreen,
+                            color: accentGreen,
                           ),
                         ),
-                        SizedBox(width: 2),
+                        const SizedBox(width: 2),
                         Icon(
                           Icons.chevron_right_rounded,
                           size: 16,
-                          color: AppColors.primaryGreen,
+                          color: accentGreen,
                         ),
                       ],
                     ),
@@ -271,9 +290,7 @@ class SponsorBannerCard extends StatelessWidget {
     final hasBanner = sponsor.bannerUrl.trim().isNotEmpty;
     final displayTitle = sponsor.displayName;
     final subtitle = sponsor.bannerSubtitle;
-    final badgeText = sponsor.badge.trim().isEmpty
-        ? 'PATROCINADOR'
-        : sponsor.badge.trim().toUpperCase();
+    const badgeText = 'PATROCINADOR';
     final actionText = sponsor.effectiveActionLabel;
 
     return Material(

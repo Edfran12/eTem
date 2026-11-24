@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/adaptive_logo_box.dart';
+import '../../../cart/presentation/widgets/cart_feedback.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
 import '../../../chat/presentation/pages/conversations_list_page.dart';
@@ -1527,6 +1528,12 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                     tooltip: 'Pesquisar produtos e categorias',
                     onPressed: _jumpToCategoriesAndSearch,
                   ),
+                  if (!widget.isOwnerMode)
+                    CartIconBadgeButton(
+                      size: 38,
+                      iconSize: 20,
+                      iconColor: tokens.titleColor,
+                    ),
                   IconButton(
                     icon: const Icon(Icons.share_outlined, size: 20),
                     color: tokens.titleColor,

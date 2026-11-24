@@ -14,9 +14,13 @@ import 'package:etem/core/widgets/adaptive_logo_box.dart';
 import 'package:etem/firebase_options.dart';
 import 'package:etem/features/authentication/data/auth_gateway.dart';
 import 'package:etem/features/home/presentation/pages/home_page.dart';
+import 'package:etem/features/offers/presentation/pages/offers_page.dart';
 import 'package:etem/features/profile/presentation/pages/admin_carousel_settings_page.dart';
+import 'package:etem/features/profile/presentation/pages/admin_users_stores_page.dart';
+import 'package:etem/features/profile/presentation/pages/profile_page.dart';
 import 'package:etem/features/profile/presentation/pages/store_management_page.dart';
 import 'package:etem/features/profile/presentation/pages/storefront_preview_page.dart';
+import 'package:etem/features/profile/data/repositories/admin_store_provisioning_service.dart';
 import 'package:etem/features/profile/data/repositories/store_repository.dart';
 import 'package:etem/features/profile/data/repositories/store_reviews_store.dart';
 import 'package:etem/features/profile/domain/entities/store_account_profile.dart';
@@ -26,7 +30,10 @@ import 'package:etem/features/product_search/data/services/cep_location_service.
 import 'package:etem/features/product_search/domain/entities/product.dart';
 import 'package:etem/features/product_search/domain/entities/store_profile.dart';
 import 'package:etem/features/product_search/presentation/pages/main_page.dart';
+import 'package:etem/features/product_search/presentation/pages/product_detail_page.dart';
+import 'package:etem/features/product_search/presentation/pages/search_explore_page.dart';
 import 'package:etem/features/product_search/presentation/pages/store_profile_page.dart';
+import 'package:etem/features/product_search/presentation/widgets/etem_top_bar.dart';
 import 'package:etem/features/product_search/presentation/widgets/nearby_stores_carousel.dart';
 import 'package:etem/features/product_search/presentation/widgets/nearby_stores_section.dart';
 import 'package:etem/features/product_search/presentation/widgets/store_card_visual.dart';
@@ -39,9 +46,14 @@ import 'package:etem/features/campaigns/data/datasources/campaigns_store.dart';
 import 'package:etem/features/campaigns/data/datasources/prebuilt_seasonal_campaigns.dart';
 import 'package:etem/features/campaigns/data/repositories/season_submissions_repository.dart';
 import 'package:etem/features/campaigns/presentation/pages/admin_season_review_page.dart';
+import 'package:etem/features/campaigns/presentation/pages/black_awareness_campaign_layout.dart';
+import 'package:etem/features/campaigns/presentation/pages/campaign_page.dart';
 import 'package:etem/features/campaigns/presentation/pages/merchant_seasons_page.dart';
 import 'package:etem/features/campaigns/presentation/widgets/campaign_hero_banner.dart';
+import 'package:etem/features/campaigns/presentation/widgets/campaign_visual_style.dart';
 import 'package:etem/features/campaigns/presentation/widgets/seasonal_campaigns_section.dart';
+import 'package:etem/features/cart/data/cart_manager.dart';
+import 'package:etem/features/cart/presentation/pages/cart_page.dart';
 import 'package:etem/features/chat/data/repositories/chat_repository.dart';
 import 'package:etem/features/chat/domain/entities/chat_conversation.dart';
 import 'package:etem/features/chat/domain/entities/chat_message.dart';
@@ -1777,28 +1789,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Maria Silva'), findsOneWidget);
-      expect(find.text('Consumidor'), findsOneWidget);
+      expect(find.text('Usuário comum'), findsOneWidget);
+      // 1. Inicia em Explorar: exibe apenas os itens de Explorar (sem Fornecedores para usuário comum)
       expect(find.text('Início'), findsOneWidget);
       expect(find.text('Explorar produtos'), findsOneWidget);
       expect(find.text('Categorias'), findsOneWidget);
       expect(find.text('Lojas próximas'), findsOneWidget);
-      expect(find.text('Fornecedores'), findsOneWidget);
       expect(find.text('Temporada em Destaque'), findsOneWidget);
+      expect(find.text('Fornecedores'), findsNothing);
+      // 2. Minha conta & atividade começa recolhida
+      expect(find.text('MINHA CONTA & ATIVIDADE'), findsOneWidget);
+      expect(find.text('Favoritos'), findsNothing);
+      expect(find.text('Minha conta'), findsNothing);
+      expect(find.text('ÁREA DO LOJISTA'), findsNothing);
+      expect(find.text('ÁREA DO PATROCINADOR'), findsNothing);
+      expect(find.text('ADMINISTRAÇÃO'), findsNothing);
+      // 4. Patrocinadores permanece visível no rodapé
+      expect(find.text('Ótica Visão'), findsOneWidget);
+      expect(find.text('Conhecer'), findsOneWidget);
+      expect(find.text('Conhecer mais'), findsOneWidget);
+
+      // Ao tocar em Minha conta & atividade, recolhe Explorar e abre somente os itens de conta
+      await tester.tap(find.text('MINHA CONTA & ATIVIDADE'));
+      await tester.pumpAndSettle();
+      expect(find.text('Explorar produtos'), findsNothing);
+      expect(find.text('Meu carrinho'), findsOneWidget);
       expect(find.text('Favoritos'), findsOneWidget);
       expect(find.text('Comparações salvas'), findsOneWidget);
       expect(find.text('Mensagens'), findsOneWidget);
       expect(find.text('Notificações'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Minha conta'),
-        120,
-        scrollable: find.byType(Scrollable).first,
-      );
       expect(find.text('Minha conta'), findsOneWidget);
-      expect(find.text('ÁREA DO LOJISTA'), findsNothing);
-      expect(find.text('ADMINISTRAÇÃO'), findsNothing);
       expect(find.text('Ótica Visão'), findsOneWidget);
-      expect(find.text('Conhecer'), findsOneWidget);
-      expect(find.text('Conhecer mais'), findsOneWidget);
 
       await tester.tap(find.text('Ótica Visão'));
       await tester.pump();
@@ -1828,7 +1849,7 @@ void main() {
       Navigator.of(tester.element(find.byType(SponsorProfilePage))).pop();
       await tester.pumpAndSettle();
 
-      // Lojista: vê Área do Lojista, não vê Administração.
+      // Lojista: vê Fornecedores em Explorar e Área do Lojista recolhida; não vê Administração.
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -1847,16 +1868,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Participar de temporadas'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      expect(find.text('Lojista'), findsOneWidget);
+      expect(find.text('Fornecedores'), findsOneWidget);
       expect(find.text('ÁREA DO LOJISTA'), findsOneWidget);
+      expect(find.text('Participar de temporadas'), findsNothing);
+      await tester.tap(find.text('ÁREA DO LOJISTA'));
+      await tester.pumpAndSettle();
       expect(find.text('Participar de temporadas'), findsOneWidget);
+      expect(find.text('Explorar produtos'), findsNothing);
       expect(find.text('ADMINISTRAÇÃO'), findsNothing);
+      expect(find.text('Ótica Visão'), findsOneWidget);
 
-      // Admin: vê Administração.
+      // Admin: vê Administração recolhida e abre somente seus itens ao tocar.
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -1875,15 +1898,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Gestão de Temporadas'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      expect(find.text('Administrador'), findsOneWidget);
       expect(find.text('ADMINISTRAÇÃO'), findsOneWidget);
+      expect(find.text('Gestão de Temporadas'), findsNothing);
+      await tester.tap(find.text('ADMINISTRAÇÃO'));
+      await tester.pumpAndSettle();
       expect(find.text('Gestão de Temporadas'), findsOneWidget);
       expect(find.text('Avaliar inscrições'), findsOneWidget);
       expect(find.text('Gestão de Fornecedores'), findsOneWidget);
+      expect(find.text('Explorar produtos'), findsNothing);
+      expect(find.text('Ótica Visão'), findsOneWidget);
     },
   );
 
@@ -2067,6 +2091,15 @@ void main() {
       await tester.tap(find.text('Academia'));
       await tester.pumpAndSettle();
 
+      // Após escolher uma segmentação, as demais opções somem e ficam os botões compactos.
+      expect(find.text('Segmento de atuação selecionado'), findsOneWidget);
+      expect(find.text('Mudar opção'), findsOneWidget);
+      expect(find.text('Escrever manual'), findsOneWidget);
+      expect(find.text('Clínica Veterinária'), findsNothing);
+      expect(find.text('PRODUTOS VENDIDOS OU SERVIÇOS'), findsNothing);
+      expect(find.text('Identificação no banner'), findsNothing);
+      expect(find.text('DESTAQUE'), findsNothing);
+
       await tester.ensureVisible(
         find.widgetWithText(
           TextFormField,
@@ -2080,9 +2113,6 @@ void main() {
         ),
         'Treinos personalizados e bem-estar na cidade.',
       );
-      await tester.ensureVisible(find.text('DESTAQUE'));
-      await tester.tap(find.text('DESTAQUE'));
-      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Próxima etapa'));
       await tester.pumpAndSettle();
@@ -2121,7 +2151,7 @@ void main() {
       final created = sponsorRepo.saved.single;
       expect(created.name, 'Academia Energia');
       expect(created.segment, 'Academia');
-      expect(created.badge, 'DESTAQUE');
+      expect(created.badge, 'PATROCINADOR');
       expect(created.actionLabel, 'Conhecer');
       expect(
         created.instagramUri.toString(),
@@ -2746,6 +2776,1443 @@ void main() {
     expect(decoration.color, isNot(const Color(0xFFF4F7F6)));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'AdminUsersStoresPage creates store with email, password, Feira CEP and auto-catalog',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeGateway = _FakeAdminProvisioningGateway();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminUsersStoresPage(
+            provisioningGateway: fakeGateway,
+            storeRepository: _FakeStoreRepository(),
+            accountsStream: Stream.value(const [
+              ManagedAccount(
+                uid: 'nike-uid',
+                email: 'nike@etem.app',
+                displayName: 'Nike',
+                role: 'advertiser',
+              ),
+            ]),
+            storeProfilesStream: Stream.value(const {
+              'nike-uid': StoreAccountProfile(
+                name: 'Nike',
+                neighborhood: 'Calumbi',
+                city: 'Feira de Santana',
+              ),
+            }),
+            productsStream: Stream.value(const []),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Nova Loja').last);
+      await tester.pumpAndSettle();
+
+      // Etapa 1: Login & Senha
+      expect(find.text('Etapa 1 de 3'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'E-mail de acesso *'),
+        'aguaverde.loja@etem.app',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Senha inicial (mín. 6 caracteres) *'),
+        'EtemLoja2026!',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 2: Loja & CEP
+      expect(find.text('Etapa 2 de 3'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nome da loja *'),
+        'Água Verde Moda',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'CEP'),
+        '44033-160',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Logradouro / Endereço'),
+        'Travessa Água Verde',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Bairro'),
+        'Campo Limpo',
+      );
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      // Etapa 3: Produtos Iniciais automáticos
+      expect(find.text('Etapa 3 de 3'), findsOneWidget);
+      await tester.tap(find.text('Criar loja'));
+      await tester.pumpAndSettle();
+
+      expect(fakeGateway.createdCalls, hasLength(1));
+      final call = fakeGateway.createdCalls.single;
+      expect(call.email, 'aguaverde.loja@etem.app');
+      expect(call.password, 'EtemLoja2026!');
+      expect(call.profile.name, 'Água Verde Moda');
+      expect(call.profile.postalCode, '44033-160');
+      expect(call.profile.address, 'Travessa Água Verde');
+      expect(call.profile.city, 'Feira de Santana');
+      expect(call.initialProducts, hasLength(5));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AdminUsersStoresPage opens access settings and generates batch products for store',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeGateway = _FakeAdminProvisioningGateway();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminUsersStoresPage(
+            provisioningGateway: fakeGateway,
+            storeRepository: _FakeStoreRepository(),
+            accountsStream: Stream.value(const [
+              ManagedAccount(
+                uid: 'nike-uid',
+                email: 'nike@etem.app',
+                displayName: 'Nike',
+                role: 'advertiser',
+              ),
+            ]),
+            storeProfilesStream: Stream.value(const {
+              'nike-uid': StoreAccountProfile(
+                name: 'Nike',
+                neighborhood: 'Calumbi',
+                city: 'Feira de Santana',
+                postalCode: '44017-000',
+              ),
+            }),
+            productsStream: Stream.value(const []),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Lojas Cadastradas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nike'), findsOneWidget);
+      expect(find.text('Login: nike@etem.app'), findsOneWidget);
+
+      // Configurar acesso (enviar link de redefinição)
+      await tester.tap(find.text('Acesso (E-mail/Senha)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enviar link de redefinição de senha'));
+      await tester.pumpAndSettle();
+      expect(fakeGateway.resetEmails, ['nike@etem.app']);
+
+      // Gerar lote de produtos para Nike
+      await tester.tap(find.text('Gerar produtos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Esportes & Calçados'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publicar 5 produto(s)'));
+      await tester.pumpAndSettle();
+
+      expect(fakeGateway.publishedBatches, hasLength(1));
+      expect(fakeGateway.publishedBatches.single.ownerUid, 'nike-uid');
+      expect(fakeGateway.publishedBatches.single.products, hasLength(5));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AdminSponsorsPage batch generates 5 sponsors with logins and default password',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final sponsorRepo = _FakeSponsorDataSource(const []);
+      final fakeGateway = _FakeAdminProvisioningGateway();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminSponsorsPage(
+            repository: sponsorRepo,
+            storeRepository: _FakeStoreRepository(),
+            provisioningGateway: fakeGateway,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Gerar 5 padrão'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gerar 5 Patrocinadores com Login'), findsOneWidget);
+      await tester.tap(find.text('Gerar 5 patrocinador(es)'));
+      await tester.pumpAndSettle();
+
+      expect(fakeGateway.createdSponsors, hasLength(5));
+      expect(
+        fakeGateway.createdSponsors.every(
+          (c) => c.password == AdminStoreProvisioningGateway.defaultPassword,
+        ),
+        isTrue,
+      );
+      expect(
+        fakeGateway.createdSponsors.map((c) => c.email).toList(),
+        containsAll([
+          'energiafit.patrocinador@etem.app',
+          'clinicavida.patrocinador@etem.app',
+          'sabordosertao.patrocinador@etem.app',
+          'bellaforma.patrocinador@etem.app',
+          'inovatech.patrocinador@etem.app',
+        ]),
+      );
+      expect(sponsorRepo.saved, hasLength(5));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('EtemSideMenu displays Patrocinador section for sponsor role', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EtemSideMenu(
+            user: const AuthenticatedUser(
+              uid: 'sp-owner-1',
+              email: 'energiafit.patrocinador@etem.app',
+              displayName: 'Studio Energia Fit',
+            ),
+            userRole: 'sponsor',
+            sponsorDataSource: _FakeSponsorDataSource(const []),
+            chatDataSource: _FakeChatDataSource(),
+            communicationDataSource: _FakeCommunicationDataSource(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Patrocinador'), findsOneWidget);
+    expect(find.text('ÁREA DO PATROCINADOR'), findsOneWidget);
+    expect(find.text('Meu perfil de patrocinador'), findsNothing);
+    expect(find.text('Fornecedores'), findsNothing);
+    await tester.tap(find.text('ÁREA DO PATROCINADOR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meu perfil de patrocinador'), findsOneWidget);
+    expect(find.text('ÁREA DO LOJISTA'), findsNothing);
+    expect(find.text('ADMINISTRAÇÃO'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'SponsorProfilePage displays activity type, offerings, location and hours',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const lawSponsor = Sponsor(
+        id: 'adv-1',
+        name: 'Escritório Silva & Rocha',
+        segment: 'Advocacia',
+        activityType: 'Escritório de advocacia e consultoria jurídica',
+        offeringsMode: 'services',
+        offerings: [
+          'Direito Trabalhista',
+          'Direito Civil',
+          'Contratos Empresariais',
+        ],
+        location: 'Rua Barão do Rio Branco, 420 · Centro, Feira de Santana',
+        serviceHours: 'Seg a Sex · 08h às 18h',
+        description: 'Atuação preventiva e contenciosa para pessoas e empresas.',
+      );
+      const vetSponsor = Sponsor(
+        id: 'vet-1',
+        name: 'VetCare Pet Shop & Clínica',
+        segment: 'Clínica Veterinária',
+        activityType: 'Clínica veterinária, vacinas e loja de produtos pet',
+        offeringsMode: 'products',
+        offerings: ['Rações Medicamentosas', 'Coleiras e Higiene Pet'],
+        location: 'Av. Fraga Maia, 900 · Mangabeira',
+        serviceHours: 'Seg a Sáb · 08h às 20h',
+        description: 'Cuidado completo para cães e gatos.',
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: SponsorProfilePage(
+            sponsors: [lawSponsor, vetSponsor],
+            initialSponsor: lawSponsor,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tipo de atividade'), findsOneWidget);
+      expect(
+        find.text('Escritório de advocacia e consultoria jurídica'),
+        findsOneWidget,
+      );
+      expect(find.text('Serviços e áreas de atuação'), findsOneWidget);
+      expect(find.text('Direito Trabalhista'), findsOneWidget);
+      expect(find.text('Contratos Empresariais'), findsOneWidget);
+      expect(
+        find.text('Rua Barão do Rio Branco, 420 · Centro, Feira de Santana'),
+        findsOneWidget,
+      );
+      expect(find.text('Seg a Sex · 08h às 18h'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('VetCare Pet Shop & Clínica'));
+      await tester.tap(find.text('VetCare Pet Shop & Clínica'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Clínica veterinária, vacinas e loja de produtos pet'),
+        findsAtLeastNWidgets(1),
+      );
+      expect(find.text('Produtos que comercializa'), findsOneWidget);
+      expect(find.text('Rações Medicamentosas'), findsOneWidget);
+      expect(find.text('Coleiras e Higiene Pet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AdminSponsorsPage collapses segments after selection, supports manual input and saves simplified sponsor',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final sponsorRepo = _FakeSponsorDataSource(const []);
+      final gateway = _FakeAdminProvisioningGateway();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminSponsorsPage(
+            repository: sponsorRepo,
+            storeRepository: _FakeStoreRepository(),
+            provisioningGateway: gateway,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Novo patrocinador'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          'Nome da marca, empresa ou profissional *',
+        ),
+        'Rocha & Dias Advocacia',
+      );
+      await tester.ensureVisible(find.text('Advocacia'));
+      await tester.tap(find.text('Advocacia'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Escritório de advocacia e consultoria jurídica'),
+        findsAtLeastNWidgets(1),
+      );
+      // Demais opções desaparecem após seleção, exibindo ações compactas.
+      expect(find.text('Clínica Veterinária'), findsNothing);
+      expect(find.text('Mudar opção'), findsOneWidget);
+      expect(find.text('Escrever manual'), findsOneWidget);
+
+      // Ao escolher "Mudar opção", a lista volta a aparecer.
+      await tester.tap(find.text('Mudar opção'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clínica Veterinária'), findsOneWidget);
+
+      // Ao escolher "Escrever manual", as opções somem e abre apenas o campo manual.
+      await tester.tap(find.text('Escrever manual'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clínica Veterinária'), findsNothing);
+      expect(find.text('Escolher opção'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Segmento personalizado'),
+        'Consultoria Jurídica Especializada',
+      );
+      await tester.tap(find.byTooltip('Confirmar segmento'));
+      await tester.pumpAndSettle();
+      expect(find.text('Consultoria Jurídica Especializada'), findsOneWidget);
+      expect(find.text('Mudar opção'), findsOneWidget);
+
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+
+      await Scrollable.ensureVisible(
+        tester.element(
+          find.widgetWithText(
+            TextFormField,
+            'Endereço ou bairro / cidade (opcional)',
+          ),
+        ),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          'Endereço ou bairro / cidade (opcional)',
+        ),
+        'Rua J.J. Seabra, 210 · Centro',
+      );
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          'Horário de atendimento (opcional)',
+        ),
+        'Seg a Sex · 08h30 às 17h30',
+      );
+
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar patrocinador'));
+      await tester.pumpAndSettle();
+
+      expect(sponsorRepo.saved, hasLength(1));
+      final saved = sponsorRepo.saved.single;
+      expect(saved.segment, 'Consultoria Jurídica Especializada');
+      expect(
+        saved.activityType,
+        'Escritório de advocacia e consultoria jurídica',
+      );
+      expect(saved.badge, 'PATROCINADOR');
+      expect(saved.actionLabel, 'Conhecer');
+      expect(saved.location, 'Rua J.J. Seabra, 210 · Centro');
+      expect(saved.serviceHours, 'Seg a Sex · 08h30 às 17h30');
+
+      // Ao abrir um patrocinador já cadastrado para editar, os 13 segmentos iniciam recolhidos.
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('edit-existing-sponsor'),
+          home: AdminSponsorsPage(
+            repository: _FakeSponsorDataSource([saved]),
+            storeRepository: _FakeStoreRepository(),
+            provisioningGateway: gateway,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Editar patrocinador'));
+      await tester.pumpAndSettle();
+      expect(find.text('Segmento de atuação selecionado'), findsOneWidget);
+      expect(find.text('Consultoria Jurídica Especializada'), findsOneWidget);
+      expect(find.text('Clínica Veterinária'), findsNothing);
+      expect(find.text('PRODUTOS VENDIDOS OU SERVIÇOS'), findsNothing);
+      expect(find.text('Identificação no banner'), findsNothing);
+
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'CartManager parses BRL prices, groups by store, and updates quantities immediately',
+    () {
+      SharedPreferences.setMockInitialValues({});
+      final cart = CartManager.instance..clear();
+
+      expect(CartManager.parsePriceReais('R\$ 1.299,90'), closeTo(1299.90, 0.01));
+      expect(CartManager.formatPriceReais(1299.90), 'R\$ 1.299,90');
+
+      const p1 = Product(
+        id: 'nike-1',
+        ownerUid: 'nike-uid',
+        name: 'Tênis Runner',
+        store: 'Nike',
+        category: 'Calçados',
+        neighborhood: 'Centro',
+        distanceInKm: 1.0,
+        oldPrice: 'R\$ 399,90',
+        price: 'R\$ 299,90',
+        discount: 25,
+        city: 'Feira de Santana',
+      );
+      const p2 = Product(
+        id: 'modafeira-1',
+        ownerUid: 'modafeira-uid',
+        name: 'Camisa Linho',
+        store: 'Moda Feira',
+        category: 'Moda',
+        neighborhood: 'Tomba',
+        distanceInKm: 2.3,
+        oldPrice: '',
+        price: 'R\$ 100,10',
+        discount: 0,
+        city: 'Feira de Santana',
+      );
+
+      cart.addProduct(p1);
+      cart.addProduct(p1, quantity: 2);
+      cart.addProduct(p2);
+
+      expect(cart.totalItemsCount, 4);
+      expect(cart.quantityFor(p1), 3);
+      expect(cart.storeGroups, hasLength(2));
+      expect(cart.totalValue, closeTo(3 * 299.90 + 100.10, 0.01));
+
+      cart.decrement(p2);
+      expect(cart.contains(p2), isFalse);
+      expect(cart.totalItemsCount, 3);
+
+      cart.clear();
+      expect(cart.isEmpty, isTrue);
+    },
+  );
+
+  testWidgets(
+    'ProductDetailPage adds product to cart, updates inline controls and opens CartPage',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      CartManager.instance.clear();
+      addTearDown(CartManager.instance.clear);
+
+      tester.view.physicalSize = const Size(360, 760);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const shoe = Product(
+        id: 'nike-air-1',
+        ownerUid: 'nike-uid',
+        name: 'Tênis Air Zoom Local',
+        store: 'Nike',
+        category: 'Calçados',
+        neighborhood: 'Centro',
+        distanceInKm: 0.8,
+        oldPrice: 'R\$ 499,90',
+        price: 'R\$ 349,90',
+        discount: 30,
+        city: 'Feira de Santana',
+        storePhone: '75999887766',
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(home: ProductDetailPage(product: shoe)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Adicionar ao carrinho'));
+      await tester.pumpAndSettle();
+
+      expect(CartManager.instance.totalItemsCount, 1);
+      expect(find.text('1 unidade no carrinho'), findsOneWidget);
+      expect(find.text('Adicionar mais 1'), findsOneWidget);
+
+      await tester.tap(find.text('Adicionar mais 1'));
+      await tester.pumpAndSettle();
+      expect(CartManager.instance.totalItemsCount, 2);
+
+      await tester.tap(find.text('Ver carrinho').first);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CartPage), findsOneWidget);
+      expect(find.text('Meu Carrinho (2)'), findsOneWidget);
+      expect(find.text('Tênis Air Zoom Local'), findsOneWidget);
+      expect(find.text('Enviar pedido na loja'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pumpAndSettle();
+      expect(CartManager.instance.totalItemsCount, 3);
+      expect(find.text('Meu Carrinho (3)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ProductCard quick-add button adds product and updates EtemTopBar cart badge',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      CartManager.instance.clear();
+      addTearDown(CartManager.instance.clear);
+
+      tester.view.physicalSize = const Size(390, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const item = Product(
+        id: 'cafe-1',
+        ownerUid: 'casa-uid',
+        name: 'Cafeteira Expressa',
+        store: 'Casa Bela',
+        category: 'Casa',
+        neighborhood: 'Kalilândia',
+        distanceInKm: 1.5,
+        oldPrice: '',
+        price: 'R\$ 189,90',
+        discount: 0,
+        city: 'Feira de Santana',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                EtemTopBar(
+                  onOpenMenu: () {},
+                  locationLabel: 'Feira de Santana - BA',
+                  onSelectLocation: () {},
+                  compareCount: 0,
+                  onTapCompare: () {},
+                ),
+                const SizedBox(
+                  width: 210,
+                  height: 330,
+                  child: ProductCard(product: item),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Adicionar ao carrinho'));
+      await tester.pumpAndSettle();
+
+      expect(CartManager.instance.totalItemsCount, 1);
+      expect(find.text('1'), findsAtLeastNWidgets(2));
+
+      await tester.tap(find.byIcon(Icons.shopping_cart_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CartPage), findsOneWidget);
+      expect(find.text('Cafeteira Expressa'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ProductDetailPage adapts scaffold and product cards to dark theme without overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const darkShoe = Product(
+        id: 'dark-prod-1',
+        ownerUid: 'nike-uid',
+        name: 'Tênis Noturno Pro',
+        store: 'Nike',
+        category: 'Moda',
+        neighborhood: 'Centro',
+        distanceInKm: 1.1,
+        oldPrice: 'R\$ 499,90',
+        price: 'R\$ 359,90',
+        discount: 28,
+        city: 'Feira de Santana',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: const ProductDetailPage(product: darkShoe),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFF051F20));
+      expect(find.text('Tênis Noturno Pro'), findsOneWidget);
+      expect(find.text('Adicionar ao carrinho'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SearchExplorePage and ProductCard adapt header, chips and cards to dark theme',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const cafe = Product(
+        id: 'cafe-dark',
+        ownerUid: 'casa-uid',
+        name: 'Cafeteira Dark Edition',
+        store: 'Casa Bela',
+        category: 'Casa',
+        neighborhood: 'Centro',
+        distanceInKm: 1.0,
+        oldPrice: '',
+        price: 'R\$ 220,00',
+        discount: 0,
+        city: 'Feira de Santana',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: Column(
+            children: const [
+              Expanded(child: SearchExplorePage(initialCategory: 'Todos')),
+              SizedBox(width: 190, height: 260, child: ProductCard(product: cafe)),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scaffolds = tester.widgetList<Scaffold>(find.byType(Scaffold)).toList();
+      expect(scaffolds.first.backgroundColor, const Color(0xFF051F20));
+      final cardMaterial = tester.widget<Material>(
+        find.ancestor(
+          of: find.text('Cafeteira Dark Edition'),
+          matching: find.byType(Material),
+        ).first,
+      );
+      expect(cardMaterial.color, const Color(0xFF0C2E31));
+      expect(find.text('Buscar Produtos'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'EtemSideMenu adapts drawer container and items cleanly to dark theme',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: Scaffold(
+            body: EtemSideMenu(
+              user: const AuthenticatedUser(
+                uid: 'u-dark-1',
+                email: 'cliente@etem.app',
+                displayName: 'Cliente Noturno',
+              ),
+              sponsorDataSource: _FakeSponsorDataSource(const []),
+              chatDataSource: _FakeChatDataSource(),
+              communicationDataSource: _FakeCommunicationDataSource(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final drawerContainers = tester
+          .widgetList<Container>(find.byType(Container))
+          .where((c) {
+            final dec = c.decoration;
+            return dec is BoxDecoration && dec.color == const Color(0xFF072527);
+          });
+      expect(drawerContainers, isNotEmpty);
+      expect(find.text('Explorar produtos'), findsOneWidget);
+      expect(find.text('Meu carrinho'), findsNothing);
+      expect(find.text('Favoritos'), findsNothing);
+
+      await tester.tap(find.text('MINHA CONTA & ATIVIDADE'));
+      await tester.pumpAndSettle();
+      expect(find.text('Explorar produtos'), findsNothing);
+      expect(find.text('Meu carrinho'), findsOneWidget);
+      expect(find.text('Favoritos'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ProfilePage adapts scaffold, profile card and menu cards cleanly to dark theme',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(UserProfileSync.clear);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: const ProfilePage(
+            user: AuthenticatedUser(
+              uid: 'admin-1',
+              email: 'admin@gmail.com',
+              displayName: 'Usuário eTem',
+            ),
+            userRole: 'admin',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFF051F20));
+      final darkMaterials = tester
+          .widgetList<Material>(find.byType(Material))
+          .where((m) => m.color == const Color(0xFF0A2A2D));
+      expect(darkMaterials, isNotEmpty);
+      expect(find.text('Meu Perfil'), findsOneWidget);
+      expect(find.text('Modo escuro'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ProfilePage opens edit sheet and saves display name and profile photo URL',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(UserProfileSync.clear);
+
+      final fakeGateway = _FakeAuthGateway();
+      final signedInUser = await fakeGateway.signIn(
+        email: 'admin@gmail.com',
+        password: 'password',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: ProfilePage(
+            authGateway: fakeGateway,
+            user: signedInUser,
+            userRole: 'admin',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Editar perfil'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Editar perfil'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nome de exibição *'),
+        'Édfran Admin',
+      );
+      await tester.enterText(
+        find.widgetWithText(
+          TextFormField,
+          'URL da foto de perfil (opcional)',
+        ),
+        'https://example.com/avatar.jpg',
+      );
+      await tester.tap(find.text('Salvar alterações'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Édfran Admin'), findsOneWidget);
+      expect(UserProfileSync.notifier.value?.displayName, 'Édfran Admin');
+      expect(
+        UserProfileSync.notifier.value?.photoUrl,
+        'https://example.com/avatar.jpg',
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is NetworkImage &&
+              (w.image as NetworkImage).url == 'https://example.com/avatar.jpg',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'BlackAwarenessCampaignLayout renders dark mode and store cards without overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final previousThemeMode = AppTheme.themeModeNotifier.value;
+      AppTheme.themeModeNotifier.value = ThemeMode.dark;
+      addTearDown(() => AppTheme.themeModeNotifier.value = previousThemeMode);
+
+      const jazidasProduct = Product(
+        id: 'jazidas-1',
+        ownerUid: 'owner-jazidas',
+        name: 'Fone Bluetooth Consciência Negra',
+        store: 'Jazidas Tech & Celulares',
+        category: 'Eletrônicos - Áudio',
+        neighborhood: 'Tomba',
+        distanceInKm: 0.0,
+        oldPrice: 'R\$ 249,90',
+        price: 'R\$ 189,90',
+        discount: 24,
+        city: 'Feira de Santana',
+      );
+      const nikeProduct = Product(
+        id: 'nike-2',
+        ownerUid: 'owner-nike',
+        name: 'Tênis Nike Heritage',
+        store: 'Nike',
+        category: 'tenis',
+        neighborhood: 'Centro',
+        distanceInKm: 1.2,
+        oldPrice: 'R\$ 499,90',
+        price: 'R\$ 399,90',
+        discount: 20,
+        city: 'Feira de Santana',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: BlackAwarenessCampaignLayout(
+            campaign: PrebuiltSeasonalCampaigns.conscienciaNegra,
+            products: const [jazidasProduct, nikeProduct],
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.backgroundColor!.computeLuminance(), lessThan(0.15));
+      expect(find.text('Jazidas Tech & Celulares'), findsAtLeastNWidgets(1));
+      expect(find.text('Nike'), findsAtLeastNWidgets(1));
+      expect(find.byType(CampaignShapesBackdrop), findsAtLeastNWidgets(1));
+      expect(find.byType(CampaignStyledHeadline), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CampaignVisualPalette, CampaignPage and CampaignHeroBannerCard differentiate seasons across light and dark modes',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const customPurpleCampaign = Campaign(
+        id: 'campaign-tech-roxo',
+        title: 'Semana Tech',
+        subtitle: 'Edição Limitada',
+        description: 'Gadgets e acessórios com formas geométricas exclusivas.',
+        tag: 'Edição Especial',
+        headline: 'Tecnologia com Estilo Exclusivo',
+        actionLabel: 'Explorar ofertas',
+        iconEmoji: '⚡',
+        iconData: Icons.bolt_rounded,
+        accentColor: Color(0xFF7C3AED),
+        backgroundColor: Color(0xFFF3E8FF),
+        calloutMessage: 'Compre de lojas tech locais e apoie o comércio!',
+        relatedCategories: ['Eletrônicos'],
+        visualShape: CampaignVisualShape.facetedRays,
+        useBannerImage: false,
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        isActive: true,
+      );
+
+      final roundTripped = Campaign.fromMap(customPurpleCampaign.toMap());
+      expect(roundTripped.effectiveVisualShape, CampaignVisualShape.facetedRays);
+
+      final winterLight = CampaignVisualPalette.resolve(
+        PrebuiltSeasonalCampaigns.inverno,
+        Brightness.light,
+      );
+      final winterDark = CampaignVisualPalette.resolve(
+        PrebuiltSeasonalCampaigns.inverno,
+        Brightness.dark,
+      );
+      final summerDark = CampaignVisualPalette.resolve(
+        PrebuiltSeasonalCampaigns.verao,
+        Brightness.dark,
+      );
+      final christmasDark = CampaignVisualPalette.resolve(
+        PrebuiltSeasonalCampaigns.natal,
+        Brightness.dark,
+      );
+      final purpleDark = CampaignVisualPalette.resolve(
+        customPurpleCampaign,
+        Brightness.dark,
+      );
+
+      expect(winterLight.scaffoldBg.computeLuminance(), greaterThan(0.70));
+      expect(winterDark.scaffoldBg.computeLuminance(), lessThan(0.15));
+      expect(winterDark.bannerGradient.first, isNot(summerDark.bannerGradient.first));
+      expect(christmasDark.headlineAccent, isNot(winterDark.headlineAccent));
+      expect(purpleDark.bannerGradient.first, isNot(christmasDark.bannerGradient.first));
+      expect(
+        PrebuiltSeasonalCampaigns.inverno.effectiveVisualShape,
+        isNot(PrebuiltSeasonalCampaigns.verao.effectiveVisualShape),
+      );
+
+      // Inverno em modo escuro no CampaignPage
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('campaign-dark-app'),
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: CampaignPage(
+            campaign: PrebuiltSeasonalCampaigns.inverno.copyWith(
+              useBannerImage: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final darkScaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(darkScaffold.backgroundColor!.computeLuminance(), lessThan(0.15));
+      expect(find.byTooltip('Modo claro'), findsOneWidget);
+      expect(find.byType(CampaignShapesBackdrop), findsAtLeastNWidgets(1));
+      expect(find.byType(CampaignStyledHeadline), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+
+      // Campanha customizada em modo claro com banner de relevância
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('campaign-light-app'),
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.light,
+          home: const CampaignPage(campaign: customPurpleCampaign),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final lightScaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(
+        lightScaffold.backgroundColor!.computeLuminance(),
+        greaterThan(0.70),
+      );
+      expect(
+        find.text('Compre de lojas tech locais e apoie o comércio!'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Modo escuro'), findsOneWidget);
+      expect(find.byType(CampaignShapesBackdrop), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+
+      // CampaignHeroBannerCard em modo escuro
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: Scaffold(
+            body: Center(
+              child: CampaignHeroBannerCard(
+                campaign: PrebuiltSeasonalCampaigns.verao.copyWith(
+                  useBannerImage: false,
+                ),
+                onTapExplore: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(CampaignShapesBackdrop), findsOneWidget);
+      expect(find.byType(CampaignStyledHeadline), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MainPage hides home search/filter bar and applies emerald dark mode background',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: const HomePage(),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        find.text('Buscar produtos, lojas ou categorias...'),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+      expect(find.byIcon(Icons.nightlight_round), findsOneWidget);
+      expect(find.byType(CampaignHeroBannerCard), findsOneWidget);
+
+      final menuIcon = tester.widget<Icon>(find.byIcon(Icons.menu_rounded));
+      final nightIcon = tester.widget<Icon>(
+        find.byIcon(Icons.nightlight_round),
+      );
+      final cartIcon = tester.widget<Icon>(
+        find.byIcon(Icons.shopping_cart_outlined),
+      );
+      final brandText = tester.widget<Text>(find.text('eTem'));
+      final logoImg = tester.widget<Image>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == 'assets/logo/etem-logo.png',
+        ),
+      );
+      expect(menuIcon.size, greaterThanOrEqualTo(28.0));
+      expect(nightIcon.size, greaterThanOrEqualTo(23.0));
+      expect(cartIcon.size, greaterThanOrEqualTo(27.0));
+      expect(brandText.style?.fontSize, greaterThanOrEqualTo(21.0));
+      expect(logoImg.width, greaterThanOrEqualTo(36.0));
+
+      final homeScaffold = tester.widget<Scaffold>(
+        find.descendant(
+          of: find.byType(HomePage),
+          matching: find.byType(Scaffold),
+        ).first,
+      );
+      final mainScaffold = tester.widget<Scaffold>(
+        find.descendant(
+          of: find.byType(MainPage),
+          matching: find.byType(Scaffold),
+        ).first,
+      );
+      expect(homeScaffold.backgroundColor, const Color(0xFF02130F));
+      expect(mainScaffold.backgroundColor, const Color(0xFF021612));
+
+      final topBarBottom = tester.getBottomLeft(find.byType(EtemTopBar)).dy;
+      final bannerTop = tester
+          .getTopLeft(find.byType(CampaignHeroBannerCard))
+          .dy;
+      expect(bannerTop - topBarBottom, greaterThanOrEqualTo(16.0));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CampaignHeroBannerCard uses Consciencia Negra curated asset with compact left-side typography',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final legacyDocCampaign = PrebuiltSeasonalCampaigns.conscienciaNegra
+          .copyWith(
+            bannerImageUrl:
+                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=80',
+          );
+      expect(
+        resolveCampaignBannerSource(legacyDocCampaign),
+        kConscienciaNegraBannerAsset,
+      );
+
+      final legacyFirestoreCampaign = PrebuiltSeasonalCampaigns.conscienciaNegra
+          .copyWith(
+            tag: 'Temporada',
+            description:
+                'Produtos e ofertas selecionados para a temporada de Consciência Negra',
+            bannerImageUrl: 'https://res.cloudinary.com/demo/old-banner.jpg',
+          );
+      expect(
+        resolveCampaignBannerSource(legacyFirestoreCampaign),
+        kConscienciaNegraBannerAsset,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: const Scaffold(
+            body: Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: CampaignHeroBannerCard(
+                  campaign: PrebuiltSeasonalCampaigns.conscienciaNegra,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == kConscienciaNegraBannerAsset,
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Temporada Especial'), findsOneWidget);
+      expect(find.textContaining('Consciência'), findsOneWidget);
+      expect(
+        find.text('Celebre a cultura, aproveite as ofertas!'),
+        findsOneWidget,
+      );
+
+      final bannerRect = tester.getRect(find.byType(CampaignHeroBannerCard));
+      final titleRect = tester.getRect(find.byType(CampaignStyledHeadline));
+      expect(
+        titleRect.right,
+        lessThanOrEqualTo(bannerRect.left + bannerRect.width * 0.52),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'HomePage separates Categorias (SearchExplorePage) and Ofertas (OffersPage) tabs',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: const HomePage(),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('Categorias'));
+      await tester.pumpAndSettle();
+      expect(find.text('Buscar Produtos'), findsOneWidget);
+      expect(find.text('Explorar por categoria'), findsOneWidget);
+
+      await tester.tap(find.text('Ofertas'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OffersPage), findsOneWidget);
+      expect(find.text('ECONOMIA DO DIA'), findsOneWidget);
+      expect(find.text('20%+ OFF'), findsOneWidget);
+      expect(find.text('Maior desconto'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'OffersPage filters discounted products, computes savings, sorts by price/discount and adapts to dark mode',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      UserLocationStore.locationNotifier.value = const UserLocationState();
+
+      const bigDiscount = Product(
+        id: 'off-1',
+        ownerUid: 'store-1',
+        name: 'Fone 40% OFF',
+        store: 'Jazidas Tech',
+        category: 'Eletrônicos',
+        neighborhood: 'Tomba',
+        distanceInKm: 3.5,
+        oldPrice: 'R\$ 200,00',
+        price: 'R\$ 120,00',
+        discount: 40,
+        city: 'Feira de Santana',
+      );
+      const midDiscount = Product(
+        id: 'off-2',
+        ownerUid: 'store-2',
+        name: 'Camisa 20% OFF',
+        store: 'Moda Feira',
+        category: 'Moda',
+        neighborhood: 'Centro',
+        distanceInKm: 1.0,
+        oldPrice: 'R\$ 100,00',
+        price: 'R\$ 80,00',
+        discount: 20,
+        city: 'Feira de Santana',
+      );
+      const fullPrice = Product(
+        id: 'reg-1',
+        ownerUid: 'store-3',
+        name: 'Produto Sem Desconto',
+        store: 'Casa Central',
+        category: 'Casa',
+        neighborhood: 'Centro',
+        distanceInKm: 0.5,
+        oldPrice: '',
+        price: 'R\$ 50,00',
+        discount: 0,
+        city: 'Feira de Santana',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: const OffersPage(
+            initialProducts: [bigDiscount, midDiscount, fullPrice],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Produto Sem Desconto'), findsNothing);
+      expect(find.text('Até 40% OFF perto de você'), findsOneWidget);
+      expect(find.text('Economize R\$ 80,00'), findsOneWidget);
+      expect(find.text('Fone 40% OFF'), findsAtLeastNWidgets(1));
+      expect(find.text('Camisa 20% OFF'), findsAtLeastNWidgets(1));
+
+      await tester.tap(find.text('30%+ OFF'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fone 40% OFF'), findsAtLeastNWidgets(1));
+      expect(find.text('Camisa 20% OFF'), findsNothing);
+
+      await tester.tap(find.text('Todas').first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Menor preço'));
+      await tester.tap(find.text('Menor preço'));
+      await tester.pumpAndSettle();
+      final shirtY = tester.getTopLeft(find.text('Camisa 20% OFF').last).dy;
+      final headphoneY = tester.getTopLeft(find.text('Fone 40% OFF').last).dy;
+      expect(shirtY, lessThanOrEqualTo(headphoneY));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _FakeAdminProvisioningGateway implements AdminStoreProvisioningGateway {
+  final List<
+    ({
+      String accountName,
+      String email,
+      String password,
+      StoreAccountProfile profile,
+      List<Product> initialProducts,
+    })
+  >
+  createdCalls = [];
+  final List<({String email, String password, Sponsor sponsor})>
+  createdSponsors = [];
+  final List<String> resetEmails = [];
+  final List<({String ownerUid, List<Product> products})> publishedBatches = [];
+
+  @override
+  Future<ManagedAccount> createStoreAccount({
+    required String accountName,
+    required String email,
+    required String password,
+    required StoreAccountProfile profile,
+    List<Product> initialProducts = const [],
+  }) async {
+    createdCalls.add((
+      accountName: accountName,
+      email: email,
+      password: password,
+      profile: profile,
+      initialProducts: initialProducts,
+    ));
+    return ManagedAccount(
+      uid: 'new-store-${createdCalls.length}',
+      email: email,
+      displayName: accountName,
+      role: 'advertiser',
+    );
+  }
+
+  @override
+  Future<({ManagedAccount account, Sponsor sponsor})> createSponsorAccount({
+    required String accountName,
+    required String email,
+    required String password,
+    required Sponsor sponsor,
+    SponsorDataSource? sponsorRepository,
+  }) async {
+    final uid = 'sp-user-${createdSponsors.length + 1}';
+    final linked = sponsor.copyWith(ownerUid: uid, ownerEmail: email);
+    createdSponsors.add((email: email, password: password, sponsor: linked));
+    if (sponsorRepository != null) {
+      await sponsorRepository.saveSponsor(linked);
+    }
+    return (
+      account: ManagedAccount(
+        uid: uid,
+        email: email,
+        displayName: accountName,
+        role: 'sponsor',
+      ),
+      sponsor: linked,
+    );
+  }
+
+  @override
+  Future<void> updateStoreCredentials({
+    required ManagedAccount account,
+    required String currentPassword,
+    String? newEmail,
+    String? newPassword,
+  }) async {}
+
+  @override
+  Future<void> updateStoredAccountEmailRecord({
+    required String uid,
+    required String email,
+    String? displayName,
+  }) async {}
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    resetEmails.add(email);
+  }
+
+  @override
+  Future<int> publishProductsBatch({
+    required String ownerUid,
+    required StoreAccountProfile storeProfile,
+    required List<Product> products,
+  }) async {
+    publishedBatches.add((ownerUid: ownerUid, products: products));
+    return products.length;
+  }
 }
 
 class _FakeSupplierDataSource implements SupplierDataSource {
@@ -3092,7 +4559,33 @@ class _FakeAuthGateway implements AuthGateway {
   Future<void> sendPasswordReset(String email) async {}
 
   @override
+  Future<AuthenticatedUser> updateProfile({
+    String? displayName,
+    String? photoUrl,
+  }) async {
+    final current = _user ??
+        const AuthenticatedUser(
+          uid: 'test-user',
+          email: 'teste@etem.app',
+          displayName: 'Pessoa Teste',
+        );
+    _user = current.copyWith(
+      displayName: (displayName != null && displayName.trim().isNotEmpty)
+          ? displayName.trim()
+          : current.displayName,
+      photoUrl: photoUrl != null ? photoUrl.trim() : current.photoUrl,
+    );
+    UserProfileSync.notifier.value = _user;
+    _controller.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<String> profilePhotoUrlFor(String uid) async => _user?.photoUrl ?? '';
+
+  @override
   Future<void> signOut() async {
+    UserProfileSync.clear();
     _user = null;
     _controller.add(null);
   }

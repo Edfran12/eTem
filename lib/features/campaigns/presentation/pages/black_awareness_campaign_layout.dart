@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../../product_search/domain/entities/store_profile.dart';
 import '../../../product_search/presentation/pages/store_profile_page.dart';
@@ -10,6 +9,7 @@ import '../../../product_search/presentation/widgets/etem_top_bar.dart';
 import '../../../product_search/presentation/widgets/product_card.dart';
 import '../../../product_search/presentation/widgets/store_card_visual.dart';
 import '../../domain/entities/campaign.dart';
+import '../widgets/campaign_visual_style.dart';
 
 class BlackAwarenessCampaignLayout extends StatefulWidget {
   const BlackAwarenessCampaignLayout({
@@ -141,9 +141,13 @@ class _BlackAwarenessCampaignLayoutState
     final campaignProducts = _products;
     final stores = _stores;
     final screenWidth = MediaQuery.sizeOf(context).width;
+    final palette = CampaignVisualPalette.resolve(
+      widget.campaign,
+      Theme.of(context).brightness,
+    );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: palette.scaffoldBg,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -153,11 +157,9 @@ class _BlackAwarenessCampaignLayoutState
               locationLabel: 'Feira de Santana - BA',
               onSelectLocation: widget.onSelectLocation ?? () {},
               compareCount: 0,
-              cartCount: 0,
               onTapCompare: () {},
-              onTapCart: () {},
             ),
-            _buildSearchBar(),
+            _buildSearchBar(palette),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 20),
@@ -165,29 +167,31 @@ class _BlackAwarenessCampaignLayoutState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 8),
-                    _buildHeroBanner(stores.length, _products.length),
+                    _buildHeroBanner(stores.length, _products.length, palette),
                     const SizedBox(height: 14),
-                    _buildCategoryTiles(screenWidth),
+                    _buildCategoryTiles(screenWidth, palette),
                     const SizedBox(height: 16),
-                    _buildCallout(),
+                    _buildCallout(palette),
                     const SizedBox(height: 20),
                     _buildSectionHeader(
                       icon: Icons.storefront_rounded,
                       title: 'Lojas Participantes',
                       count: stores.length,
+                      palette: palette,
                       onViewAll: () => _scrollToEnd(_storeScrollController),
                     ),
                     const SizedBox(height: 10),
-                    _buildStoreCarousel(stores),
+                    _buildStoreCarousel(stores, palette),
                     const SizedBox(height: 22),
                     _buildSectionHeader(
                       icon: Icons.sell_rounded,
                       title: 'Produtos em Destaque',
                       count: _products.length,
+                      palette: palette,
                       onViewAll: () => _scrollToEnd(_productScrollController),
                     ),
                     const SizedBox(height: 10),
-                    _buildProductCarousel(campaignProducts),
+                    _buildProductCarousel(campaignProducts, palette),
                     const SizedBox(height: 12),
                   ],
                 ),
@@ -196,41 +200,45 @@ class _BlackAwarenessCampaignLayoutState
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(),
+      bottomNavigationBar: _buildBottomNavigationBar(palette),
     );
   }
 
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar(CampaignVisualPalette palette) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         children: [
           Expanded(
             child: Material(
-              color: const Color(0xFFF1F3F5),
+              color: palette.subtleBg,
               borderRadius: BorderRadius.circular(30),
               child: InkWell(
                 onTap: () => _navigate(widget.onNavigateToSearch),
                 borderRadius: BorderRadius.circular(30),
-                child: const SizedBox(
+                child: Container(
                   height: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: palette.borderColor),
+                  ),
                   child: Row(
                     children: [
-                      SizedBox(width: 16),
-                      Icon(Icons.search_rounded, color: AppColors.darkTeal),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 16),
+                      Icon(Icons.search_rounded, color: palette.accentOnSurface),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Buscar produtos, lojas ou categorias...',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Color(0xFF64748B),
+                            color: palette.mutedColor,
                             fontSize: 13,
                           ),
                         ),
                       ),
-                      SizedBox(width: 12),
+                      const SizedBox(width: 12),
                     ],
                   ),
                 ),
@@ -239,15 +247,21 @@ class _BlackAwarenessCampaignLayoutState
           ),
           const SizedBox(width: 10),
           Material(
-            color: const Color(0xFFE6F7F0),
+            color: palette.accentOnSurface.withValues(
+              alpha: palette.isDark ? 0.16 : 0.12,
+            ),
             borderRadius: BorderRadius.circular(18),
             child: InkWell(
               onTap: widget.onSelectLocation,
               borderRadius: BorderRadius.circular(18),
-              child: const SizedBox(
+              child: Container(
                 width: 48,
                 height: 48,
-                child: Icon(Icons.tune_rounded, color: AppColors.primaryGreen),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: palette.borderColor),
+                ),
+                child: Icon(Icons.tune_rounded, color: palette.accentOnSurface),
               ),
             ),
           ),
@@ -256,7 +270,11 @@ class _BlackAwarenessCampaignLayoutState
     );
   }
 
-  Widget _buildHeroBanner(int storeCount, int productCount) {
+  Widget _buildHeroBanner(
+    int storeCount,
+    int productCount,
+    CampaignVisualPalette palette,
+  ) {
     final width = MediaQuery.sizeOf(context).width - 32;
     final height = (width / 2.12).clamp(210.0, 430.0).toDouble();
 
@@ -264,7 +282,11 @@ class _BlackAwarenessCampaignLayoutState
       height: height,
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF073B3A),
+        gradient: LinearGradient(
+          colors: palette.bannerGradient,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
@@ -278,83 +300,109 @@ class _BlackAwarenessCampaignLayoutState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _buildBannerImage(),
-          const DecoratedBox(
+          _buildBannerImage(palette),
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                  Color(0xE607321F),
-                  Color(0xA607321F),
-                  Color(0x1207321F),
+                  palette.bannerGradient.first.withValues(alpha: 0.94),
+                  palette.bannerGradient[1].withValues(alpha: 0.72),
+                  palette.bannerGradient.last.withValues(alpha: 0.14),
                   Colors.transparent,
                 ],
-                stops: [0, 0.48, 0.72, 1],
+                stops: const [0, 0.36, 0.54, 0.70],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF08A66A),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.star_rounded,
-                            color: Colors.white,
-                            size: 16,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.badgeBg.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.25),
+                            width: 0.8,
                           ),
-                          SizedBox(width: 5),
-                          Text(
-                            'Temporada',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.campaign.tag.toLowerCase().contains(
+                                    'temporada',
+                                  )
+                                  ? Icons.calendar_today_rounded
+                                  : widget.campaign.iconData,
+                              color: palette.badgeText,
+                              size: 12,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                widget.campaign.tag.trim().isEmpty
+                                    ? 'Temporada Especial'
+                                    : widget.campaign.tag,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: palette.badgeText,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     _buildEndDateBadge(
                       widget.campaign.endDate ??
                           DateTime(DateTime.now().year, 11, 30),
+                      palette,
                     ),
                   ],
                 ),
                 const Spacer(),
-                SizedBox(width: width * 0.62, child: _buildCampaignTitle()),
-                const SizedBox(height: 5),
                 SizedBox(
-                  width: width * 0.58,
+                  width: width * 0.48,
+                  child: CampaignStyledHeadline(
+                    text: widget.campaign.title,
+                    highlightColor: palette.headlineAccent,
+                    baseFontSize: 17.5,
+                    accentFontSize: 22.0,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: width * 0.48,
                   child: Text(
                     widget.campaign.description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      height: 1.2,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      fontSize: 11,
+                      height: 1.22,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     _buildHeroMetric(
@@ -381,7 +429,7 @@ class _BlackAwarenessCampaignLayoutState
     );
   }
 
-  Widget _buildBannerImage() {
+  Widget _buildBannerImage(CampaignVisualPalette palette) {
     final imageData = widget.campaign.bannerImageData;
     if (imageData != null && imageData.isNotEmpty) {
       try {
@@ -389,63 +437,37 @@ class _BlackAwarenessCampaignLayoutState
           base64Decode(imageData),
           fit: BoxFit.cover,
           alignment: Alignment.centerRight,
-          errorBuilder: (_, _, _) => _bannerFallback(),
+          errorBuilder: (_, _, _) => _bannerFallback(palette),
         );
       } catch (_) {
-        return _bannerFallback();
+        return _bannerFallback(palette);
       }
     }
 
-    final imageUrl = widget.campaign.bannerImageUrl;
-    if (widget.campaign.useBannerImage && imageUrl.isNotEmpty) {
-      return Image.network(
+    final imageUrl = resolveCampaignBannerSource(widget.campaign);
+    if (imageUrl.startsWith('assets/') ||
+        (widget.campaign.useBannerImage && imageUrl.isNotEmpty)) {
+      return buildCampaignSourceImage(
         imageUrl,
         fit: BoxFit.cover,
         alignment: Alignment.centerRight,
-        errorBuilder: (_, _, _) => _bannerFallback(),
-        loadingBuilder: (_, child, progress) =>
-            progress == null ? child : _bannerFallback(),
+        fallbackBuilder: (_) => _bannerFallback(palette),
       );
     }
-    return _bannerFallback();
+    return _bannerFallback(palette);
   }
 
-  Widget _bannerFallback() => const DecoratedBox(
+  Widget _bannerFallback(CampaignVisualPalette palette) => DecoratedBox(
     decoration: BoxDecoration(
       gradient: LinearGradient(
-        colors: [Color(0xFF064A32), Color(0xFFDB9417)],
+        colors: [palette.bannerGradient.first, palette.headlineAccent],
         begin: Alignment.centerLeft,
         end: Alignment.bottomRight,
       ),
     ),
   );
 
-  Widget _buildCampaignTitle() {
-    final words = widget.campaign.title.trim().split(RegExp(r'\s+'));
-    final lastWord = words.removeLast();
-    return RichText(
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      text: TextSpan(
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 32,
-          height: 1.02,
-          fontWeight: FontWeight.w900,
-          letterSpacing: -0.7,
-        ),
-        children: [
-          TextSpan(text: '${words.join(' ')}\n'),
-          TextSpan(
-            text: lastWord,
-            style: const TextStyle(color: Color(0xFFFFC928)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEndDateBadge(DateTime date) {
+  Widget _buildEndDateBadge(DateTime date, CampaignVisualPalette palette) {
     const months = [
       'jan',
       'fev',
@@ -460,25 +482,29 @@ class _BlackAwarenessCampaignLayoutState
       'nov',
       'dez',
     ];
+    final badgeSurface = palette.isDark
+        ? palette.surfaceBg.withValues(alpha: 0.94)
+        : Colors.white;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: badgeSurface,
         borderRadius: BorderRadius.circular(20),
+        border: palette.isDark ? Border.all(color: palette.borderColor) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.calendar_month_rounded,
             size: 15,
-            color: AppColors.darkTeal,
+            color: palette.titleColor,
           ),
           const SizedBox(width: 4),
           Text(
             'Até ${date.day} ${months[date.month - 1]}',
-            style: const TextStyle(
-              color: AppColors.darkTeal,
+            style: TextStyle(
+              color: palette.titleColor,
               fontSize: 11,
               fontWeight: FontWeight.w800,
             ),
@@ -504,7 +530,7 @@ class _BlackAwarenessCampaignLayoutState
     ],
   );
 
-  Widget _buildCategoryTiles(double screenWidth) {
+  Widget _buildCategoryTiles(double screenWidth, CampaignVisualPalette palette) {
     final itemWidth = ((screenWidth - 56) / 5).clamp(118.0, 160.0).toDouble();
     return SizedBox(
       height: 104,
@@ -520,9 +546,18 @@ class _BlackAwarenessCampaignLayoutState
             width: itemWidth,
             child: Material(
               color: selected
-                  ? const Color(0xFFE2F4EB)
-                  : const Color(0xFFF0F4F5),
-              borderRadius: BorderRadius.circular(20),
+                  ? palette.accentOnSurface.withValues(
+                      alpha: palette.isDark ? 0.22 : 0.14,
+                    )
+                  : palette.surfaceBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(
+                  color: selected
+                      ? palette.accentOnSurface
+                      : palette.borderColor,
+                ),
+              ),
               child: InkWell(
                 onTap: () => setState(
                   () => _selectedCategory = selected ? null : category.title,
@@ -534,19 +569,22 @@ class _BlackAwarenessCampaignLayoutState
                     Icon(
                       category.icon,
                       size: 33,
-                      color: const Color(0xFF087456),
+                      color: palette.accentOnSurface,
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      category.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.darkTeal,
-                        fontSize: 11.5,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        category.title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.titleColor,
+                          fontSize: 11.5,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
@@ -559,23 +597,34 @@ class _BlackAwarenessCampaignLayoutState
     );
   }
 
-  Widget _buildCallout() {
-    const message =
-        'Consciência Negra é resistência, cultura e fortalecimento do nosso povo.';
+  Widget _buildCallout(CampaignVisualPalette palette) {
+    final message = (widget.campaign.calloutMessage ?? '').trim().isNotEmpty
+        ? widget.campaign.calloutMessage!.trim()
+        : 'Consciência Negra é resistência, cultura e fortalecimento do nosso povo.';
     return Container(
       height: 112,
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFF0CD), Color(0xFFFFE3A1)],
+        gradient: LinearGradient(
+          colors: palette.calloutGradient,
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.calloutBorder),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CampaignShapesBackdrop(
+                shape: widget.campaign.effectiveVisualShape,
+                primaryColor: palette.accentOnSurface,
+                secondaryColor: palette.headlineAccent,
+              ),
+            ),
+          ),
           const Positioned(
             left: 14,
             top: 14,
@@ -611,20 +660,20 @@ class _BlackAwarenessCampaignLayoutState
                   message,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF073B2B),
+                  style: TextStyle(
+                    color: palette.calloutTitleColor,
                     fontSize: 14,
                     height: 1.15,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
+                Text(
                   'Compre do comércio local e faça a diferença!',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Color(0xFF80431C),
+                    color: palette.calloutSubtitleColor,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -641,6 +690,7 @@ class _BlackAwarenessCampaignLayoutState
     required IconData icon,
     required String title,
     required int count,
+    required CampaignVisualPalette palette,
     required VoidCallback onViewAll,
   }) {
     return Padding(
@@ -650,12 +700,14 @@ class _BlackAwarenessCampaignLayoutState
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(
-              color: Color(0xFFDDF5EA),
+            decoration: BoxDecoration(
+              color: palette.accentOnSurface.withValues(
+                alpha: palette.isDark ? 0.16 : 0.12,
+              ),
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(icon, color: const Color(0xFF07966A), size: 21),
+            child: Icon(icon, color: palette.accentOnSurface, size: 21),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -663,8 +715,8 @@ class _BlackAwarenessCampaignLayoutState
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.darkTeal,
+              style: TextStyle(
+                color: palette.titleColor,
                 fontSize: 17,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.3,
@@ -674,7 +726,7 @@ class _BlackAwarenessCampaignLayoutState
           TextButton(
             onPressed: onViewAll,
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF07845E),
+              foregroundColor: palette.accentOnSurface,
               padding: const EdgeInsets.symmetric(horizontal: 3),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -695,31 +747,41 @@ class _BlackAwarenessCampaignLayoutState
     );
   }
 
-  Widget _buildStoreCarousel(List<StoreProfile> stores) {
+  Widget _buildStoreCarousel(
+    List<StoreProfile> stores,
+    CampaignVisualPalette palette,
+  ) {
     if (stores.isEmpty) {
       return _buildEmptyMessage(
         'As lojas locais ainda não publicaram produtos para esta campanha.',
+        palette,
       );
     }
 
     return SizedBox(
-      height: 220,
+      height: 232,
       child: ListView.separated(
         controller: _storeScrollController,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: stores.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) =>
-            _CampaignStoreCard(store: stores[index]),
+        itemBuilder: (context, index) => _CampaignStoreCard(
+          store: stores[index],
+          palette: palette,
+        ),
       ),
     );
   }
 
-  Widget _buildProductCarousel(List<Product> products) {
+  Widget _buildProductCarousel(
+    List<Product> products,
+    CampaignVisualPalette palette,
+  ) {
     if (products.isEmpty) {
       return _buildEmptyMessage(
         'Nenhum produto corresponde a esta categoria no momento.',
+        palette,
       );
     }
 
@@ -737,26 +799,26 @@ class _BlackAwarenessCampaignLayoutState
     );
   }
 
-  Widget _buildEmptyMessage(String message) {
+  Widget _buildEmptyMessage(String message, CampaignVisualPalette palette) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: palette.surfaceBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE8EEF0)),
+        border: Border.all(color: palette.borderColor),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.store_mall_directory_outlined,
-            color: AppColors.primaryGreen,
+            color: palette.accentOnSurface,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: palette.mutedColor, fontSize: 12),
             ),
           ),
         ],
@@ -764,21 +826,21 @@ class _BlackAwarenessCampaignLayoutState
     );
   }
 
-  Widget _buildBottomNavigationBar() {
+  Widget _buildBottomNavigationBar(CampaignVisualPalette palette) {
     return SafeArea(
       top: false,
       child: Container(
         height: 70,
         margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: palette.surfaceBg,
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: const Color(0xFFF1F5F9)),
-          boxShadow: const [
+          border: Border.all(color: palette.borderColor),
+          boxShadow: [
             BoxShadow(
-              color: Color(0x12073B3A),
+              color: Colors.black.withValues(alpha: palette.isDark ? 0.35 : 0.08),
               blurRadius: 16,
-              offset: Offset(0, 3),
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -792,8 +854,8 @@ class _BlackAwarenessCampaignLayoutState
               final selected = states.contains(WidgetState.selected);
               return IconThemeData(
                 color: selected
-                    ? AppColors.primaryGreen
-                    : const Color(0xFF64748B),
+                    ? palette.accentOnSurface
+                    : palette.mutedColor,
                 size: 23,
               );
             }),
@@ -801,8 +863,8 @@ class _BlackAwarenessCampaignLayoutState
               final selected = states.contains(WidgetState.selected);
               return TextStyle(
                 color: selected
-                    ? const Color(0xFF087456)
-                    : const Color(0xFF64748B),
+                    ? palette.accentOnSurface
+                    : palette.mutedColor,
                 fontSize: 10,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
               );
@@ -861,9 +923,10 @@ class _BlackAwarenessCampaignLayoutState
 }
 
 class _CampaignStoreCard extends StatelessWidget {
-  const _CampaignStoreCard({required this.store});
+  const _CampaignStoreCard({required this.store, required this.palette});
 
   final StoreProfile store;
+  final CampaignVisualPalette palette;
 
   @override
   Widget build(BuildContext context) {
@@ -871,8 +934,11 @@ class _CampaignStoreCard extends StatelessWidget {
         store.coverPhotoUrl.trim().isNotEmpty || store.logoUrl.trim().isNotEmpty;
 
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      color: palette.surfaceBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: palette.borderColor),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
@@ -886,7 +952,7 @@ class _CampaignStoreCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                flex: 7,
+                flex: 12,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -921,39 +987,45 @@ class _CampaignStoreCard extends StatelessWidget {
                 ),
               ),
               Expanded(
-                flex: 3,
+                flex: 7,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        store.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.darkTeal,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            store.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: palette.titleColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            store.categories.take(2).join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: palette.mutedColor,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        store.categories.take(2).join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF64748B),
-                          fontSize: 10.5,
-                        ),
-                      ),
-                      const Spacer(),
                       Text(
                         '${store.products.length} produtos disponíveis',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF087456),
+                        style: TextStyle(
+                          color: palette.accentOnSurface,
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                         ),

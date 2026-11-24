@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../cart/presentation/widgets/cart_feedback.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../../product_search/presentation/widgets/product_card.dart';
 import '../../../profile/data/repositories/store_repository.dart';
 import '../../domain/entities/campaign.dart';
+import '../widgets/campaign_visual_style.dart';
 import 'black_awareness_campaign_layout.dart';
 
 class CampaignPage extends StatefulWidget {
@@ -47,6 +52,10 @@ class _CampaignPageState extends State<CampaignPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = CampaignVisualPalette.resolve(
+      widget.campaign,
+      Theme.of(context).brightness,
+    );
     final stream = _publishedProductsStream;
     if (stream == null) {
       return _buildCampaignPage(context, const []);
@@ -57,19 +66,24 @@ class _CampaignPageState extends State<CampaignPage> {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Scaffold(
-            backgroundColor: AppColors.iceBackground,
+            backgroundColor: palette.scaffoldBg,
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       'Não foi possível carregar os produtos da campanha.',
                       textAlign: TextAlign.center,
+                      style: TextStyle(color: palette.titleColor),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: palette.accentOnSurface,
+                        side: BorderSide(color: palette.borderColor),
+                      ),
                       onPressed: () => setState(
                         () => _publishedProductsStream = StoreRepository()
                             .watchPublishedProducts(),
@@ -83,9 +97,11 @@ class _CampaignPageState extends State<CampaignPage> {
           );
         }
         if (!snapshot.hasData) {
-          return const Scaffold(
-            backgroundColor: AppColors.iceBackground,
-            body: Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            backgroundColor: palette.scaffoldBg,
+            body: Center(
+              child: CircularProgressIndicator(color: palette.accentOnSurface),
+            ),
           );
         }
         return _buildCampaignPage(context, snapshot.data!);
@@ -182,19 +198,24 @@ class _CampaignPageState extends State<CampaignPage> {
     final participatingStoreNames =
         filteredProducts.map((product) => product.store).toSet().toList()
           ..sort();
+    final palette = CampaignVisualPalette.resolve(
+      campaign,
+      Theme.of(context).brightness,
+    );
+    final hasCallout = (campaign.calloutMessage ?? '').trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: AppColors.iceBackground,
-      // 1. TOPO BRANCO COM LOGO eT eTem + ÍCONE TEMÁTICO + LOCALIZAÇÃO
+      backgroundColor: palette.scaffoldBg,
+      // 1. TOPO ADAPTATIVO COM LOGO eTem + ÍCONE TEMÁTICO + TEMA + LOCALIZAÇÃO
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: palette.surfaceBg,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leadingWidth: 40,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: AppColors.darkTeal,
+            color: palette.titleColor,
             size: 20,
           ),
           onPressed: () => Navigator.of(context).pop(),
@@ -202,60 +223,100 @@ class _CampaignPageState extends State<CampaignPage> {
         titleSpacing: 0,
         title: Row(
           children: [
-            // Logo eTem
             Image.asset(
               'assets/logo/etem-logo.png',
-              width: 32,
-              height: 32,
+              width: 30,
+              height: 30,
               fit: BoxFit.contain,
               semanticLabel: 'Logo eTem',
             ),
             const SizedBox(width: 6),
-
-            // Texto "eTem"
-            const Text(
-              'eTem',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: AppColors.darkTeal,
-                letterSpacing: -0.8,
+            Flexible(
+              child: Text(
+                'eTem',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: palette.titleColor,
+                  letterSpacing: -0.8,
+                ),
               ),
             ),
             const SizedBox(width: 4),
-
-            // Ícone Temático ao lado do logo (ex: floco de neve azul claro no Inverno)
-            _buildTopThematicIcon(campaign),
+            _buildTopThematicIcon(campaign, palette),
           ],
         ),
         actions: [
-          // Localização Feira de Santana - BA
           Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.location_on,
-                  size: 16,
-                  color: AppColors.darkTeal,
-                ),
-                const SizedBox(width: 3),
-                const Text(
-                  'Feira de Santana - BA',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkTeal,
+            padding: const EdgeInsets.only(right: 4),
+            child: InkWell(
+              onTap: AppTheme.toggleThemeMode,
+              borderRadius: BorderRadius.circular(18),
+              child: Tooltip(
+                message: palette.isDark ? 'Modo claro' : 'Modo escuro',
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: palette.subtleBg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: palette.borderColor),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    palette.isDark
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_rounded,
+                    size: 17,
+                    color: palette.titleColor,
                   ),
                 ),
-              ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: CartIconBadgeButton(
+              size: 34,
+              iconSize: 19,
+              iconColor: palette.titleColor,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 118),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.location_on,
+                    size: 15,
+                    color: palette.accentOnSurface,
+                  ),
+                  const SizedBox(width: 3),
+                  Flexible(
+                    child: Text(
+                      'Feira de Santana - BA',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: palette.titleColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFF1F5F9), height: 1),
+          child: Container(color: palette.borderColor, height: 1),
         ),
       ),
       body: SingleChildScrollView(
@@ -263,8 +324,13 @@ class _CampaignPageState extends State<CampaignPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 2. BANNER TEMÁTICO PERSONALIZADO (ESTILO INVERNO / TEMPORADAS)
-            _buildThematicBanner(campaign),
+            // 2. BANNER TEMÁTICO ADAPTATIVO (CORES, FORMAS E TÍTULO DE RELEVÂNCIA)
+            _buildThematicBanner(campaign, palette),
+
+            if (hasCallout) ...[
+              const SizedBox(height: 16),
+              _buildRelevanceCallout(campaign, palette),
+            ],
 
             const SizedBox(height: 20),
 
@@ -277,22 +343,29 @@ class _CampaignPageState extends State<CampaignPage> {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: campaign.backgroundColor,
+                        color: palette.subtleBg,
                         shape: BoxShape.circle,
+                        border: palette.isDark
+                            ? Border.all(color: palette.borderColor)
+                            : null,
                       ),
                       child: Icon(
                         campaign.iconData,
                         size: 16,
-                        color: campaign.accentColor,
+                        color: palette.accentOnSurface,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'Categorias da Temporada',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.darkTeal,
+                    Expanded(
+                      child: Text(
+                        'Categorias da Temporada',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: palette.titleColor,
+                        ),
                       ),
                     ),
                   ],
@@ -308,14 +381,27 @@ class _CampaignPageState extends State<CampaignPage> {
                   separatorBuilder: (context, index) =>
                       const SizedBox(width: 8),
                   itemBuilder: (context, index) {
+                    final selectedChipBg = palette.isDark
+                        ? palette.badgeBg
+                        : palette.bannerGradient.first;
+                    final selectedChipText = palette.isDark
+                        ? palette.badgeText
+                        : Colors.white;
                     if (index == 0) {
                       final isAll = _selectedCategoryFilter == null;
                       return ChoiceChip(
                         selected: isAll,
                         label: const Text('Todas'),
-                        selectedColor: campaign.accentColor,
+                        showCheckmark: false,
+                        backgroundColor: palette.surfaceBg,
+                        selectedColor: selectedChipBg,
+                        side: BorderSide(
+                          color: isAll
+                              ? Colors.transparent
+                              : palette.borderColor,
+                        ),
                         labelStyle: TextStyle(
-                          color: isAll ? Colors.white : AppColors.darkTeal,
+                          color: isAll ? selectedChipText : palette.titleColor,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),
@@ -328,9 +414,18 @@ class _CampaignPageState extends State<CampaignPage> {
                     return ChoiceChip(
                       selected: isSelected,
                       label: Text(cat),
-                      selectedColor: campaign.accentColor,
+                      showCheckmark: false,
+                      backgroundColor: palette.surfaceBg,
+                      selectedColor: selectedChipBg,
+                      side: BorderSide(
+                        color: isSelected
+                            ? Colors.transparent
+                            : palette.borderColor,
+                      ),
                       labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : AppColors.darkTeal,
+                        color: isSelected
+                            ? selectedChipText
+                            : palette.titleColor,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                       ),
@@ -352,18 +447,22 @@ class _CampaignPageState extends State<CampaignPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.storefront_rounded,
                       size: 20,
-                      color: AppColors.darkTeal,
+                      color: palette.accentOnSurface,
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'Lojas Participantes',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.darkTeal,
+                    Expanded(
+                      child: Text(
+                        'Lojas Participantes',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: palette.titleColor,
+                        ),
                       ),
                     ),
                   ],
@@ -386,41 +485,41 @@ class _CampaignPageState extends State<CampaignPage> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: palette.surfaceBg,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x06073B3A),
-                            blurRadius: 4,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
+                        border: Border.all(color: palette.borderColor),
+                        boxShadow: palette.isDark
+                            ? const []
+                            : const [
+                                BoxShadow(
+                                  color: Color(0x06073B3A),
+                                  blurRadius: 4,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           CircleAvatar(
                             radius: 12,
-                            backgroundColor: campaign.accentColor.withValues(
-                              alpha: 0.15,
-                            ),
+                            backgroundColor: palette.subtleBg,
                             child: Text(
                               store.substring(0, 1).toUpperCase(),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: campaign.accentColor,
+                                color: palette.accentOnSurface,
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             store,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.darkTeal,
+                              color: palette.titleColor,
                             ),
                           ),
                         ],
@@ -436,22 +535,30 @@ class _CampaignPageState extends State<CampaignPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    campaign.sectionTitle ?? 'Produtos da Temporada',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.darkTeal,
+                  Expanded(
+                    child: Text(
+                      campaign.sectionTitle ?? 'Produtos da Temporada',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: palette.titleColor,
+                      ),
                     ),
                   ),
-                  Text(
-                    '${filteredProducts.length} itens encontrados',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textMuted,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${filteredProducts.length} itens encontrados',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: palette.mutedColor,
+                      ),
                     ),
                   ),
                 ],
@@ -465,8 +572,9 @@ class _CampaignPageState extends State<CampaignPage> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: palette.surfaceBg,
                         borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: palette.borderColor),
                       ),
                       child: Text(
                         !isPubliclyLaunched
@@ -478,8 +586,8 @@ class _CampaignPageState extends State<CampaignPage> {
                                   : 'Esta temporada ainda está em preparação para lançamento público.')
                             : 'As lojas participantes ainda não publicaram produtos nesta campanha.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
+                        style: TextStyle(
+                          color: palette.mutedColor,
                           fontSize: 13,
                         ),
                       ),
@@ -490,7 +598,7 @@ class _CampaignPageState extends State<CampaignPage> {
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
-                            childAspectRatio: 0.72,
+                            mainAxisExtent: 320,
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
                           ),
@@ -506,61 +614,136 @@ class _CampaignPageState extends State<CampaignPage> {
     );
   }
 
-  /// Ícone temático que aparece no topo branco ao lado do logo "eTem"
-  Widget _buildTopThematicIcon(Campaign campaign) {
-    if (campaign.id == 'campaign-inverno' ||
-        campaign.title.toLowerCase().contains('inverno')) {
-      return const Icon(
-        Icons.ac_unit_rounded,
+  /// Ícone temático exibido no topo adaptativo ao lado do logo "eTem".
+  Widget _buildTopThematicIcon(
+    Campaign campaign,
+    CampaignVisualPalette palette,
+  ) {
+    final normalized = '${campaign.id} ${campaign.title}'.toLowerCase();
+    if (normalized.contains('inverno') ||
+        normalized.contains('verao') ||
+        normalized.contains('verão') ||
+        normalized.contains('natal')) {
+      return Icon(
+        campaign.iconData,
         size: 16,
-        color: Color(0xFF67B5CC),
-      );
-    } else if (campaign.id == 'campaign-verao' ||
-        campaign.title.toLowerCase().contains('verão')) {
-      return const Icon(
-        Icons.wb_sunny_rounded,
-        size: 16,
-        color: Color(0xFFF59E0B),
-      );
-    } else if (campaign.id == 'campaign-natal' ||
-        campaign.title.toLowerCase().contains('natal')) {
-      return const Icon(
-        Icons.card_giftcard_rounded,
-        size: 16,
-        color: Color(0xFFE11D48),
+        color: palette.accentOnSurface,
       );
     }
-    return Text(campaign.iconEmoji, style: const TextStyle(fontSize: 14));
+    if (campaign.iconEmoji.trim().isNotEmpty) {
+      return Text(campaign.iconEmoji, style: const TextStyle(fontSize: 14));
+    }
+    return Icon(campaign.iconData, size: 16, color: palette.accentOnSurface);
   }
 
-  /// Constrói o banner temático fiel à imagem de referência
-  Widget _buildThematicBanner(Campaign campaign) {
-    final isInverno =
-        campaign.id == 'campaign-inverno' ||
-        campaign.title.toLowerCase().contains('inverno');
-    final isVerao =
-        campaign.id == 'campaign-verao' ||
-        campaign.title.toLowerCase().contains('verão');
-    final isNatal =
-        campaign.id == 'campaign-natal' ||
-        campaign.title.toLowerCase().contains('natal');
+  Widget? _buildBannerBackgroundImage(Campaign campaign) {
+    if (!campaign.useBannerImage) return null;
+    if (campaign.bannerImageData != null &&
+        campaign.bannerImageData!.isNotEmpty) {
+      try {
+        return Image.memory(
+          base64Decode(campaign.bannerImageData!),
+          fit: BoxFit.cover,
+          alignment: Alignment.centerRight,
+        );
+      } catch (_) {}
+    }
+    final resolved = resolveCampaignBannerSource(campaign);
+    final url = resolved.isNotEmpty ? resolved : campaign.cardImageUrl;
+    if (url.isNotEmpty) {
+      return buildCampaignSourceImage(
+        url,
+        fit: BoxFit.cover,
+        alignment: Alignment.centerRight,
+        fallbackBuilder: (_) => const SizedBox.shrink(),
+      );
+    }
+    return null;
+  }
 
-    // Paleta de fundo de acordo com a temporada
-    final Color bgStart = isInverno
-        ? const Color(0xFF03222D)
-        : isVerao
-        ? const Color(0xFF063F47)
-        : isNatal
-        ? const Color(0xFF550E18)
-        : const Color(0xFF073B3A);
+  Widget _buildRelevanceCallout(
+    Campaign campaign,
+    CampaignVisualPalette palette,
+  ) {
+    final message = campaign.calloutMessage?.trim() ?? '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: palette.calloutGradient,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: palette.calloutBorder),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: CampaignShapesBackdrop(
+                shape: campaign.effectiveVisualShape,
+                primaryColor: palette.headlineAccent,
+                secondaryColor: palette.calloutBorder,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: palette.surfaceBg,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: palette.calloutBorder),
+                    ),
+                    alignment: Alignment.center,
+                    child: campaign.iconEmoji.trim().isNotEmpty
+                        ? Text(
+                            campaign.iconEmoji,
+                            style: const TextStyle(fontSize: 20),
+                          )
+                        : Icon(
+                            campaign.iconData,
+                            color: palette.accentOnSurface,
+                            size: 22,
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: TextStyle(
+                        color: palette.calloutTitleColor,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-    final Color bgEnd = isInverno
-        ? const Color(0xFF09394A)
-        : isVerao
-        ? const Color(0xFF0B5864)
-        : isNatal
-        ? const Color(0xFF731422)
-        : campaign.accentColor;
+  /// Constrói o banner temático com paleta, título de relevância em destaque e formas exclusivas.
+  Widget _buildThematicBanner(
+    Campaign campaign,
+    CampaignVisualPalette palette,
+  ) {
+    final backgroundImage = _buildBannerBackgroundImage(campaign);
+    final pillBg = palette.isDark ? palette.surfaceBg : Colors.white;
+    final pillTextColor = palette.isDark
+        ? palette.headlineAccent
+        : palette.bannerGradient.first;
 
     return Container(
       width: double.infinity,
@@ -568,164 +751,113 @@ class _CampaignPageState extends State<CampaignPage> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [bgStart, bgEnd],
+          colors: palette.bannerGradient,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x18073B3A),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
+        border: palette.isDark
+            ? Border(
+                bottom: BorderSide(color: palette.borderColor),
+              )
+            : null,
+        boxShadow: palette.isDark
+            ? const []
+            : const [
+                BoxShadow(
+                  color: Color(0x18073B3A),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Efeitos gráficos temáticos nas laterais
-          if (isInverno) ...[
-            // Curva glacial na lateral direita
-            Positioned(
-              right: -30,
-              top: -20,
-              bottom: -20,
-              child: Container(
-                width: 140,
+          if (backgroundImage != null) ...[
+            Positioned.fill(child: backgroundImage),
+            Positioned.fill(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment.centerRight,
-                    radius: 1.0,
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
                     colors: [
-                      const Color(0xFF388DA8).withValues(alpha: 0.45),
-                      Colors.transparent,
+                      palette.bannerGradient.first.withValues(alpha: 0.92),
+                      palette.bannerGradient.first.withValues(alpha: 0.72),
+                      palette.bannerGradient.last.withValues(alpha: 0.42),
                     ],
                   ),
                 ),
-              ),
-            ),
-            // Floco de neve grande na direita
-            Positioned(
-              right: 12,
-              bottom: 12,
-              child: Icon(
-                Icons.ac_unit_rounded,
-                size: 74,
-                color: const Color(0xFF67B5CC).withValues(alpha: 0.35),
-              ),
-            ),
-            // Floco de neve no topo direito
-            Positioned(
-              right: 64,
-              top: 18,
-              child: Icon(
-                Icons.ac_unit_rounded,
-                size: 38,
-                color: const Color(0xFF67B5CC).withValues(alpha: 0.22),
-              ),
-            ),
-            // Ondulação suave na lateral esquerda (textura de aconchego)
-            Positioned(
-              left: -40,
-              top: 10,
-              child: Container(
-                width: 90,
-                height: 160,
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF236A84).withValues(alpha: 0.3),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ] else if (isVerao) ...[
-            // Sol e raios suaves na direita
-            Positioned(
-              right: -10,
-              top: 10,
-              child: Icon(
-                Icons.wb_sunny_rounded,
-                size: 82,
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.32),
-              ),
-            ),
-          ] else if (isNatal) ...[
-            // Ornamentos natalinos na direita
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: Icon(
-                Icons.star_rounded,
-                size: 68,
-                color: const Color(0xFFFBBF24).withValues(alpha: 0.3),
-              ),
-            ),
-            Positioned(
-              right: 70,
-              top: 20,
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                size: 34,
-                color: const Color(0xFFFBBF24).withValues(alpha: 0.25),
               ),
             ),
           ],
 
-          // Conteúdo textual do banner idêntico à imagem de referência
+          Positioned.fill(
+            child: CampaignShapesBackdrop(
+              shape: campaign.effectiveVisualShape,
+              primaryColor: palette.headlineAccent,
+              secondaryColor: Colors.white,
+            ),
+          ),
+
+          Positioned(
+            right: 14,
+            bottom: 12,
+            child: IgnorePointer(
+              child: Icon(
+                campaign.iconData,
+                size: 74,
+                color: palette.headlineAccent.withValues(alpha: 0.24),
+              ),
+            ),
+          ),
+
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Tag / Selo Superior (ex: TEMPORADA DE INVERNO)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      width: 1,
+                if (campaign.tag.trim().isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.badgeBg,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      campaign.tag.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.badgeText,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
                     ),
                   ),
-                  child: Text(
-                    campaign.tag.toUpperCase(),
-                    style: TextStyle(
-                      color: isInverno ? const Color(0xFFC7ECF8) : Colors.white,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                ),
+                  const SizedBox(height: 12),
+                ],
 
-                const SizedBox(height: 12),
-
-                // Headline (Título de Impacto)
-                Text(
-                  campaign.headline,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    height: 1.15,
-                    letterSpacing: -0.5,
-                  ),
+                CampaignStyledHeadline(
+                  text: campaign.headline,
+                  highlightColor: palette.headlineAccent,
+                  baseColor: Colors.white,
+                  baseFontSize: 22,
+                  accentFontSize: 24,
+                  splitTwoWordsOnNewLine: false,
+                  maxLines: 3,
                 ),
 
                 const SizedBox(height: 8),
 
-                // Subtítulo / Descrição de aconchego
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 320),
                   child: Text(
                     campaign.description,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: Colors.white.withValues(alpha: 0.92),
                       fontSize: 12.5,
                       height: 1.35,
                       fontWeight: FontWeight.w500,
@@ -735,7 +867,6 @@ class _CampaignPageState extends State<CampaignPage> {
 
                 const SizedBox(height: 14),
 
-                // Botão / Pílula Branca com Cantos Arredondados
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -758,26 +889,45 @@ class _CampaignPageState extends State<CampaignPage> {
                         vertical: 9,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: pillBg,
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x22000000),
-                            blurRadius: 8,
-                            offset: Offset(0, 3),
-                          ),
-                        ],
+                        border: palette.isDark
+                            ? Border.all(
+                                color: palette.headlineAccent.withValues(
+                                  alpha: 0.55,
+                                ),
+                              )
+                            : null,
+                        boxShadow: palette.isDark
+                            ? const []
+                            : const [
+                                BoxShadow(
+                                  color: Color(0x22000000),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            campaign.actionLabel,
-                            style: const TextStyle(
-                              color: Color(0xFF073B3A),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                          Flexible(
+                            child: Text(
+                              campaign.actionLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: pillTextColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 15,
+                            color: pillTextColor,
                           ),
                         ],
                       ),

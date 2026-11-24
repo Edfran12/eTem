@@ -288,9 +288,7 @@ class _SponsorProfilePageState extends State<SponsorProfilePage> {
     Sponsor sponsor,
   ) {
     final hasBanner = sponsor.bannerUrl.trim().isNotEmpty;
-    final badgeLabel = sponsor.badge.trim().isEmpty
-        ? 'PATROCINADOR'
-        : sponsor.badge.trim().toUpperCase();
+    const badgeLabel = 'PATROCINADOR';
     final igUri = sponsor.instagramUri;
     final waUri = sponsor.whatsappUri;
     final webUri = sponsor.websiteUri;
@@ -298,6 +296,9 @@ class _SponsorProfilePageState extends State<SponsorProfilePage> {
     final storeCallback = widget.onOpenStoreProducts ?? widget.onTapSponsor;
     final gallery = sponsor.galleryUrls;
     final desc = sponsor.effectiveDescription;
+    final activityType = sponsor.effectiveActivityType;
+    final hasLocation = sponsor.location.trim().isNotEmpty;
+    final hasHours = sponsor.serviceHours.trim().isNotEmpty;
     final periodLabel = switch ((sponsor.startDate, sponsor.endDate)) {
       (final s?, final e?) => 'Parceria ativa de ${_formatDate(s)} a ${_formatDate(e)}',
       (final s?, null) => 'Parceria ativa desde ${_formatDate(s)}',
@@ -419,46 +420,101 @@ class _SponsorProfilePageState extends State<SponsorProfilePage> {
                             height: 1.15,
                           ),
                         ),
-                        if (sponsor.segment.trim().isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tokens.softGreenBg,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.category_outlined,
-                                  size: 13,
-                                  color: tokens.brandGreenText,
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    sponsor.segment.trim(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: tokens.brandGreenText,
-                                    ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.softGreenBg,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _iconForSegment(sponsor.segment),
+                                size: 13,
+                                color: tokens.brandGreenText,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  sponsor.segment.trim().isNotEmpty
+                                      ? sponsor.segment.trim()
+                                      : 'Patrocinador Parceiro',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: tokens.brandGreenText,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
                 ],
+              ),
+
+              // Tipo de atividade e atuação principal
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.softGreenBg.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: tokens.brandGreen.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      _iconForSegment(sponsor.segment),
+                      size: 18,
+                      color: tokens.brandGreenText,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Tipo de atividade',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: tokens.brandGreenText,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            activityType.isNotEmpty
+                                ? activityType
+                                : 'Parceiro local apoiador da plataforma eTem',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.titleColor,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
 
               if (hasContacts) ...[
@@ -565,6 +621,160 @@ class _SponsorProfilePageState extends State<SponsorProfilePage> {
                           color: tokens.bodyColor,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Áreas de atuação / itens cadastrados (quando houver)
+              if (sponsor.offerings.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: tokens.surfaceMuted,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: tokens.borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            sponsor.offeringsMode == 'products'
+                                ? Icons.shopping_bag_outlined
+                                : Icons.work_outline_rounded,
+                            size: 15,
+                            color: tokens.brandGreenText,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              sponsor.offeringsSectionTitle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: tokens.brandGreenText,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (sponsor.offerings.isNotEmpty)
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 7,
+                          children: sponsor.offerings.map((item) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.surfaceBg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: tokens.borderColor),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_outline_rounded,
+                                    size: 13.5,
+                                    color: tokens.brandGreenText,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      item,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: tokens.titleColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                        )
+                      else
+                        Text(
+                          'Consulte pelos canais de contato os produtos, áreas de atuação e serviços disponíveis.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: tokens.mutedColor,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Localização e horário de atendimento
+              if (hasLocation || hasHours) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: tokens.surfaceMuted,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: tokens.borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (hasLocation)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 16,
+                              color: tokens.brandGreenText,
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                sponsor.location.trim(),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.bodyColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (hasLocation && hasHours) const SizedBox(height: 6),
+                      if (hasHours)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.schedule_outlined,
+                              size: 16,
+                              color: tokens.brandGreenText,
+                            ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                sponsor.serviceHours.trim(),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.bodyColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -743,6 +953,48 @@ class _SponsorProfilePageState extends State<SponsorProfilePage> {
       ],
     );
   }
+
+  IconData _iconForSegment(String segment) {
+    final normalized = segment.trim().toLowerCase();
+    if (normalized.contains('advoc') || normalized.contains('juríd')) {
+      return Icons.gavel_rounded;
+    }
+    if (normalized.contains('veterin') || normalized.contains('pet')) {
+      return Icons.pets_rounded;
+    }
+    if (normalized.contains('agência') ||
+        normalized.contains('agencia') ||
+        normalized.contains('marketing')) {
+      return Icons.campaign_outlined;
+    }
+    if (normalized.contains('academia') || normalized.contains('fit')) {
+      return Icons.fitness_center_rounded;
+    }
+    if (normalized.contains('clínica') ||
+        normalized.contains('clinica') ||
+        normalized.contains('saúde')) {
+      return Icons.medical_services_outlined;
+    }
+    if (normalized.contains('restaurante') ||
+        normalized.contains('bistrô') ||
+        normalized.contains('gastron')) {
+      return Icons.restaurant_rounded;
+    }
+    if (normalized.contains('salão') ||
+        normalized.contains('salao') ||
+        normalized.contains('beleza')) {
+      return Icons.content_cut_rounded;
+    }
+    if (normalized.contains('tecnologia') || normalized.contains('sistema')) {
+      return Icons.devices_rounded;
+    }
+    if (normalized.contains('comércio') ||
+        normalized.contains('comercio') ||
+        normalized.contains('loja')) {
+      return Icons.storefront_rounded;
+    }
+    return Icons.work_outline_rounded;
+  }
 }
 
 class _SponsorDirectoryTile extends StatelessWidget {
@@ -802,10 +1054,8 @@ class _SponsorDirectoryTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      sponsor.segment.trim().isNotEmpty
-                          ? sponsor.segment.trim()
-                          : sponsor.bannerSubtitle,
-                      maxLines: 1,
+                      _directorySubtitle(sponsor),
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: tokens.mutedColor),
                     ),
@@ -821,5 +1071,22 @@ class _SponsorDirectoryTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _directorySubtitle(Sponsor sponsor) {
+    final seg = sponsor.segment.trim();
+    final parts = <String>[
+      if (seg.isNotEmpty) seg,
+      if (sponsor.offerings.isNotEmpty)
+        sponsor.offerings.take(2).join(' · ')
+      else if (sponsor.effectiveActivityType.isNotEmpty &&
+          sponsor.effectiveActivityType.toLowerCase() != seg.toLowerCase())
+        sponsor.effectiveActivityType
+      else if (sponsor.bannerSubtitle.isNotEmpty &&
+          sponsor.bannerSubtitle.toLowerCase() != seg.toLowerCase())
+        sponsor.bannerSubtitle,
+    ];
+    if (parts.isEmpty) return 'Patrocinador parceiro';
+    return parts.join(' · ');
   }
 }

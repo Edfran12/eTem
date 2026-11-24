@@ -18,6 +18,28 @@ enum CampaignImageLayout {
   }
 }
 
+/// Estilo de formas decorativas usadas nos banners e cabeçalhos da temporada
+/// para diferenciar cada campanha sem repetir modelos iguais.
+enum CampaignVisualShape {
+  organicCircles('organic_circles', 'Círculos & Arcos'),
+  diagonalBands('diagonal_bands', 'Faixas & Planos'),
+  facetedRays('faceted_rays', 'Raios & Brilho'),
+  softWaves('soft_waves', 'Ondas & Curvas');
+
+  const CampaignVisualShape(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static CampaignVisualShape? tryFromValue(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    for (final shape in CampaignVisualShape.values) {
+      if (shape.value == value.trim()) return shape;
+    }
+    return null;
+  }
+}
+
 enum CampaignStatus { active, upcoming, ended }
 
 /// Ciclo de vida completo da temporada gerenciada pelo administrador.
@@ -70,6 +92,7 @@ class Campaign {
     this.cardImageData,
     this.bannerImageLayout = CampaignImageLayout.split,
     this.cardImageLayout = CampaignImageLayout.split,
+    this.visualShape,
     this.participantProductIds = const [],
     this.featuredProductIds = const [],
     this.approvedProductIds = const [],
@@ -107,7 +130,29 @@ class Campaign {
   final String? cardImageData;
   final CampaignImageLayout bannerImageLayout;
   final CampaignImageLayout cardImageLayout;
+  final CampaignVisualShape? visualShape;
   final List<String> participantProductIds;
+
+  /// Resolve a forma decorativa da campanha mantendo estilos distintos entre temporadas.
+  CampaignVisualShape get effectiveVisualShape {
+    if (visualShape != null) return visualShape!;
+    final normalized = '$id $title $tag'.toLowerCase();
+    if (normalized.contains('inverno') || normalized.contains('outono')) {
+      return CampaignVisualShape.softWaves;
+    }
+    if (normalized.contains('verão') ||
+        normalized.contains('verao') ||
+        normalized.contains('primavera')) {
+      return CampaignVisualShape.organicCircles;
+    }
+    if (normalized.contains('black') ||
+        normalized.contains('saldão') ||
+        normalized.contains('oferta') ||
+        normalized.contains('volta')) {
+      return CampaignVisualShape.diagonalBands;
+    }
+    return CampaignVisualShape.facetedRays;
+  }
   final List<String> featuredProductIds;
   final List<String> approvedProductIds;
   final List<String> approvedStoreUids;
@@ -252,6 +297,7 @@ class Campaign {
     String? cardImageData,
     CampaignImageLayout? bannerImageLayout,
     CampaignImageLayout? cardImageLayout,
+    CampaignVisualShape? visualShape,
     List<String>? participantProductIds,
     List<String>? featuredProductIds,
     List<String>? approvedProductIds,
@@ -289,6 +335,7 @@ class Campaign {
       cardImageData: cardImageData ?? this.cardImageData,
       bannerImageLayout: bannerImageLayout ?? this.bannerImageLayout,
       cardImageLayout: cardImageLayout ?? this.cardImageLayout,
+      visualShape: visualShape ?? this.visualShape,
       participantProductIds:
           participantProductIds ?? this.participantProductIds,
       featuredProductIds: featuredProductIds ?? this.featuredProductIds,
@@ -338,6 +385,7 @@ class Campaign {
       'cardImageData': cardImageData,
       'bannerImageLayout': bannerImageLayout.name,
       'cardImageLayout': cardImageLayout.name,
+      if (visualShape != null) 'visualShape': visualShape!.value,
       'participantProductIds': participantProductIds,
       'featuredProductIds': featuredProductIds,
       'approvedProductIds': approvedProductIds,
@@ -383,6 +431,9 @@ class Campaign {
       ),
       cardImageLayout: CampaignImageLayout.fromValue(
         map['cardImageLayout'] as String?,
+      ),
+      visualShape: CampaignVisualShape.tryFromValue(
+        map['visualShape'] as String?,
       ),
       participantProductIds: List<String>.from(
         map['participantProductIds'] as List? ?? const [],

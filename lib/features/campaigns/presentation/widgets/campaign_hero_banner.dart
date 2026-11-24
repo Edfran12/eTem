@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/prebuilt_seasonal_campaigns.dart';
 import '../../domain/entities/campaign.dart';
 import '../pages/campaign_page.dart';
+import 'campaign_visual_style.dart';
 
 double campaignHeroBannerHeight(
   BuildContext context, {
@@ -65,11 +65,12 @@ class CampaignHeroBannerCard extends StatelessWidget {
   final int pageCount;
   final int pageIndex;
 
-  static const _emeraldHighlight = Color(0xFF00E699);
-
   /// Retorna o widget de imagem do banner, priorizando os dados locais
-  /// (picker do dispositivo), depois a URL salva e por fim o fallback padrão.
-  Widget _buildBannerImage({Alignment alignment = Alignment.center}) {
+  /// (picker do dispositivo), depois a URL salva/asset curado e por fim o fallback padrão.
+  Widget _buildBannerImage({
+    Alignment alignment = Alignment.center,
+    Color? shapeAccent,
+  }) {
     const fallbackUrl =
         'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80';
 
@@ -89,30 +90,33 @@ class CampaignHeroBannerCard extends StatelessWidget {
       }
     }
 
-    // 2. URL salva na campanha
-    if (campaign.useBannerImage && campaign.bannerImageUrl.isNotEmpty) {
-      return Image.network(
-        campaign.bannerImageUrl,
+    // 2. Asset curado ou URL salva na campanha
+    final resolvedSource = resolveCampaignBannerSource(campaign);
+    if (!campaign.useBannerImage) {
+      return CampaignShapesBackdrop(
+        shape: campaign.effectiveVisualShape,
+        primaryColor: shapeAccent ?? campaign.accentColor,
+        secondaryColor: Colors.white,
+      );
+    }
+
+    if (resolvedSource.startsWith('assets/') || resolvedSource.isNotEmpty) {
+      return buildCampaignSourceImage(
+        resolvedSource,
         fit: BoxFit.cover,
-        alignment: alignment,
-        errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return const _FallbackHeroIllustration();
-        },
+        alignment: resolvedSource.startsWith('assets/')
+            ? Alignment.centerRight
+            : alignment,
+        fallbackBuilder: (_) => const _FallbackHeroIllustration(),
       );
     }
 
     // 3. Fallback padrão
-    return Image.network(
+    return buildCampaignSourceImage(
       fallbackUrl,
       fit: BoxFit.cover,
       alignment: alignment,
-      errorBuilder: (_, _, _) => const _FallbackHeroIllustration(),
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return const _FallbackHeroIllustration();
-      },
+      fallbackBuilder: (_) => const _FallbackHeroIllustration(),
     );
   }
 
@@ -129,6 +133,10 @@ class CampaignHeroBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFull = campaign.bannerImageLayout == CampaignImageLayout.full;
+    final palette = CampaignVisualPalette.resolve(
+      campaign,
+      Theme.of(context).brightness,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth.isFinite
@@ -145,17 +153,24 @@ class CampaignHeroBannerCard extends StatelessWidget {
           width: double.infinity,
           height: bannerHeight,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF043934), Color(0xFF074843), Color(0xFF0B5851)],
+              colors: palette.bannerGradient,
             ),
             borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
+            border: palette.isDark
+                ? Border.all(
+                    color: palette.headlineAccent.withValues(alpha: 0.25),
+                  )
+                : null,
+            boxShadow: [
               BoxShadow(
-                color: Color(0x22073B3A),
+                color: Colors.black.withValues(
+                  alpha: palette.isDark ? 0.36 : 0.14,
+                ),
                 blurRadius: 18,
-                offset: Offset(0, 8),
+                offset: const Offset(0, 8),
               ),
             ],
           ),
@@ -165,11 +180,13 @@ class CampaignHeroBannerCard extends StatelessWidget {
               child: isFull
                   ? _buildFullLayout(
                       context,
+                      palette: palette,
                       isCompact: isCompact,
                       isDesktop: isDesktop,
                     )
                   : _buildSplitLayout(
                       context,
+                      palette: palette,
                       bannerHeight: bannerHeight,
                       isCompact: isCompact,
                       isDesktop: isDesktop,
@@ -184,21 +201,19 @@ class CampaignHeroBannerCard extends StatelessWidget {
   /// Foto dividindo espaço com o texto (texto à esquerda, foto à direita).
   Widget _buildSplitLayout(
     BuildContext context, {
+    required CampaignVisualPalette palette,
     required double bannerHeight,
     required bool isCompact,
     required bool isDesktop,
   }) {
     return Stack(
       children: [
-        Positioned(
-          top: -30,
-          right: -30,
-          child: Container(
-            width: 140,
-            height: 140,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.04),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CampaignShapesBackdrop(
+              shape: campaign.effectiveVisualShape,
+              primaryColor: palette.headlineAccent,
+              secondaryColor: Colors.white,
             ),
           ),
         ),
@@ -215,6 +230,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
                 ),
                 child: _buildBannerText(
                   context,
+                  palette: palette,
                   isCompact: isCompact,
                   isDesktop: isDesktop,
                 ),
@@ -230,6 +246,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
                   height: bannerHeight,
                   child: _buildBannerImage(
                     alignment: const Alignment(0.2, -0.1),
+                    shapeAccent: palette.headlineAccent,
                   ),
                 ),
               ),
@@ -247,27 +264,37 @@ class CampaignHeroBannerCard extends StatelessWidget {
   }
 
   /// Foto ocupando toda a área, com degradê lateral + inferior suave e
-  /// conteúdo alinhado à esquerda preservando rostos e elementos principais.
+  /// conteúdo estritamente contido à esquerda preservando rostos e acessórios.
   Widget _buildFullLayout(
     BuildContext context, {
+    required CampaignVisualPalette palette,
     required bool isCompact,
     required bool isDesktop,
   }) {
     final textWidthFactor = isDesktop
-        ? 0.48
+        ? 0.44
         : isCompact
-        ? 0.65
-        : 0.62;
+        ? 0.50
+        : 0.47;
+    final leftTone = palette.bannerGradient.first;
+    final hasCustomLocalAsset = resolveCampaignBannerSource(
+      campaign,
+    ).startsWith('assets/');
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Fotografia original alinhada levemente à direita para preservar rostos
+        // Fotografia posicionada à direita para preservar rostos, cabelos e acessórios
         Positioned.fill(
-          child: _buildBannerImage(alignment: const Alignment(0.32, -0.14)),
+          child: _buildBannerImage(
+            alignment: hasCustomLocalAsset
+                ? Alignment.centerRight
+                : const Alignment(0.45, -0.10),
+            shapeAccent: palette.headlineAccent,
+          ),
         ),
 
-        // Degradê escuro concentrado no texto para valorizar a fotografia à direita
+        // Degradê na cor da campanha focado na coluna esquerda sem escurecer o retrato
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -275,18 +302,18 @@ class CampaignHeroBannerCard extends StatelessWidget {
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                  const Color(0xFF04302C).withValues(alpha: 0.88),
-                  const Color(0xFF04302C).withValues(alpha: 0.66),
-                  const Color(0xFF04302C).withValues(alpha: 0.22),
+                  leftTone.withValues(alpha: 0.94),
+                  leftTone.withValues(alpha: 0.74),
+                  leftTone.withValues(alpha: 0.16),
                   Colors.transparent,
                 ],
-                stops: const [0.0, 0.34, 0.58, 0.78],
+                stops: const [0.0, 0.34, 0.52, 0.68],
               ),
             ),
           ),
         ),
 
-        // Degradê escuro suave na base para ancorar botão e indicadores
+        // Degradê sutil apenas na borda inferior para dar leitura aos indicadores
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -294,34 +321,34 @@ class CampaignHeroBannerCard extends StatelessWidget {
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
                 colors: [
-                  const Color(0xFF021413).withValues(alpha: 0.64),
-                  const Color(0xFF021413).withValues(alpha: 0.22),
+                  const Color(0xFF021413).withValues(alpha: 0.42),
                   Colors.transparent,
                 ],
-                stops: const [0.0, 0.38, 0.74],
+                stops: const [0.0, 0.30],
               ),
             ),
           ),
         ),
 
-        // Área organizada de conteúdo textual alinhada à esquerda
+        // Área organizada de conteúdo textual compacta na metade esquerda
         Padding(
           padding: EdgeInsets.fromLTRB(
-            isCompact ? 14 : isDesktop ? 28 : 18,
-            isCompact ? 11 : isDesktop ? 22 : 13,
-            isCompact ? 14 : isDesktop ? 28 : 18,
+            isCompact ? 13 : isDesktop ? 26 : 16,
             isCompact ? 11 : isDesktop ? 20 : 13,
+            isCompact ? 13 : isDesktop ? 26 : 16,
+            isCompact ? 11 : isDesktop ? 18 : 13,
           ),
           child: Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: isDesktop ? 420 : double.infinity,
+                maxWidth: isDesktop ? 360 : double.infinity,
               ),
               child: FractionallySizedBox(
                 widthFactor: isDesktop ? 1.0 : textWidthFactor,
                 child: _buildBannerText(
                   context,
+                  palette: palette,
                   onImage: true,
                   isCompact: isCompact,
                   isDesktop: isDesktop,
@@ -335,7 +362,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
         if (pageCount > 1)
           Positioned(
             right: isDesktop ? 22 : 16,
-            bottom: isDesktop ? 18 : 14,
+            bottom: isDesktop ? 16 : 13,
             child: _buildPageIndicators(),
           ),
       ],
@@ -364,6 +391,7 @@ class CampaignHeroBannerCard extends StatelessWidget {
 
   Widget _buildBannerText(
     BuildContext context, {
+    required CampaignVisualPalette palette,
     bool onImage = false,
     bool? isCompact,
     bool isDesktop = false,
@@ -382,27 +410,36 @@ class CampaignHeroBannerCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Pequena etiqueta (badge) acima do título
+              // Pequena etiqueta (badge) acima do título no estilo pílula translúcida
               Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 8 : isDesktop ? 11 : 9,
-                  vertical: compact ? 3 : isDesktop ? 5 : 4,
+                  horizontal: compact ? 8 : isDesktop ? 10 : 9,
+                  vertical: compact ? 3 : isDesktop ? 4.5 : 3.8,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryGreen.withValues(alpha: 0.92),
+                  color: palette.badgeBg.withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    width: 0.8,
+                    color: Colors.white.withValues(alpha: 0.28),
+                    width: 0.9,
                   ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x22000000),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.calendar_today_rounded,
+                      campaign.tag.toLowerCase().contains('temporada')
+                          ? Icons.calendar_today_rounded
+                          : campaign.iconData,
                       size: compact ? 9.5 : isDesktop ? 12 : 10.5,
-                      color: Colors.white,
+                      color: palette.badgeText,
                     ),
                     const SizedBox(width: 5),
                     Flexible(
@@ -411,10 +448,10 @@ class CampaignHeroBannerCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: compact ? 9 : isDesktop ? 11.5 : 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
+                          color: palette.badgeText,
+                          fontSize: compact ? 8.8 : isDesktop ? 11.0 : 9.8,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.1,
                         ),
                       ),
                     ),
@@ -422,33 +459,34 @@ class CampaignHeroBannerCard extends StatelessWidget {
                 ),
               ),
 
-              SizedBox(height: compact ? 4 : isDesktop ? 9 : 5),
+              SizedBox(height: compact ? 5 : isDesktop ? 8 : 6),
 
-              // Título de alto destaque com hierarquia tipográfica profissional
+              // Título compacto com palavra-chave destacada sem invadir rosto/acessório
               _buildHeadline(
                 rawHeadline,
+                palette: palette,
                 compact: compact,
                 isDesktop: isDesktop,
                 onImage: onImage,
               ),
 
-              SizedBox(height: compact ? 3 : isDesktop ? 7 : 4),
+              SizedBox(height: compact ? 3 : isDesktop ? 6 : 4),
 
-              // Descrição legível sem cortes prematuros
+              // Descrição compacta e legível sem cobrir a foto à direita
               Flexible(
                 child: Text(
                   campaign.description,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: onImage ? 0.94 : 0.90),
+                    color: Colors.white.withValues(alpha: onImage ? 0.92 : 0.90),
                     fontSize: compact
-                        ? 10.2
+                        ? 9.5
                         : isDesktop
-                        ? 13.5
-                        : 11.3,
-                    height: 1.24,
-                    fontWeight: FontWeight.w500,
+                        ? 12.2
+                        : 10.6,
+                    height: 1.22,
+                    fontWeight: FontWeight.w600,
                     shadows: onImage
                         ? const [
                             Shadow(
@@ -465,11 +503,12 @@ class CampaignHeroBannerCard extends StatelessWidget {
           ),
         ),
 
-        SizedBox(height: compact ? 6 : 8),
+        SizedBox(height: compact ? 5 : 7),
 
         // Botão compacto arredondado
         _buildActionButton(
           context,
+          palette: palette,
           onImage: onImage,
           isCompact: compact,
           isDesktop: isDesktop,
@@ -480,20 +519,21 @@ class CampaignHeroBannerCard extends StatelessWidget {
 
   Widget _buildHeadline(
     String headline, {
+    required CampaignVisualPalette palette,
     required bool compact,
     required bool isDesktop,
     required bool onImage,
   }) {
     final baseFontSize = compact
+        ? 15.0
+        : isDesktop
+        ? 23.0
+        : 17.0;
+    final accentFontSize = compact
         ? 18.0
         : isDesktop
         ? 28.0
-        : 21.0;
-    final accentFontSize = compact
-        ? 20.0
-        : isDesktop
-        ? 32.0
-        : 24.0;
+        : 21.5;
     final shadows = onImage
         ? const [
             Shadow(
@@ -504,94 +544,23 @@ class CampaignHeroBannerCard extends StatelessWidget {
           ]
         : null;
 
-    final words = headline
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .toList();
-
-    // Para títulos curtos de 2 palavras (ex.: "Consciência Negra"), cria
-    // composição editorial em 2 linhas com destaque em verde esmeralda.
-    if (words.length == 2) {
-      return Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '${words[0]}\n',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: baseFontSize,
-                fontWeight: FontWeight.w900,
-                height: 1.04,
-                letterSpacing: -0.6,
-                shadows: shadows,
-              ),
-            ),
-            TextSpan(
-              text: words[1],
-              style: TextStyle(
-                color: _emeraldHighlight,
-                fontSize: accentFontSize,
-                fontWeight: FontWeight.w900,
-                height: 1.02,
-                letterSpacing: -0.8,
-                shadows: shadows,
-              ),
-            ),
-          ],
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    // Para títulos com 3+ palavras, destaca a última palavra em verde esmeralda.
-    if (words.length >= 3) {
-      final lead = words.sublist(0, words.length - 1).join(' ');
-      final emphasis = words.last;
-      return Text.rich(
-        TextSpan(
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: baseFontSize,
-            fontWeight: FontWeight.w900,
-            height: 1.08,
-            letterSpacing: -0.6,
-            shadows: shadows,
-          ),
-          children: [
-            TextSpan(text: '$lead '),
-            TextSpan(
-              text: emphasis,
-              style: const TextStyle(color: _emeraldHighlight),
-            ),
-          ],
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    return Text(
-      headline,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: accentFontSize,
-        fontWeight: FontWeight.w900,
-        height: 1.06,
-        letterSpacing: -0.7,
-        shadows: shadows,
-      ),
+    return CampaignStyledHeadline(
+      text: headline,
+      highlightColor: palette.headlineAccent,
+      baseFontSize: baseFontSize,
+      accentFontSize: accentFontSize,
+      shadows: shadows,
     );
   }
 
   Widget _buildActionButton(
     BuildContext context, {
+    required CampaignVisualPalette palette,
     bool onImage = false,
     bool isCompact = false,
     bool isDesktop = false,
   }) {
+    final btnTextColor = palette.bannerGradient.first;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -600,15 +569,15 @@ class CampaignHeroBannerCard extends StatelessWidget {
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: isCompact
-                ? 11
-                : isDesktop
-                ? 18
-                : 14,
-            vertical: isCompact
-                ? 5.5
-                : isDesktop
                 ? 10
-                : 7.5,
+                : isDesktop
+                ? 16
+                : 12,
+            vertical: isCompact
+                ? 5
+                : isDesktop
+                ? 8.5
+                : 6.5,
           ),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -630,12 +599,12 @@ class CampaignHeroBannerCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppColors.darkTeal,
+                    color: btnTextColor,
                     fontSize: isCompact
-                        ? 10.5
+                        ? 9.8
                         : isDesktop
-                        ? 13.5
-                        : 12,
+                        ? 12.5
+                        : 10.8,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.2,
                   ),
@@ -644,8 +613,8 @@ class CampaignHeroBannerCard extends StatelessWidget {
               const SizedBox(width: 4),
               Icon(
                 Icons.chevron_right_rounded,
-                size: isDesktop ? 16 : 14,
-                color: AppColors.darkTeal,
+                size: isDesktop ? 15 : 13.5,
+                color: btnTextColor,
               ),
             ],
           ),

@@ -8,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/campaigns_store.dart';
 import '../../domain/entities/campaign.dart';
 import '../widgets/campaign_hero_banner.dart';
+import '../widgets/campaign_visual_style.dart';
 import '../widgets/seasonal_campaigns_section.dart';
 
 class SeasonalCampaignEditorPage extends StatefulWidget {
@@ -41,6 +42,7 @@ class _SeasonalCampaignEditorPageState
   late List<String> _selectedCategories;
   late CampaignImageLayout _bannerImageLayout;
   late CampaignImageLayout _cardImageLayout;
+  late CampaignVisualShape _selectedShape;
   DateTime? _registrationStartDate;
   DateTime? _registrationEndDate;
   DateTime? _startDate;
@@ -143,6 +145,8 @@ class _SeasonalCampaignEditorPageState
     );
     _bannerImageLayout = c?.bannerImageLayout ?? CampaignImageLayout.full;
     _cardImageLayout = c?.cardImageLayout ?? CampaignImageLayout.full;
+    _selectedShape =
+        c?.effectiveVisualShape ?? CampaignVisualShape.organicCircles;
     _registrationStartDate = c?.registrationStartDate;
     _registrationEndDate = c?.registrationEndDate;
     _startDate = c?.effectiveLaunchDate;
@@ -427,6 +431,7 @@ class _SeasonalCampaignEditorPageState
       cardImageData: _cardImageData,
       bannerImageLayout: _bannerImageLayout,
       cardImageLayout: _cardImageLayout,
+      visualShape: _selectedShape,
       relatedCategories: _selectedCategories,
       participantProductIds: widget.initialCampaign?.participantProductIds ?? const [],
       featuredProductIds: widget.initialCampaign?.featuredProductIds ?? const [],
@@ -536,6 +541,7 @@ class _SeasonalCampaignEditorPageState
       cardImageData: _cardImageData,
       bannerImageLayout: _bannerImageLayout,
       cardImageLayout: _cardImageLayout,
+      visualShape: _selectedShape,
       relatedCategories: _selectedCategories,
       participantProductIds: widget.initialCampaign?.participantProductIds ?? const [],
       featuredProductIds: widget.initialCampaign?.featuredProductIds ?? const [],
@@ -876,6 +882,45 @@ class _SeasonalCampaignEditorPageState
                               )
                             : null,
                       ),
+                    );
+                  }).toList(),
+                ),
+
+                const SizedBox(height: 16),
+
+                const Text(
+                  'Estilo e Formas do Banner:',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkTeal,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: CampaignVisualShape.values.map((shape) {
+                    final selected = _selectedShape == shape;
+                    return ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(shape.label),
+                      selected: selected,
+                      selectedColor: _selectedColor,
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: selected
+                            ? _selectedColor
+                            : const Color(0xFFE2E8F0),
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? Colors.white
+                            : const Color(0xFF475569),
+                      ),
+                      onSelected: (_) => setState(() => _selectedShape = shape),
                     );
                   }).toList(),
                 ),
@@ -1343,11 +1388,10 @@ class _SeasonalCampaignEditorPageState
                           if (imageBytes != null)
                             Image.memory(imageBytes, fit: BoxFit.cover)
                           else
-                            Image.network(
+                            buildCampaignSourceImage(
                               imageUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  const SizedBox.shrink(),
+                              fallbackBuilder: (_) => const SizedBox.shrink(),
                             ),
                           // Overlay escuro na parte de baixo
                           Positioned(

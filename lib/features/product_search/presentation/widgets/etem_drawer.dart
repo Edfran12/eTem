@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/data/auth_gateway.dart';
+import '../../../cart/data/cart_manager.dart';
+import '../../../cart/presentation/pages/cart_page.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../communication/data/repositories/communication_repository.dart';
 import '../../../comparisons/data/comparisons_manager.dart';
 import '../../../favorites/data/favorites_manager.dart';
 import '../../../sponsors/data/repositories/sponsor_repository.dart';
 import '../../../sponsors/domain/entities/sponsor.dart';
+import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
 import '../../../sponsors/presentation/pages/sponsor_profile_page.dart';
 import '../../../sponsors/presentation/widgets/side_menu_sponsors_carousel.dart';
 
@@ -56,6 +59,7 @@ void abrirMenuEtem(
   VoidCallback? onNavigateToStores,
   VoidCallback? onNavigateToSuppliers,
   VoidCallback? onNavigateToFeaturedSeason,
+  VoidCallback? onNavigateToCart,
   VoidCallback? onNavigateToFavorites,
   VoidCallback? onNavigateToComparisons,
   VoidCallback? onNavigateToMessages,
@@ -95,6 +99,7 @@ void abrirMenuEtem(
           onNavigateToStores: onNavigateToStores,
           onNavigateToSuppliers: onNavigateToSuppliers,
           onNavigateToFeaturedSeason: onNavigateToFeaturedSeason,
+          onNavigateToCart: onNavigateToCart,
           onNavigateToFavorites: onNavigateToFavorites,
           onNavigateToComparisons: onNavigateToComparisons,
           onNavigateToMessages: onNavigateToMessages,
@@ -142,6 +147,7 @@ class EtemSideMenu extends StatefulWidget {
     this.onNavigateToStores,
     this.onNavigateToSuppliers,
     this.onNavigateToFeaturedSeason,
+    this.onNavigateToCart,
     this.onNavigateToFavorites,
     this.onNavigateToComparisons,
     this.onNavigateToMessages,
@@ -174,6 +180,7 @@ class EtemSideMenu extends StatefulWidget {
   final VoidCallback? onNavigateToStores;
   final VoidCallback? onNavigateToSuppliers;
   final VoidCallback? onNavigateToFeaturedSeason;
+  final VoidCallback? onNavigateToCart;
   final VoidCallback? onNavigateToFavorites;
   final VoidCallback? onNavigateToComparisons;
   final VoidCallback? onNavigateToMessages;
@@ -199,10 +206,13 @@ class EtemSideMenu extends StatefulWidget {
   State<EtemSideMenu> createState() => _EtemSideMenuState();
 }
 
+enum _DrawerSection { explore, account, merchant, sponsor, admin }
+
 class _EtemSideMenuState extends State<EtemSideMenu> {
   late final SponsorDataSource _sponsorRepo;
   late final ChatDataSource _chatRepo;
   late final CommunicationDataSource _commRepo;
+  _DrawerSection? _activeSection = _DrawerSection.explore;
 
   @override
   void initState() {
@@ -211,19 +221,41 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
     _chatRepo = widget.chatDataSource ?? ChatRepository();
     _commRepo = widget.communicationDataSource ?? CommunicationRepository();
     ComparisonsManager.instance.init();
+    CartManager.instance.init();
   }
 
+  @override
+  void didUpdateWidget(covariant EtemSideMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userRole != widget.userRole ||
+        oldWidget.user?.uid != widget.user?.uid) {
+      _activeSection = _DrawerSection.explore;
+    }
+  }
+
+  void _toggleSection(_DrawerSection section) {
+    setState(() {
+      _activeSection = _activeSection == section ? null : section;
+    });
+  }
+
+  AuthenticatedUser? get _effectiveUser => UserProfileSync.resolve(widget.user);
+
   String get _displayName {
-    final name = widget.user?.displayName.trim() ?? '';
+    final name = _effectiveUser?.displayName.trim() ?? '';
     return name.isNotEmpty ? name : 'Visitante eTem';
   }
 
-  String get _email => widget.user?.email.trim() ?? 'Explore o comércio local';
+  String get _email =>
+      _effectiveUser?.email.trim() ?? 'Explore o comércio local';
+
+  String get _photoUrl => _effectiveUser?.photoUrl.trim() ?? '';
 
   String get _roleBadgeLabel => switch (widget.userRole) {
     'admin' => 'Administrador',
     'advertiser' => 'Lojista',
-    _ => 'Consumidor',
+    'sponsor' => 'Patrocinador',
+    _ => 'Usuário comum',
   };
 
   String get _initials {
@@ -253,20 +285,39 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
     final currentUid = widget.user?.uid ?? '';
     final isAdmin = widget.userRole == 'admin';
     final isMerchant = widget.userRole == 'advertiser';
+    final isSponsor = widget.userRole == 'sponsor';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final drawerBg = isDark ? const Color(0xFF072527) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF0C3033) : const Color(0xFFF6FCF9);
+    final cardBorder = isDark
+        ? const Color(0xFF194B4E)
+        : const Color(0xFFD5EFE3);
+    final dividerColor = isDark
+        ? const Color(0xFF174549)
+        : const Color(0xFFF1F5F9);
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final mutedColor = isDark
+        ? const Color(0xFF9BB8B8)
+        : const Color(0xFF64748B);
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : const Color(0xFF077D59);
 
     return Material(
       color: Colors.transparent,
       child: Container(
         width: drawerWidth,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: drawerBg,
+          borderRadius: const BorderRadius.horizontal(
+            right: Radius.circular(28),
+          ),
           boxShadow: [
             BoxShadow(
-              color: Color(0x28073B3A),
+              color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.16),
               blurRadius: 28,
-              offset: Offset(6, 0),
+              offset: const Offset(6, 0),
             ),
           ],
         ),
@@ -286,12 +337,12 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                       fit: BoxFit.contain,
                     ),
                     const SizedBox(width: 8),
-                    const Text(
+                    Text(
                       'eTem',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.darkTeal,
+                        color: titleColor,
                         letterSpacing: -0.6,
                       ),
                     ),
@@ -299,9 +350,9 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                     IconButton(
                       onPressed: () => Navigator.of(context).maybePop(),
                       tooltip: 'Fechar menu',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
-                        color: AppColors.darkTeal,
+                        color: titleColor,
                       ),
                     ),
                   ],
@@ -309,118 +360,141 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
               ),
 
               // 2. Card de Perfil do Usuário no Topo
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                child: Material(
-                  color: const Color(0xFFF6FCF9),
-                  borderRadius: BorderRadius.circular(18),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => _closeAndRun(widget.onNavigateToAccount),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
+              ValueListenableBuilder<AuthenticatedUser?>(
+                valueListenable: UserProfileSync.notifier,
+                builder: (context, _, _) {
+                  final photoUrl = _photoUrl;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: Material(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFD5EFE3)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  AppColors.primaryGreen,
-                                  Color(0xFF0A8564),
-                                ],
-                              ),
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              _initials,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
+                        onTap: () => _closeAndRun(widget.onNavigateToAccount),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: cardBorder),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 46,
+                                height: 46,
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      AppColors.primaryGreen,
+                                      Color(0xFF0A8564),
+                                    ],
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                alignment: Alignment.center,
+                                child: photoUrl.isNotEmpty
+                                    ? Image.network(
+                                        photoUrl,
+                                        width: 46,
+                                        height: 46,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Text(
+                                          _initials,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      )
+                                    : Text(
+                                        _initials,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Flexible(
-                                      child: Text(
-                                        _displayName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.darkTeal,
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            _displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: titleColor,
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: (isDark
+                                                    ? accentGreen
+                                                    : AppColors.primaryGreen)
+                                                .withValues(alpha: 0.16),
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            _roleBadgeLabel,
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: accentGreen,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primaryGreen.withValues(
-                                          alpha: 0.14,
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        _roleBadgeLabel,
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF077D59),
-                                        ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _email,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: mutedColor,
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _email,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: mutedColor,
+                                size: 20,
+                              ),
+                            ],
                           ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: Color(0xFF94A3B8),
-                            size: 20,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
 
-              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              Divider(height: 1, color: dividerColor),
 
-              // 3. Navegação Organizada por Seções
+              // 3. Navegação Inteligente em Acordeão (apenas 1 seção aberta por vez)
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(
@@ -428,173 +502,270 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                     vertical: 10,
                   ),
                   children: [
-                    const _DrawerSectionTitle('EXPLORAR'),
-                    _DrawerNavItem(
-                      icon: Icons.home_outlined,
-                      label: 'Início',
-                      onTap: () => _closeAndRun(widget.onNavigateToHome),
-                    ),
-                    _DrawerNavItem(
+                    _DrawerAccordionSection(
+                      title: 'EXPLORAR',
                       icon: Icons.explore_outlined,
-                      label: 'Explorar produtos',
-                      onTap: () => _closeAndRun(widget.onNavigateToExplore),
-                    ),
-                    _DrawerNavItem(
-                      icon: Icons.grid_view_outlined,
-                      label: 'Categorias',
-                      onTap: () => _closeAndRun(
-                        widget.onNavigateToCategories ??
-                            widget.onNavigateToExplore,
-                      ),
-                    ),
-                    _DrawerNavItem(
-                      icon: Icons.storefront_outlined,
-                      label: 'Lojas próximas',
-                      onTap: () => _closeAndRun(widget.onNavigateToStores),
-                    ),
-                    _DrawerNavItem(
-                      icon: Icons.local_shipping_outlined,
-                      label: 'Fornecedores',
-                      onTap: () => _closeAndRun(widget.onNavigateToSuppliers),
-                    ),
-                    _DrawerNavItem(
-                      icon: Icons.auto_awesome_outlined,
-                      label: 'Temporada em Destaque',
-                      onTap: () =>
-                          _closeAndRun(widget.onNavigateToFeaturedSeason),
+                      isExpanded: _activeSection == _DrawerSection.explore,
+                      onToggle: () => _toggleSection(_DrawerSection.explore),
+                      children: [
+                        _DrawerNavItem(
+                          icon: Icons.home_outlined,
+                          label: 'Início',
+                          onTap: () => _closeAndRun(widget.onNavigateToHome),
+                        ),
+                        _DrawerNavItem(
+                          icon: Icons.explore_outlined,
+                          label: 'Explorar produtos',
+                          onTap: () => _closeAndRun(widget.onNavigateToExplore),
+                        ),
+                        _DrawerNavItem(
+                          icon: Icons.grid_view_outlined,
+                          label: 'Categorias',
+                          onTap: () => _closeAndRun(
+                            widget.onNavigateToCategories ??
+                                widget.onNavigateToExplore,
+                          ),
+                        ),
+                        _DrawerNavItem(
+                          icon: Icons.storefront_outlined,
+                          label: 'Lojas próximas',
+                          onTap: () => _closeAndRun(widget.onNavigateToStores),
+                        ),
+                        if (isAdmin || isMerchant)
+                          _DrawerNavItem(
+                            icon: Icons.local_shipping_outlined,
+                            label: 'Fornecedores',
+                            onTap: () =>
+                                _closeAndRun(widget.onNavigateToSuppliers),
+                          ),
+                        _DrawerNavItem(
+                          icon: Icons.auto_awesome_outlined,
+                          label: 'Temporada em Destaque',
+                          onTap: () =>
+                              _closeAndRun(widget.onNavigateToFeaturedSeason),
+                        ),
+                      ],
                     ),
 
-                    const SizedBox(height: 10),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
 
-                    const _DrawerSectionTitle('MINHA CONTA & ATIVIDADE'),
                     ListenableBuilder(
-                      listenable: FavoritesManager.instance,
-                      builder: (context, _) => _DrawerNavItem(
-                        icon: Icons.favorite_border_rounded,
-                        label: 'Favoritos',
-                        badgeCount: FavoritesManager.instance.items.length,
-                        onTap: () =>
-                            _closeAndRun(widget.onNavigateToFavorites),
-                      ),
-                    ),
-                    ListenableBuilder(
-                      listenable: ComparisonsManager.instance,
-                      builder: (context, _) => _DrawerNavItem(
-                        icon: Icons.compare_arrows_rounded,
-                        label: 'Comparações salvas',
-                        badgeCount: ComparisonsManager.instance.items.length,
-                        onTap: () =>
-                            _closeAndRun(widget.onNavigateToComparisons),
-                      ),
-                    ),
-                    StreamBuilder<int>(
-                      stream: _chatRepo.watchUnreadMessagesCount(currentUid),
-                      builder: (context, snap) => _DrawerNavItem(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        label: 'Mensagens',
-                        badgeCount: snap.data ?? 0,
-                        onTap: () => _closeAndRun(widget.onNavigateToMessages),
-                      ),
-                    ),
-                    StreamBuilder<int>(
-                      stream: _commRepo.watchUnreadNotificationsCount(
-                        currentUid,
-                      ),
-                      builder: (context, snap) {
-                        final count =
-                            snap.data ??
-                            (currentUid.isEmpty ? widget.priceAlertsCount : 0);
-                        return _DrawerNavItem(
-                          icon: Icons.notifications_none_rounded,
-                          label: 'Notificações',
-                          badgeCount: count,
-                          onTap: () => _closeAndRun(widget.onNavigateToAlerts),
+                      listenable: CartManager.instance,
+                      builder: (context, _) {
+                        final cartBadge = isSponsor
+                            ? 0
+                            : CartManager.instance.totalItemsCount;
+                        return _DrawerAccordionSection(
+                          title: 'MINHA CONTA & ATIVIDADE',
+                          icon: Icons.person_outline_rounded,
+                          isExpanded: _activeSection == _DrawerSection.account,
+                          badgeCount: cartBadge,
+                          onToggle: () =>
+                              _toggleSection(_DrawerSection.account),
+                          children: [
+                            if (!isSponsor)
+                              _DrawerNavItem(
+                                icon: Icons.shopping_cart_outlined,
+                                label: 'Meu carrinho',
+                                badgeCount: cartBadge,
+                                onTap: () => _closeAndRun(
+                                  widget.onNavigateToCart ??
+                                      () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => const CartPage(),
+                                        ),
+                                      ),
+                                ),
+                              ),
+                            ListenableBuilder(
+                              listenable: FavoritesManager.instance,
+                              builder: (context, _) => _DrawerNavItem(
+                                icon: Icons.favorite_border_rounded,
+                                label: 'Favoritos',
+                                badgeCount:
+                                    FavoritesManager.instance.items.length,
+                                onTap: () =>
+                                    _closeAndRun(widget.onNavigateToFavorites),
+                              ),
+                            ),
+                            if (!isSponsor)
+                              ListenableBuilder(
+                                listenable: ComparisonsManager.instance,
+                                builder: (context, _) => _DrawerNavItem(
+                                  icon: Icons.compare_arrows_rounded,
+                                  label: 'Comparações salvas',
+                                  badgeCount:
+                                      ComparisonsManager.instance.items.length,
+                                  onTap: () => _closeAndRun(
+                                    widget.onNavigateToComparisons,
+                                  ),
+                                ),
+                              ),
+                            StreamBuilder<int>(
+                              stream: _chatRepo.watchUnreadMessagesCount(
+                                currentUid,
+                              ),
+                              builder: (context, snap) => _DrawerNavItem(
+                                icon: Icons.chat_bubble_outline_rounded,
+                                label: 'Mensagens',
+                                badgeCount: snap.data ?? 0,
+                                onTap: () =>
+                                    _closeAndRun(widget.onNavigateToMessages),
+                              ),
+                            ),
+                            StreamBuilder<int>(
+                              stream: _commRepo.watchUnreadNotificationsCount(
+                                currentUid,
+                              ),
+                              builder: (context, snap) {
+                                final count =
+                                    snap.data ??
+                                    (currentUid.isEmpty
+                                        ? widget.priceAlertsCount
+                                        : 0);
+                                return _DrawerNavItem(
+                                  icon: Icons.notifications_none_rounded,
+                                  label: 'Notificações',
+                                  badgeCount: count,
+                                  onTap: () =>
+                                      _closeAndRun(widget.onNavigateToAlerts),
+                                );
+                              },
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.person_outline_rounded,
+                              label: 'Minha conta',
+                              onTap: () =>
+                                  _closeAndRun(widget.onNavigateToAccount),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.help_outline_rounded,
+                              label: 'Suporte',
+                              onTap: () =>
+                                  _closeAndRun(widget.onNavigateToSupport),
+                            ),
+                          ],
                         );
                       },
                     ),
-                    _DrawerNavItem(
-                      icon: Icons.person_outline_rounded,
-                      label: 'Minha conta',
-                      onTap: () => _closeAndRun(widget.onNavigateToAccount),
-                    ),
 
                     if (isMerchant) ...[
-                      const SizedBox(height: 10),
-                      const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                      const SizedBox(height: 10),
-                      const _DrawerSectionTitle('ÁREA DO LOJISTA'),
-                      _DrawerNavItem(
-                        icon: Icons.inventory_2_outlined,
-                        label: 'Gerenciar loja e produtos',
-                        onTap: () => _closeAndRun(widget.onOpenMerchantStore),
+                      const SizedBox(height: 6),
+                      _DrawerAccordionSection(
+                        title: 'ÁREA DO LOJISTA',
+                        icon: Icons.store_mall_directory_outlined,
+                        isExpanded: _activeSection == _DrawerSection.merchant,
+                        onToggle: () => _toggleSection(_DrawerSection.merchant),
+                        children: [
+                          _DrawerNavItem(
+                            icon: Icons.inventory_2_outlined,
+                            label: 'Gerenciar loja e produtos',
+                            onTap: () =>
+                                _closeAndRun(widget.onOpenMerchantStore),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.calendar_month_outlined,
+                            label: 'Participar de temporadas',
+                            onTap: () =>
+                                _closeAndRun(widget.onOpenMerchantSeasons),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.forum_outlined,
+                            label: 'Mensagens dos clientes',
+                            onTap: () => _closeAndRun(
+                              widget.onOpenMerchantMessages ??
+                                  widget.onNavigateToMessages,
+                            ),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.campaign_outlined,
+                            label: 'Comunicados e avisos',
+                            onTap: () =>
+                                _closeAndRun(widget.onNavigateToAlerts),
+                          ),
+                        ],
                       ),
-                      _DrawerNavItem(
-                        icon: Icons.calendar_month_outlined,
-                        label: 'Participar de temporadas',
-                        onTap: () =>
-                            _closeAndRun(widget.onOpenMerchantSeasons),
-                      ),
-                      _DrawerNavItem(
-                        icon: Icons.forum_outlined,
-                        label: 'Mensagens dos clientes',
-                        onTap: () => _closeAndRun(
-                          widget.onOpenMerchantMessages ??
-                              widget.onNavigateToMessages,
-                        ),
-                      ),
-                      _DrawerNavItem(
-                        icon: Icons.campaign_outlined,
-                        label: 'Comunicados e avisos',
-                        onTap: () => _closeAndRun(widget.onNavigateToAlerts),
+                    ],
+
+                    if (isSponsor && currentUid.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      _DrawerAccordionSection(
+                        title: 'ÁREA DO PATROCINADOR',
+                        icon: Icons.workspace_premium_outlined,
+                        isExpanded: _activeSection == _DrawerSection.sponsor,
+                        onToggle: () => _toggleSection(_DrawerSection.sponsor),
+                        children: [
+                          _DrawerNavItem(
+                            icon: Icons.workspace_premium_outlined,
+                            label: 'Meu perfil de patrocinador',
+                            onTap: () {
+                              final nav = Navigator.of(context);
+                              nav.maybePop();
+                              nav.push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => AdminSponsorsPage(
+                                    sponsorOwnerUid: currentUid,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.groups_outlined,
+                            label: 'Patrocinadores do eTem',
+                            onTap: () => _closeAndRun(
+                              () => widget.onOpenSponsorsProfile?.call(null),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
 
                     if (isAdmin) ...[
-                      const SizedBox(height: 10),
-                      const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                      const SizedBox(height: 10),
-                      const _DrawerSectionTitle('ADMINISTRAÇÃO'),
-                      _DrawerNavItem(
-                        icon: Icons.event_note_outlined,
-                        label: 'Gestão de Temporadas',
-                        onTap: () => _closeAndRun(widget.onOpenAdminSeasons),
-                      ),
-                      _DrawerNavItem(
-                        icon: Icons.fact_check_outlined,
-                        label: 'Avaliar inscrições',
-                        onTap: () => _closeAndRun(widget.onOpenAdminReview),
-                      ),
-                      _DrawerNavItem(
-                        icon: Icons.workspace_premium_outlined,
-                        label: 'Patrocinadores',
-                        onTap: () => _closeAndRun(widget.onOpenAdminSponsors),
-                      ),
-                      _DrawerNavItem(
-                        icon: Icons.factory_outlined,
-                        label: 'Gestão de Fornecedores',
-                        onTap: () => _closeAndRun(widget.onOpenAdminSuppliers),
-                      ),
-                      _DrawerNavItem(
-                        icon: Icons.campaign_outlined,
-                        label: 'Central de Comunicados',
-                        onTap: () =>
-                            _closeAndRun(widget.onOpenAdminAnnouncements),
-                      ),
-                      _DrawerNavItem(
+                      const SizedBox(height: 6),
+                      _DrawerAccordionSection(
+                        title: 'ADMINISTRAÇÃO',
                         icon: Icons.admin_panel_settings_outlined,
-                        label: 'Usuários e lojas',
-                        onTap: () => _closeAndRun(widget.onOpenAdminUsers),
+                        isExpanded: _activeSection == _DrawerSection.admin,
+                        onToggle: () => _toggleSection(_DrawerSection.admin),
+                        children: [
+                          _DrawerNavItem(
+                            icon: Icons.event_note_outlined,
+                            label: 'Gestão de Temporadas',
+                            onTap: () =>
+                                _closeAndRun(widget.onOpenAdminSeasons),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.fact_check_outlined,
+                            label: 'Avaliar inscrições',
+                            onTap: () => _closeAndRun(widget.onOpenAdminReview),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.workspace_premium_outlined,
+                            label: 'Patrocinadores',
+                            onTap: () =>
+                                _closeAndRun(widget.onOpenAdminSponsors),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.factory_outlined,
+                            label: 'Gestão de Fornecedores',
+                            onTap: () =>
+                                _closeAndRun(widget.onOpenAdminSuppliers),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.campaign_outlined,
+                            label: 'Central de Comunicados',
+                            onTap: () =>
+                                _closeAndRun(widget.onOpenAdminAnnouncements),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.admin_panel_settings_outlined,
+                            label: 'Usuários e lojas',
+                            onTap: () => _closeAndRun(widget.onOpenAdminUsers),
+                          ),
+                        ],
                       ),
                     ],
-
-                    const SizedBox(height: 8),
-                    _DrawerNavItem(
-                      icon: Icons.help_outline_rounded,
-                      label: 'Suporte',
-                      onTap: () => _closeAndRun(widget.onNavigateToSupport),
-                    ),
 
                     if (isShortScreen) ...[
                       const SizedBox(height: 10),
@@ -605,7 +776,7 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
               ),
 
               if (!isShortScreen) ...[
-                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                Divider(height: 1, color: dividerColor),
                 Padding(
                   padding: const EdgeInsets.only(top: 6, bottom: 10),
                   child: _buildSponsorsArea(isAdmin),
@@ -668,24 +839,122 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
   }
 }
 
-class _DrawerSectionTitle extends StatelessWidget {
-  const _DrawerSectionTitle(this.text);
+class _DrawerAccordionSection extends StatelessWidget {
+  const _DrawerAccordionSection({
+    required this.title,
+    required this.icon,
+    required this.isExpanded,
+    required this.onToggle,
+    required this.children,
+    this.badgeCount = 0,
+  });
 
-  final String text;
+  final String title;
+  final IconData icon;
+  final bool isExpanded;
+  final VoidCallback onToggle;
+  final List<Widget> children;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.9,
-          color: Color(0xFF94A3B8),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+    final headerBg = isExpanded
+        ? accentGreen.withValues(alpha: isDark ? 0.14 : 0.10)
+        : (isDark ? const Color(0xFF0B2E31) : const Color(0xFFF6FAF8));
+    final headerBorder = isExpanded
+        ? accentGreen.withValues(alpha: isDark ? 0.42 : 0.32)
+        : (isDark ? const Color(0xFF174549) : const Color(0xFFE5EFEA));
+    final labelColor = isExpanded
+        ? (isDark ? const Color(0xFF00E699) : AppColors.darkTeal)
+        : (isDark ? const Color(0xFF9BB8B8) : const Color(0xFF52666B));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: headerBg,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: headerBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: isExpanded ? accentGreen : labelColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                        color: labelColor,
+                      ),
+                    ),
+                  ),
+                  if (!isExpanded && badgeCount > 0) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accentGreen,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        badgeCount > 99 ? '99+' : '$badgeCount',
+                        style: TextStyle(
+                          color: isDark
+                              ? const Color(0xFF03211E)
+                              : Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 19,
+                    color: isExpanded ? accentGreen : labelColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-      ),
+        if (isExpanded) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -705,6 +974,13 @@ class _DrawerNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconBg = isDark ? const Color(0xFF0D3D38) : const Color(0xFFE9F8F2);
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
@@ -719,11 +995,11 @@ class _DrawerNavItem extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE9F8F2),
+                  color: iconBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 19, color: AppColors.primaryGreen),
+                child: Icon(icon, size: 19, color: accentGreen),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -731,10 +1007,10 @@ class _DrawerNavItem extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.darkTeal,
+                    color: titleColor,
                   ),
                 ),
               ),
@@ -745,13 +1021,13 @@ class _DrawerNavItem extends StatelessWidget {
                     vertical: 2.5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryGreen,
+                    color: accentGreen,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     badgeCount > 99 ? '99+' : '$badgeCount',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: isDark ? const Color(0xFF03211E) : Colors.white,
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -774,14 +1050,24 @@ class _LegacySponsorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF0C3033) : const Color(0xFFF6FCF9);
+    final cardBorder = isDark
+        ? const Color(0xFF194B4E)
+        : const Color(0xFFD5EFE3);
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final mutedColor = isDark
+        ? const Color(0xFF9BB8B8)
+        : const Color(0xFF64748B);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFF6FCF9),
+          color: cardBg,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFD5EFE3)),
+          border: Border.all(color: cardBorder),
         ),
         child: Row(
           children: [
@@ -819,10 +1105,10 @@ class _LegacySponsorCard extends StatelessWidget {
                     ad.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.darkTeal,
+                      color: titleColor,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -830,9 +1116,9 @@ class _LegacySponsorCard extends StatelessWidget {
                     ad.offerText,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: Color(0xFF64748B),
+                      color: mutedColor,
                     ),
                   ),
                   const SizedBox(height: 8),

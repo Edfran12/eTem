@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/data/auth_gateway.dart';
+import '../../../cart/data/cart_manager.dart';
 import '../../../comparisons/data/comparisons_manager.dart';
 import '../../../favorites/presentation/pages/favorites_page.dart';
+import '../../../offers/presentation/pages/offers_page.dart';
 import '../../../product_search/presentation/pages/main_page.dart';
 import '../../../product_search/presentation/pages/search_explore_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
@@ -37,6 +39,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _currentIndex = widget.initialIndex;
     ComparisonsManager.instance.init();
+    CartManager.instance.init();
     _pages = [
       MainPage(
         loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
@@ -56,12 +59,9 @@ class _HomePageState extends State<HomePage> {
         onNavigateToProfile: () => setState(() => _currentIndex = 4),
       ),
       const FavoritesPage(),
-      SearchExplorePage(
-        initialCategory: 'Todos',
+      OffersPage(
         loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
-        onBackToHome: () => setState(() => _currentIndex = 0),
-        onNavigateToFavorites: () => setState(() => _currentIndex = 2),
-        onNavigateToProfile: () => setState(() => _currentIndex = 4),
+        onOpenCategories: () => setState(() => _currentIndex = 1),
       ),
       ProfilePage(
         authGateway: widget.authGateway,
@@ -74,9 +74,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final barBg = isDark ? const Color(0xFF092427) : Colors.white;
+    final barBg = isDark ? const Color(0xFF06241D) : Colors.white;
     final barBorder = isDark
-        ? const Color(0xFF174549)
+        ? const Color(0xFF195848)
         : const Color(0xFFE6EEEB);
     final activeColor = isDark
         ? const Color(0xFF00E699)
@@ -91,9 +91,10 @@ class _HomePageState extends State<HomePage> {
         ? const Color(0xFFC2DCDA)
         : const Color(0xFF475569);
     final scaffoldBg = switch (_currentIndex) {
-      0 => isDark ? const Color(0xFF051F20) : Colors.white,
-      2 || 4 => const Color(0xFFF7F9F8),
-      _ => AppColors.iceBackground,
+      0 => isDark ? const Color(0xFF02130F) : Colors.white,
+      3 => isDark ? const Color(0xFF021612) : AppColors.iceBackground,
+      2 || 4 => isDark ? const Color(0xFF051F20) : const Color(0xFFF7F9F8),
+      _ => isDark ? const Color(0xFF051F20) : AppColors.iceBackground,
     };
 
     return Scaffold(
@@ -106,15 +107,28 @@ class _HomePageState extends State<HomePage> {
           height: 66,
           margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
           decoration: BoxDecoration(
-            color: barBg,
+            color: isDark ? null : barBg,
+            gradient: isDark
+                ? const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF082C24), Color(0xFF041A15)],
+                  )
+                : null,
             borderRadius: BorderRadius.circular(28),
             border: Border.all(color: barBorder, width: 1.2),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.11),
-                blurRadius: 20,
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.11),
+                blurRadius: 22,
                 offset: const Offset(0, 6),
               ),
+              if (isDark)
+                BoxShadow(
+                  color: const Color(0xFF00E699).withValues(alpha: 0.08),
+                  blurRadius: 18,
+                  offset: const Offset(0, -2),
+                ),
             ],
           ),
           child: ClipRRect(

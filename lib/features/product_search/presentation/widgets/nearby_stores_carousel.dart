@@ -225,7 +225,7 @@ class _NearbyStoresCarouselState extends State<NearbyStoresCarousel> {
     final mutedColor = isDark
         ? const Color(0xFF9BB8B8)
         : const Color(0xFF64748B);
-    final badgeBg = isDark ? const Color(0xFF0E3437) : const Color(0xFFE6F7F0);
+    final badgeBg = isDark ? const Color(0xFF093329) : const Color(0xFFE6F7F0);
     final accentGreen = isDark
         ? const Color(0xFF00E699)
         : AppColors.primaryGreen;
@@ -375,11 +375,11 @@ class _NearbyStoresCarouselState extends State<NearbyStoresCarousel> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0C2E31) : Colors.white,
+                        color: isDark ? const Color(0xFF06251E) : Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: isDark
-                              ? const Color(0xFF174549)
+                              ? const Color(0xFF144C3E)
                               : const Color(0xFFE5E7EB),
                         ),
                       ),
@@ -488,7 +488,7 @@ class _NearbyStoreCard extends StatelessWidget {
         ? store.products.first
         : null;
 
-    final cardBg = isDark ? const Color(0xFF0E3437) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF06251E) : Colors.white;
     final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
     final mutedColor = isDark
         ? const Color(0xFF9BB8B8)
@@ -516,7 +516,7 @@ class _NearbyStoreCard extends StatelessWidget {
           color: isTopRated
               ? starColor.withValues(alpha: isDark ? 0.45 : 0.35)
               : (isDark
-                    ? const Color(0xFF174549)
+                    ? const Color(0xFF144C3E)
                     : const Color(0xFFE5E7EB).withValues(alpha: 0.85)),
         ),
       ),

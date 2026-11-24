@@ -19,10 +19,11 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow create: if signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.uid == userId
-        && request.resource.data.role in ['customer', 'advertiser'];
+      allow create: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.uid == userId
+          && request.resource.data.role in ['customer', 'advertiser']);
       allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow update: if isAdmin()
         || (signedIn()
@@ -30,6 +31,10 @@ service cloud.firestore {
           && request.resource.data.role == resource.data.role
           && request.resource.data.uid == resource.data.uid);
       allow delete: if isAdmin();
+
+      match /cart/{cartDocId} {
+        allow read, write: if signedIn() && request.auth.uid == userId;
+      }
     }
 
     match /promoSettings/{userId} {
@@ -87,9 +92,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    function isSponsorOwner(ownerUid) {
+      return signedIn()
+        && ownerUid is string
+        && ownerUid != ''
+        && request.auth.uid == ownerUid
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.role == 'sponsor';
+    }
+
     match /sponsors/{sponsorId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isSponsorOwner(resource.data.ownerUid)
+          && request.resource.data.ownerUid == resource.data.ownerUid);
     }
 
     match /suppliers/{supplierId} {
@@ -161,16 +178,19 @@ service cloud.firestore {
       allow read: if resource.data.published == true
         || (signedIn()
           && (resource.data.ownerUid == request.auth.uid || isAdmin()));
-      allow create: if signedIn()
-        && request.resource.data.ownerUid == request.auth.uid
-        && isAdvertiser(request.auth.uid);
-      allow update: if signedIn()
-        && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && isAdvertiser(request.auth.uid);
-      allow delete: if signedIn()
-        && resource.data.ownerUid == request.auth.uid
-        && isAdvertiser(request.auth.uid);
+      allow create: if isAdmin()
+        || (signedIn()
+          && request.resource.data.ownerUid == request.auth.uid
+          && isAdvertiser(request.auth.uid));
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && isAdvertiser(request.auth.uid));
+      allow delete: if isAdmin()
+        || (signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && isAdvertiser(request.auth.uid));
     }
   }
 }

@@ -270,6 +270,12 @@ class CepLocationService {
       longitude: -38.9870,
     ),
     'novo horizonte': GeoCoordinates(latitude: -12.2220, longitude: -38.9850),
+    'calumbi': GeoCoordinates(latitude: -12.2565, longitude: -38.9920),
+    'conjunto feira ix': GeoCoordinates(
+      latitude: -12.2547712,
+      longitude: -38.9873571,
+    ),
+    'feira ix': GeoCoordinates(latitude: -12.2547712, longitude: -38.9873571),
   };
 
   /// Prefixos de CEP conhecidos de Feira de Santana - BA (fallback offline/rápido).
@@ -291,6 +297,10 @@ class CepLocationService {
       neighborhood: 'Muchila',
       coords: GeoCoordinates(latitude: -12.2758, longitude: -38.9510),
     ),
+    '44017': (
+      neighborhood: 'Conjunto Feira IX',
+      coords: GeoCoordinates(latitude: -12.2547712, longitude: -38.9873571),
+    ),
     '44020': (
       neighborhood: 'Baraúnas',
       coords: GeoCoordinates(latitude: -12.2560, longitude: -38.9840),
@@ -310,6 +320,10 @@ class CepLocationService {
     '44032': (
       neighborhood: 'Campo Limpo',
       coords: GeoCoordinates(latitude: -12.2380, longitude: -38.9820),
+    ),
+    '44033': (
+      neighborhood: 'Campo Limpo',
+      coords: GeoCoordinates(latitude: -12.2184, longitude: -38.9712),
     ),
     '44050': (
       neighborhood: 'Queimadinha',

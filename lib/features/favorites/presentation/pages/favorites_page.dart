@@ -9,24 +9,45 @@ class FavoritesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldBg = isDark
+        ? const Color(0xFF051F20)
+        : const Color(0xFFF7F9F8);
+    final surfaceBg = isDark ? const Color(0xFF0A2A2D) : Colors.white;
+    final borderColor = isDark
+        ? const Color(0xFF174549)
+        : const Color(0xFFE9EFED);
+    final softGreenBg = isDark
+        ? const Color(0xFF0D3D38)
+        : const Color(0xFFE9F8F1);
+    final titleColor = isDark
+        ? const Color(0xFFF1F8F7)
+        : AppColors.darkPetrol;
+    final mutedColor = isDark
+        ? const Color(0xFF9BB8B8)
+        : const Color(0xFF788685);
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+
     return ListenableBuilder(
       listenable: FavoritesManager.instance,
       builder: (context, _) {
         final favorites = FavoritesManager.instance.items;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF7F9F8),
+          backgroundColor: scaffoldBg,
           appBar: AppBar(
-            title: const Text(
+            title: Text(
               'Favoritos',
               style: TextStyle(
-                color: AppColors.darkPetrol,
+                color: titleColor,
                 fontWeight: FontWeight.w700,
                 fontSize: 20,
               ),
             ),
             centerTitle: false,
-            backgroundColor: Colors.white,
+            backgroundColor: surfaceBg,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             actions: [
@@ -65,7 +86,7 @@ class FavoritesPage extends StatelessWidget {
             ],
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(1),
-              child: Container(color: const Color(0xFFE9EFED), height: 1),
+              child: Container(color: borderColor, height: 1),
             ),
           ),
           body: favorites.isEmpty
@@ -79,31 +100,31 @@ class FavoritesPage extends StatelessWidget {
                           width: 88,
                           height: 88,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE9F8F1),
+                            color: softGreenBg,
                             borderRadius: BorderRadius.circular(28),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.favorite_border_rounded,
                             size: 44,
-                            color: AppColors.primaryGreen,
+                            color: accentGreen,
                           ),
                         ),
                         const SizedBox(height: 20),
-                        const Text(
+                        Text(
                           'Nenhum favorito ainda',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: AppColors.darkPetrol,
+                            color: titleColor,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'Toque no coração nos produtos para salvar ofertas locais e perguntar na loja quando quiser.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF788685),
+                            color: mutedColor,
                             fontSize: 14,
                             height: 1.4,
                           ),
@@ -119,8 +140,8 @@ class FavoritesPage extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
                       child: Text(
                         '${favorites.length} ${favorites.length == 1 ? 'item salvo' : 'itens salvos'}',
-                        style: const TextStyle(
-                          color: Color(0xFF788685),
+                        style: TextStyle(
+                          color: mutedColor,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),

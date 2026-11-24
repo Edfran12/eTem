@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'features/authentication/data/auth_gateway.dart';
 import 'features/authentication/screens/login_page.dart';
 import 'features/campaigns/data/datasources/campaigns_store.dart';
+import 'features/cart/data/cart_manager.dart';
 import 'features/home/presentation/pages/home_page.dart';
 import 'features/product_search/data/services/cep_location_service.dart';
 import 'features/profile/data/repositories/store_reviews_store.dart';
@@ -40,6 +41,7 @@ Future<void> main() async {
   await CampaignsStore.init();
   await UserLocationStore.init();
   await StoreReviewsStore.init();
+  await CartManager.instance.init();
 
   runApp(const ETemApp());
 }

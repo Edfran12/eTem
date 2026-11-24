@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/product.dart';
+import '../../../cart/data/cart_manager.dart';
+import '../../../cart/presentation/widgets/cart_feedback.dart';
 import '../../../favorites/data/favorites_manager.dart';
 import '../pages/product_detail_page.dart';
 import '../product_search_styles.dart';
@@ -23,15 +25,38 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final productColor = _productColor(product.category);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceBg = isDark ? const Color(0xFF0C2E31) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF174549) : productSearchBorder;
+    final softGreenBg = isDark
+        ? const Color(0xFF0D3D38)
+        : productSearchSoftGreen;
+    final softGreenBorder = isDark
+        ? const Color(0xFF1B5E54)
+        : productSearchSoftGreenBorder;
+    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkPetrol;
+    final mutedColor = isDark ? const Color(0xFF9BB8B8) : productSearchMuted;
+    final accentGreen = isDark
+        ? const Color(0xFF00E699)
+        : const Color(0xFF15966F);
+    final imgBg = isDark
+        ? Color.lerp(const Color(0xFF10393D), productColor, 0.14)
+        : Color.lerp(const Color(0xFFF0F2F1), productColor, 0.08);
+    final discountBg = isDark
+        ? const Color(0xFF3E1E2B)
+        : const Color(0xFFFFEEE8);
+    final discountText = isDark
+        ? const Color(0xFFFF8AA8)
+        : const Color(0xFFE46E4E);
 
     return Material(
-      color: Colors.white,
+      color: surfaceBg,
       borderRadius: BorderRadius.circular(productCardRadius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _openDetail(context),
         child: Container(
-          decoration: productCardDecoration(),
+          decoration: productCardDecoration(borderColor: borderColor),
           padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -43,8 +68,8 @@ class ProductCard extends StatelessWidget {
                       product.store,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.darkPetrol,
+                      style: TextStyle(
+                        color: titleColor,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -90,7 +115,7 @@ class ProductCard extends StatelessWidget {
                                 size: 18,
                                 color: isFav
                                     ? const Color(0xFFE46E4E)
-                                    : productSearchMuted,
+                                    : mutedColor,
                               ),
                             ),
                           ),
@@ -108,14 +133,18 @@ class ProductCard extends StatelessWidget {
                     horizontal: 8,
                     vertical: 4,
                   ),
-                  decoration: proximityChipDecoration,
+                  decoration: BoxDecoration(
+                    color: softGreenBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: softGreenBorder),
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.near_me_rounded,
                         size: 12,
-                        color: Color(0xFF15966F),
+                        color: accentGreen,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
@@ -125,8 +154,8 @@ class ProductCard extends StatelessWidget {
                               : '${product.neighborhood} · ${product.city}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF15966F),
+                          style: TextStyle(
+                            color: accentGreen,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                           ),
@@ -143,11 +172,7 @@ class ProductCard extends StatelessWidget {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Color.lerp(
-                          const Color(0xFFF0F2F1),
-                          productColor,
-                          0.08,
-                        ),
+                        color: imgBg,
                         borderRadius: BorderRadius.circular(
                           productCardVitrineRadius,
                         ),
@@ -181,19 +206,82 @@ class ProductCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFEEE8),
+                            color: discountBg,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '-${product.discount}%',
-                            style: const TextStyle(
-                              color: Color(0xFFE46E4E),
+                            style: TextStyle(
+                              color: discountText,
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                       ),
+                    Positioned(
+                      right: 7,
+                      bottom: 7,
+                      child: ListenableBuilder(
+                        listenable: CartManager.instance,
+                        builder: (context, _) {
+                          final qty = CartManager.instance.quantityFor(product);
+                          return Material(
+                            color: qty > 0
+                                ? AppColors.primaryGreen
+                                : (isDark
+                                      ? const Color(
+                                          0xFF0A2A2D,
+                                        ).withValues(alpha: 0.94)
+                                      : Colors.white.withValues(alpha: 0.94)),
+                            borderRadius: BorderRadius.circular(999),
+                            elevation: 2,
+                            shadowColor: const Color(0x22073B3A),
+                            child: InkWell(
+                              onTap: () => addProductToCartWithFeedback(
+                                context,
+                                product,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                              child: Tooltip(
+                                message: 'Adicionar ao carrinho',
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: qty > 0 ? 8 : 7,
+                                    vertical: 6,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        qty > 0
+                                            ? Icons.shopping_cart_checkout_rounded
+                                            : Icons.add_shopping_cart_rounded,
+                                        size: 15,
+                                        color: qty > 0
+                                            ? Colors.white
+                                            : accentGreen,
+                                      ),
+                                      if (qty > 0) ...[
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          '$qty',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -202,8 +290,8 @@ class ProductCard extends StatelessWidget {
                 product.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.darkPetrol,
+                style: TextStyle(
+                  color: titleColor,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -215,8 +303,8 @@ class ProductCard extends StatelessWidget {
                 children: [
                   Text(
                     product.price,
-                    style: const TextStyle(
-                      color: Color(0xFF15966F),
+                    style: TextStyle(
+                      color: accentGreen,
                       fontSize: 16,
                       height: 1,
                       fontWeight: FontWeight.w800,
@@ -229,8 +317,8 @@ class ProductCard extends StatelessWidget {
                         product.oldPrice,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF9AA5A3),
+                        style: TextStyle(
+                          color: mutedColor,
                           fontSize: 10,
                           decoration: TextDecoration.lineThrough,
                         ),
@@ -247,8 +335,8 @@ class ProductCard extends StatelessWidget {
                   icon: const Icon(Icons.chat_outlined, size: 14),
                   label: const Text('Perguntar na loja'),
                   style: FilledButton.styleFrom(
-                    foregroundColor: const Color(0xFF279C78),
-                    backgroundColor: productSearchSoftGreen,
+                    foregroundColor: accentGreen,
+                    backgroundColor: softGreenBg,
                     padding: EdgeInsets.zero,
                     textStyle: const TextStyle(
                       fontSize: 11,

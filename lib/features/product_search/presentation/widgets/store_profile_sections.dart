@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../cart/data/cart_manager.dart';
+import '../../../cart/presentation/widgets/cart_feedback.dart';
 import '../../../favorites/data/favorites_manager.dart';
 import '../../../profile/data/repositories/store_reviews_store.dart';
 import '../../domain/entities/product.dart';
@@ -591,6 +593,65 @@ class StoreProductGridCard extends StatelessWidget {
                               },
                             ),
                     ),
+                    if (!isOwnerMode)
+                      Positioned(
+                        bottom: 6,
+                        right: 6,
+                        child: ListenableBuilder(
+                          listenable: CartManager.instance,
+                          builder: (context, _) {
+                            final qty = CartManager.instance.quantityFor(product);
+                            return Material(
+                              color: qty > 0
+                                  ? AppColors.primaryGreen
+                                  : tokens.surfaceBg.withValues(alpha: 0.94),
+                              borderRadius: BorderRadius.circular(999),
+                              elevation: 2,
+                              child: InkWell(
+                                onTap: () => addProductToCartWithFeedback(
+                                  context,
+                                  product,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Tooltip(
+                                  message: 'Adicionar ao carrinho',
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: qty > 0 ? 7 : 6,
+                                      vertical: 5,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          qty > 0
+                                              ? Icons.shopping_cart_checkout_rounded
+                                              : Icons.add_shopping_cart_rounded,
+                                          size: 14,
+                                          color: qty > 0
+                                              ? Colors.white
+                                              : tokens.brandGreenText,
+                                        ),
+                                        if (qty > 0) ...[
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            '$qty',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),

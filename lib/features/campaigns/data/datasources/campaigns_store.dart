@@ -69,18 +69,36 @@ class CampaignsStore {
     );
   }
 
+  static List<Campaign> _normalizeLoadedCampaigns(List<Campaign> items) {
+    return items.map((c) {
+      if (c.id == 'campaign-consciencia-negra' &&
+          c.description.contains('Produtos e ofertas selecionados')) {
+        return c.copyWith(
+          tag: PrebuiltSeasonalCampaigns.conscienciaNegra.tag,
+          subtitle: PrebuiltSeasonalCampaigns.conscienciaNegra.subtitle,
+          description: PrebuiltSeasonalCampaigns.conscienciaNegra.description,
+          bannerImageUrl:
+              PrebuiltSeasonalCampaigns.conscienciaNegra.bannerImageUrl,
+          cardImageUrl: PrebuiltSeasonalCampaigns.conscienciaNegra.cardImageUrl,
+        );
+      }
+      return c;
+    }).toList();
+  }
+
   static void _onSeasonsSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
     if (snapshot.docs.isEmpty) {
       _hasNormalizedSeasons = false;
       return;
     }
     _hasNormalizedSeasons = true;
-    final loaded =
-        snapshot.docs
-            .map((doc) => Campaign.fromMap({'id': doc.id, ...doc.data()}))
-            .where((c) => c.title.trim().isNotEmpty)
-            .toList()
-          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    final loaded = _normalizeLoadedCampaigns(
+      snapshot.docs
+          .map((doc) => Campaign.fromMap({'id': doc.id, ...doc.data()}))
+          .where((c) => c.title.trim().isNotEmpty)
+          .toList()
+        ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)),
+    );
     if (loaded.isEmpty) return;
     campaignsNotifier.value = loaded;
     unawaited(_persistLocal());
@@ -92,10 +110,9 @@ class CampaignsStore {
     if (_hasNormalizedSeasons) return;
     final items = snapshot.data()?['items'];
     if (!snapshot.exists || items is! List || items.isEmpty) return;
-    final loaded = items
-        .whereType<Map<String, dynamic>>()
-        .map(Campaign.fromMap)
-        .toList();
+    final loaded = _normalizeLoadedCampaigns(
+      items.whereType<Map<String, dynamic>>().map(Campaign.fromMap).toList(),
+    );
     if (loaded.isEmpty) return;
     loaded.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
     campaignsNotifier.value = loaded;
@@ -108,9 +125,11 @@ class CampaignsStore {
       final jsonStr = prefs.getString(_prefsKey);
       if (jsonStr != null && jsonStr.isNotEmpty) {
         final decoded = jsonDecode(jsonStr) as List<dynamic>;
-        final loaded = decoded
-            .map((item) => Campaign.fromMap(item as Map<String, dynamic>))
-            .toList();
+        final loaded = _normalizeLoadedCampaigns(
+          decoded
+              .map((item) => Campaign.fromMap(item as Map<String, dynamic>))
+              .toList(),
+        );
         if (loaded.isNotEmpty) {
           campaignsNotifier.value = loaded;
         }

@@ -15,6 +15,8 @@ import '../../../campaigns/presentation/pages/merchant_seasons_page.dart';
 import '../../../campaigns/presentation/pages/seasonal_campaigns_management_page.dart';
 import '../../../campaigns/presentation/widgets/campaign_hero_banner.dart';
 import '../../../campaigns/presentation/widgets/seasonal_campaigns_section.dart';
+import '../../../cart/data/cart_manager.dart';
+import '../../../cart/presentation/pages/cart_page.dart';
 import '../../../chat/presentation/pages/conversations_list_page.dart';
 import '../../../communication/presentation/pages/admin_announcements_page.dart';
 import '../../../communication/presentation/pages/notifications_center_page.dart';
@@ -102,6 +104,7 @@ class _MainPageState extends State<MainPage> {
       _storeProfilesStream = repo.watchStoreProfiles();
     }
     CampaignsStore.campaignsNotifier.addListener(_onCampaignsChanged);
+    CartManager.instance.init();
     _scheduleHeroAutoPlay();
   }
 
@@ -914,6 +917,9 @@ class _MainPageState extends State<MainPage> {
         SuppliersCatalogPage(isAdmin: widget.userRole == 'admin'),
       ),
       onNavigateToFeaturedSeason: _openFeaturedSeason,
+      onNavigateToCart: () => _pushPage(
+        CartPage(onExploreProducts: widget.onNavigateToSearch),
+      ),
       onNavigateToFavorites: widget.onNavigateToFavorites,
       onNavigateToComparisons: () => _pushPage(const SavedComparisonsPage()),
       onNavigateToMessages: _openMessagesPage,
@@ -952,6 +958,9 @@ class _MainPageState extends State<MainPage> {
         SuppliersCatalogPage(isAdmin: widget.userRole == 'admin'),
       ),
       onNavigateToFeaturedSeason: _openFeaturedSeason,
+      onNavigateToCart: () => _pushPage(
+        CartPage(onExploreProducts: widget.onNavigateToSearch),
+      ),
       onNavigateToFavorites: widget.onNavigateToFavorites,
       onNavigateToComparisons: () => _pushPage(const SavedComparisonsPage()),
       onNavigateToMessages: _openMessagesPage,
@@ -982,7 +991,7 @@ class _MainPageState extends State<MainPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: isDark ? const Color(0xFF051F20) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF021612) : Colors.white,
       drawer: _buildDrawerMenu(),
       body: ValueListenableBuilder<UserLocationState>(
         valueListenable: UserLocationStore.locationNotifier,
@@ -1013,134 +1022,20 @@ class _MainPageState extends State<MainPage> {
                         locationLabel: userLocation.topBarLabel,
                         onSelectLocation: _openAdvancedLocationFilters,
                         compareCount: 0,
-                        cartCount: 0,
-                        onTapCompare: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: const Text(
-                                'Adicione produtos para comparar preços.',
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              backgroundColor: AppColors.darkTeal,
-                            ),
-                          );
-                        },
-                        onTapCart: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: const Text(
-                                'Seu carrinho ainda está vazio.',
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              backgroundColor: AppColors.darkTeal,
-                            ),
-                          );
-                        },
-                      ),
-
-                      const SizedBox(height: 4),
-
-                      // 2. Barra de pesquisa e botão de filtros de localização / CEP
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Material(
-                                color: isDark
-                                    ? const Color(0xFF0C2E31)
-                                    : const Color(0xFFF4F8F6),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(28),
-                                  side: BorderSide(
-                                    color: isDark
-                                        ? const Color(0xFF1A474B)
-                                        : const Color(0xFFE0ECE7),
-                                  ),
-                                ),
-                                child: InkWell(
-                                  onTap: widget.onNavigateToSearch,
-                                  borderRadius: BorderRadius.circular(28),
-                                  child: SizedBox(
-                                    height: 46,
-                                    child: Row(
-                                      children: [
-                                        const SizedBox(width: 15),
-                                        Icon(
-                                          Icons.search_rounded,
-                                          color: isDark
-                                              ? const Color(0xFF00E699)
-                                              : AppColors.primaryGreen,
-                                          size: 22,
-                                        ),
-                                        const SizedBox(width: 9),
-                                        Expanded(
-                                          child: Text(
-                                            'Buscar produtos, lojas ou categorias...',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              color: isDark
-                                                  ? const Color(0xFF9BB8B8)
-                                                  : const Color(0xFF64748B),
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Material(
-                              color: isDark
-                                  ? const Color(0xFF0F383B)
-                                  : const Color(0xFFE8F7F0),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: BorderSide(
-                                  color: isDark
-                                      ? const Color(0xFF1B4E52)
-                                      : const Color(0xFFD2EFE2),
-                                ),
-                              ),
-                              child: InkWell(
-                                onTap: _openAdvancedLocationFilters,
-                                borderRadius: BorderRadius.circular(16),
-                                child: SizedBox(
-                                  width: 46,
-                                  height: 46,
-                                  child: Icon(
-                                    Icons.tune_rounded,
-                                    color: isDark
-                                        ? const Color(0xFF00E699)
-                                        : const Color(0xFF07845E),
-                                    size: 22.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                        onTapCompare: () =>
+                            _pushPage(const SavedComparisonsPage()),
+                        onTapCart: () => _pushPage(
+                          CartPage(onExploreProducts: widget.onNavigateToSearch),
                         ),
                       ),
 
                       SizedBox(
                         height: MediaQuery.sizeOf(context).width < 360
-                            ? 10
-                            : 12,
+                            ? 14
+                            : 18,
                       ),
 
-                      // 3. Banner promocional principal, 4. Lojas próximas, 5. Temporadas em destaque.
+                      // 2. Banner promocional principal, 3. Lojas próximas, 4. Temporadas em destaque.
                       ValueListenableBuilder<List<Campaign>>(
                         valueListenable: CampaignsStore.campaignsNotifier,
                         builder: (context, campaigns, _) {
@@ -1264,6 +1159,110 @@ class _HomeTopRightGlowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (isDark) {
+      // Fundo noturno esmeralda profundo em camadas (conforme referência visual)
+      final fullBounds = Offset.zero & size;
+      canvas.drawRect(
+        fullBounds,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF021612),
+              Color(0xFF04221B),
+              Color(0xFF031A15),
+              Color(0xFF02130F),
+            ],
+            stops: [0.0, 0.28, 0.68, 1.0],
+          ).createShader(fullBounds),
+      );
+
+      final primarySweep = Path()
+        ..moveTo(size.width * 0.63, 0)
+        ..quadraticBezierTo(size.width * 0.46, 115, size.width * 0.94, 235)
+        ..lineTo(size.width, 250)
+        ..lineTo(size.width, 0)
+        ..close();
+
+      final sweepBounds = Rect.fromLTWH(
+        size.width * 0.35,
+        0,
+        size.width * 0.65,
+        260,
+      );
+
+      canvas.drawPath(
+        primarySweep,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [
+              const Color(0xFF0B4E3D).withValues(alpha: 0.78),
+              const Color(0xFF083A2E).withValues(alpha: 0.48),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.56, 1.0],
+          ).createShader(sweepBounds),
+      );
+
+      final arcStroke = Path()
+        ..moveTo(size.width * 0.63, 0)
+        ..quadraticBezierTo(size.width * 0.49, 102, size.width, 215);
+
+      canvas.drawPath(
+        arcStroke,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomRight,
+            colors: [
+              const Color(0xFF1CE09A).withValues(alpha: 0.22),
+              const Color(0xFF0D6E52).withValues(alpha: 0.08),
+              Colors.transparent,
+            ],
+          ).createShader(sweepBounds),
+      );
+
+      final topGlowCenter = Offset(size.width * 0.88, 56);
+      final topGlowRadius = size.width * 0.48;
+      canvas.drawCircle(
+        topGlowCenter,
+        topGlowRadius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFF00E699).withValues(alpha: 0.16),
+              const Color(0xFF0A4A3A).withValues(alpha: 0.06),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ).createShader(
+            Rect.fromCircle(center: topGlowCenter, radius: topGlowRadius),
+          ),
+      );
+
+      final lowerGlowCenter = Offset(size.width * 0.24, size.height * 0.86);
+      final lowerGlowRadius = size.width * 0.55;
+      canvas.drawCircle(
+        lowerGlowCenter,
+        lowerGlowRadius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              const Color(0xFF0A5240).withValues(alpha: 0.18),
+              Colors.transparent,
+            ],
+          ).createShader(
+            Rect.fromCircle(center: lowerGlowCenter, radius: lowerGlowRadius),
+          ),
+      );
+      return;
+    }
+
     final topRightWave = Path()
       ..moveTo(size.width * 0.40, 0)
       ..quadraticBezierTo(size.width * 0.64, 96, size.width, 185)
@@ -1283,17 +1282,11 @@ class _HomeTopRightGlowPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: isDark
-              ? [
-                  const Color(0xFF0E4A47).withValues(alpha: 0.72),
-                  const Color(0xFF093235).withValues(alpha: 0.35),
-                  Colors.transparent,
-                ]
-              : [
-                  const Color(0xFFD6F5E8).withValues(alpha: 0.88),
-                  const Color(0xFFE9FAF3).withValues(alpha: 0.50),
-                  Colors.transparent,
-                ],
+          colors: [
+            const Color(0xFFD6F5E8).withValues(alpha: 0.88),
+            const Color(0xFFE9FAF3).withValues(alpha: 0.50),
+            Colors.transparent,
+          ],
           stops: const [0.0, 0.52, 1.0],
         ).createShader(waveBounds),
     );
@@ -1305,15 +1298,10 @@ class _HomeTopRightGlowPainter extends CustomPainter {
       glowRadius,
       Paint()
         ..shader = RadialGradient(
-          colors: isDark
-              ? [
-                  const Color(0xFF00E699).withValues(alpha: 0.14),
-                  Colors.transparent,
-                ]
-              : [
-                  const Color(0xFF15B976).withValues(alpha: 0.11),
-                  Colors.transparent,
-                ],
+          colors: [
+            const Color(0xFF15B976).withValues(alpha: 0.11),
+            Colors.transparent,
+          ],
         ).createShader(Rect.fromCircle(center: glowCenter, radius: glowRadius)),
     );
   }

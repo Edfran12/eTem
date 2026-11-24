@@ -1,14 +1,18 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/account_access_dialog.dart';
 import '../../../../core/widgets/adaptive_logo_box.dart';
 import '../../../../core/widgets/step_wizard_sheet.dart';
+import '../../../authentication/data/auth_gateway.dart';
 import '../../../campaigns/data/datasources/campaigns_store.dart';
 import '../../../campaigns/domain/entities/campaign.dart';
 import '../../../product_search/data/datasources/cloudinary_image_uploader.dart';
 import '../../../product_search/domain/entities/product_categories.dart';
+import '../../../profile/data/repositories/admin_store_provisioning_service.dart';
 import '../../../profile/data/repositories/store_repository.dart';
 import '../../../profile/domain/entities/store_account_profile.dart';
 import '../../data/repositories/sponsor_repository.dart';
@@ -19,11 +23,15 @@ class AdminSponsorsPage extends StatefulWidget {
   const AdminSponsorsPage({
     this.repository,
     this.storeRepository,
+    this.provisioningGateway,
+    this.sponsorOwnerUid,
     super.key,
   });
 
   final SponsorDataSource? repository;
   final StoreManagementRepository? storeRepository;
+  final AdminStoreProvisioningGateway? provisioningGateway;
+  final String? sponsorOwnerUid;
 
   @override
   State<AdminSponsorsPage> createState() => _AdminSponsorsPageState();
@@ -31,11 +39,34 @@ class AdminSponsorsPage extends StatefulWidget {
 
 class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
   late final SponsorDataSource _repo;
+  List<Sponsor> _latestSponsors = const [];
+
+  bool get _isSponsorSelfService =>
+      widget.sponsorOwnerUid != null && widget.sponsorOwnerUid!.trim().isNotEmpty;
+
+  AdminStoreProvisioningGateway? get _provisioning {
+    if (widget.provisioningGateway != null) return widget.provisioningGateway;
+    if (Firebase.apps.isNotEmpty) {
+      return FirebaseAdminStoreProvisioningService();
+    }
+    return null;
+  }
 
   @override
   void initState() {
     super.initState();
     _repo = widget.repository ?? SponsorRepository();
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? const Color(0xFFE11D48) : AppColors.darkTeal,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Stream<Map<String, StoreAccountProfile>>? _watchStoresStream() {
@@ -49,7 +80,9 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
   }
 
   Future<void> _openEditor([Sponsor? existing]) async {
-    final saved = await showModalBottomSheet<Sponsor>(
+    final allowLoginProvision =
+        !_isSponsorSelfService && existing == null && _provisioning != null;
+    final saved = await showModalBottomSheet<_SponsorEditorResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -58,32 +91,58 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
       builder: (ctx) => _SponsorEditorSheet(
         existing: existing,
         storesStream: _watchStoresStream(),
+        allowLoginProvision: allowLoginProvision,
+        isSelfService: _isSponsorSelfService,
       ),
     );
 
     if (saved == null) return;
     try {
-      await _repo.saveSponsor(saved);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Patrocinador salvo com sucesso.'),
-            backgroundColor: AppColors.darkTeal,
-            behavior: SnackBarBehavior.floating,
-          ),
+      final email = saved.loginEmail?.trim() ?? '';
+      final password = saved.loginPassword ?? '';
+      if (existing == null &&
+          email.isNotEmpty &&
+          password.isNotEmpty &&
+          _provisioning != null) {
+        final created = await _provisioning!.createSponsorAccount(
+          accountName: saved.sponsor.name,
+          email: email,
+          password: password,
+          sponsor: saved.sponsor,
+          sponsorRepository: _repo,
         );
+        _showSnack(
+          'Patrocinador "${created.sponsor.name}" salvo com login ${created.account.email}!',
+        );
+      } else {
+        await _repo.saveSponsor(saved.sponsor);
+        _showSnack('Patrocinador salvo com sucesso.');
       }
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erro ao salvar patrocinador: $error'),
-            backgroundColor: const Color(0xFFE11D48),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      _showSnack('Erro ao salvar patrocinador: $error', isError: true);
     }
+  }
+
+  Future<void> _openBatchSponsorsDialog() async {
+    final gateway = _provisioning;
+    if (gateway == null) {
+      _showSnack(
+        'Serviço de logins indisponível sem Firebase inicializado.',
+        isError: true,
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _BatchSponsorsDialog(
+        existingSponsors: _latestSponsors,
+        gateway: gateway,
+        sponsorRepo: _repo,
+        onFinished: (message, {bool isError = false}) =>
+            _showSnack(message, isError: isError),
+      ),
+    );
   }
 
   String _formatShortDate(DateTime dt) =>
@@ -96,7 +155,9 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
       backgroundColor: tokens.sheetBg,
       appBar: AppBar(
         title: Text(
-          'Patrocinadores do Menu',
+          _isSponsorSelfService
+              ? 'Meu Perfil de Patrocinador'
+              : 'Patrocinadores do Menu',
           style: TextStyle(
             color: tokens.title,
             fontWeight: FontWeight.w800,
@@ -106,21 +167,34 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
         foregroundColor: tokens.title,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          if (!_isSponsorSelfService && _provisioning != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: _openBatchSponsorsDialog,
+                icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: const Text('Gerar 5 padrão'),
+              ),
+            ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: tokens.border),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openEditor(),
-        backgroundColor: AppColors.primaryGreen,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'Novo patrocinador',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+      floatingActionButton: _isSponsorSelfService
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openEditor(),
+              backgroundColor: AppColors.primaryGreen,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(
+                'Novo patrocinador',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
       body: StreamBuilder<List<Sponsor>>(
         stream: _repo.watchSponsors(),
         builder: (context, snapshot) {
@@ -133,7 +207,13 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
               snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final sponsors = snapshot.data ?? const [];
+          final allSponsors = snapshot.data ?? const [];
+          _latestSponsors = allSponsors;
+          final sponsors = _isSponsorSelfService
+              ? allSponsors
+                    .where((s) => s.ownerUid == widget.sponsorOwnerUid!.trim())
+                    .toList()
+              : allSponsors;
           if (sponsors.isEmpty) {
             return Center(
               child: Padding(
@@ -157,7 +237,9 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Nenhum patrocinador cadastrado',
+                      _isSponsorSelfService
+                          ? 'Nenhum perfil vinculado a esta conta'
+                          : 'Nenhum patrocinador cadastrado',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -166,10 +248,20 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Cadastre marcas ou lojas parceiras para exibição no carrossel do menu lateral.',
+                      _isSponsorSelfService
+                          ? 'Peça ao administrador para vincular seu e-mail de patrocinador.'
+                          : 'Cadastre marcas ou gere 5 patrocinadores completos com logins em 1 toque.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: tokens.muted),
                     ),
+                    if (!_isSponsorSelfService && _provisioning != null) ...[
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: _openBatchSponsorsDialog,
+                        icon: const Icon(Icons.auto_awesome_rounded),
+                        label: const Text('Gerar 5 patrocinadores com login'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -241,6 +333,19 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
                               color: tokens.muted,
                             ),
                           ),
+                          if (sponsor.ownerEmail.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Login: ${sponsor.ownerEmail}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: tokens.brandGreen,
+                              ),
+                            ),
+                          ],
                           if (periodLabel != null) ...[
                             const SizedBox(height: 4),
                             Text(
@@ -255,25 +360,54 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
                         ],
                       ),
                     ),
-                    Switch.adaptive(
-                      value: sponsor.isActive,
-                      activeTrackColor: AppColors.primaryGreen,
-                      onChanged: (v) =>
-                          _repo.toggleSponsorActive(sponsor.id, v),
-                    ),
+                    if (!_isSponsorSelfService &&
+                        _provisioning != null &&
+                        (sponsor.ownerEmail.trim().isNotEmpty ||
+                            sponsor.ownerUid.trim().isNotEmpty))
+                      IconButton(
+                        tooltip: 'Configurar acesso (E-mail/Senha)',
+                        icon: Icon(
+                          Icons.vpn_key_outlined,
+                          color: tokens.brandGreen,
+                        ),
+                        onPressed: () => showAccountAccessDialog(
+                          context,
+                          ownerUid: sponsor.ownerUid,
+                          entityLabel: sponsor.name,
+                          account: sponsor.ownerEmail.trim().isEmpty
+                              ? null
+                              : ManagedAccount(
+                                  uid: sponsor.ownerUid,
+                                  email: sponsor.ownerEmail,
+                                  displayName: sponsor.name,
+                                  role: 'sponsor',
+                                ),
+                          fallbackEmail: sponsor.ownerEmail,
+                          gateway: _provisioning!,
+                          onMessage: _showSnack,
+                        ),
+                      ),
+                    if (!_isSponsorSelfService)
+                      Switch.adaptive(
+                        value: sponsor.isActive,
+                        activeTrackColor: AppColors.primaryGreen,
+                        onChanged: (v) =>
+                            _repo.toggleSponsorActive(sponsor.id, v),
+                      ),
                     IconButton(
                       tooltip: 'Editar patrocinador',
                       icon: Icon(Icons.edit_outlined, color: tokens.title),
                       onPressed: () => _openEditor(sponsor),
                     ),
-                    IconButton(
-                      tooltip: 'Excluir patrocinador',
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: Color(0xFFE11D48),
+                    if (!_isSponsorSelfService)
+                      IconButton(
+                        tooltip: 'Excluir patrocinador',
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Color(0xFFE11D48),
+                        ),
+                        onPressed: () => _repo.deleteSponsor(sponsor.id),
                       ),
-                      onPressed: () => _repo.deleteSponsor(sponsor.id),
-                    ),
                   ],
                 ),
               );
@@ -285,33 +419,36 @@ class _AdminSponsorsPageState extends State<AdminSponsorsPage> {
   }
 }
 
+class _SponsorEditorResult {
+  const _SponsorEditorResult({
+    required this.sponsor,
+    this.loginEmail,
+    this.loginPassword,
+  });
+
+  final Sponsor sponsor;
+  final String? loginEmail;
+  final String? loginPassword;
+}
+
 class _SponsorEditorSheet extends StatefulWidget {
-  const _SponsorEditorSheet({this.existing, this.storesStream});
+  const _SponsorEditorSheet({
+    this.existing,
+    this.storesStream,
+    this.allowLoginProvision = false,
+    this.isSelfService = false,
+  });
 
   final Sponsor? existing;
   final Stream<Map<String, StoreAccountProfile>>? storesStream;
+  final bool allowLoginProvision;
+  final bool isSelfService;
 
   @override
   State<_SponsorEditorSheet> createState() => _SponsorEditorSheetState();
 }
 
 class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
-  static const _badgePresets = [
-    'PATROCINADOR',
-    'PARCEIRO',
-    'APOIO',
-    'DESTAQUE',
-    'PATROCINADO',
-  ];
-
-  static const _actionPresets = [
-    'Conhecer',
-    'Conhecer marca',
-    'Ver perfil',
-    'Conhecer loja',
-    'Explorar',
-  ];
-
   static const _categorySuggestions = [
     ...featuredProductCategories,
     'Moda',
@@ -357,23 +494,32 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _offerCtrl;
   late final TextEditingController _descriptionCtrl;
-  late final TextEditingController _badgeCtrl;
-  late final TextEditingController _actionCtrl;
+  late final TextEditingController _activityTypeCtrl;
+  late final TextEditingController _locationCtrl;
+  late final TextEditingController _hoursCtrl;
   late final TextEditingController _instagramCtrl;
   late final TextEditingController _whatsappCtrl;
   late final TextEditingController _websiteCtrl;
   late final TextEditingController _targetValueCtrl;
   late final TextEditingController _logoUrlCtrl;
   late final TextEditingController _bannerUrlCtrl;
+  late final TextEditingController _loginEmailCtrl;
+  late final TextEditingController _loginPasswordCtrl;
 
   int _currentStep = 0;
   late SponsorTargetType _targetType;
   late String _storeOwnerUid;
   late int _displayOrder;
   late bool _isActive;
+  late bool _isManualSegment;
+  late bool _showSegmentOptions;
+  late String _offeringsMode;
+  late List<String> _offerings;
   late List<String> _galleryUrls;
   DateTime? _startDate;
   DateTime? _endDate;
+  bool _createLogin = false;
+  bool _obscureLoginPassword = true;
   bool _uploadingLogo = false;
   bool _uploadingBanner = false;
   bool _uploadingGallery = false;
@@ -386,16 +532,15 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     final existing = widget.existing;
     _nameCtrl = TextEditingController(text: existing?.name ?? '');
     _segmentCtrl = TextEditingController(text: existing?.segment ?? '');
+    _activityTypeCtrl = TextEditingController(
+      text: existing?.activityType ?? '',
+    );
+    _locationCtrl = TextEditingController(text: existing?.location ?? '');
+    _hoursCtrl = TextEditingController(text: existing?.serviceHours ?? '');
     _titleCtrl = TextEditingController(text: existing?.title ?? '');
     _offerCtrl = TextEditingController(text: existing?.offerText ?? '');
     _descriptionCtrl = TextEditingController(
       text: existing?.description ?? '',
-    );
-    _badgeCtrl = TextEditingController(
-      text: existing?.badge ?? 'PATROCINADOR',
-    );
-    _actionCtrl = TextEditingController(
-      text: existing?.actionLabel ?? 'Conhecer',
     );
     _instagramCtrl = TextEditingController(text: existing?.instagram ?? '');
     _whatsappCtrl = TextEditingController(text: existing?.whatsapp ?? '');
@@ -403,11 +548,20 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     _targetValueCtrl = TextEditingController(text: existing?.targetValue ?? '');
     _logoUrlCtrl = TextEditingController(text: existing?.logoUrl ?? '');
     _bannerUrlCtrl = TextEditingController(text: existing?.bannerUrl ?? '');
+    _loginEmailCtrl = TextEditingController(text: existing?.ownerEmail ?? '');
+    _loginPasswordCtrl = TextEditingController(
+      text: AdminStoreProvisioningGateway.defaultPassword,
+    );
 
     _targetType = existing?.targetType ?? SponsorTargetType.institutional;
     _storeOwnerUid = existing?.storeOwnerUid ?? '';
     _displayOrder = existing?.displayOrder ?? 0;
     _isActive = existing?.isActive ?? true;
+    final initialSegment = (existing?.segment ?? '').trim();
+    _isManualSegment = false;
+    _showSegmentOptions = initialSegment.isEmpty;
+    _offeringsMode = existing?.offeringsMode ?? 'both';
+    _offerings = List<String>.from(existing?.offerings ?? const []);
     _galleryUrls = List<String>.from(existing?.galleryUrls ?? const []);
     _startDate = existing?.startDate;
     _endDate = existing?.endDate;
@@ -415,11 +569,10 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     _previewListenable = Listenable.merge([
       _nameCtrl,
       _segmentCtrl,
+      _activityTypeCtrl,
       _titleCtrl,
       _offerCtrl,
       _descriptionCtrl,
-      _badgeCtrl,
-      _actionCtrl,
       _targetValueCtrl,
       _logoUrlCtrl,
       _bannerUrlCtrl,
@@ -431,17 +584,20 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     _scrollController.dispose();
     _nameCtrl.dispose();
     _segmentCtrl.dispose();
+    _activityTypeCtrl.dispose();
+    _locationCtrl.dispose();
+    _hoursCtrl.dispose();
     _titleCtrl.dispose();
     _offerCtrl.dispose();
     _descriptionCtrl.dispose();
-    _badgeCtrl.dispose();
-    _actionCtrl.dispose();
     _instagramCtrl.dispose();
     _whatsappCtrl.dispose();
     _websiteCtrl.dispose();
     _targetValueCtrl.dispose();
     _logoUrlCtrl.dispose();
     _bannerUrlCtrl.dispose();
+    _loginEmailCtrl.dispose();
+    _loginPasswordCtrl.dispose();
     super.dispose();
   }
 
@@ -495,13 +651,16 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
       id: widget.existing?.id ?? '',
       name: trimmedName.isEmpty ? 'Nome do patrocinador' : trimmedName,
       segment: _segmentCtrl.text.trim(),
+      activityType: _activityTypeCtrl.text.trim(),
+      offeringsMode: _offeringsMode,
+      offerings: List<String>.unmodifiable(_offerings),
+      location: _locationCtrl.text.trim(),
+      serviceHours: _hoursCtrl.text.trim(),
       title: _titleCtrl.text.trim(),
       offerText: _offerCtrl.text.trim(),
       description: _descriptionCtrl.text.trim(),
-      badge: _badgeCtrl.text.trim(),
-      actionLabel: _actionCtrl.text.trim().isEmpty
-          ? 'Conhecer'
-          : _actionCtrl.text.trim(),
+      badge: 'PATROCINADOR',
+      actionLabel: 'Conhecer',
       logoUrl: _logoUrlCtrl.text.trim(),
       bannerUrl: _bannerUrlCtrl.text.trim(),
       instagram: _instagramCtrl.text.trim(),
@@ -513,11 +672,30 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
       storeOwnerUid: _storeOwnerUid.trim().isNotEmpty
           ? _storeOwnerUid.trim()
           : (_targetType == SponsorTargetType.store ? trimmedTarget : ''),
+      ownerUid: widget.existing?.ownerUid ?? '',
+      ownerEmail: _createLogin
+          ? _loginEmailCtrl.text.trim()
+          : (widget.existing?.ownerEmail ?? ''),
       displayOrder: _displayOrder,
       isActive: _isActive,
       startDate: _startDate,
       endDate: _endDate,
     );
+  }
+
+  void _applySegmentPreset(String seg) {
+    final prevSuggestion = Sponsor.suggestionsForSegment(_segmentCtrl.text);
+    final nextSuggestion = Sponsor.suggestionsForSegment(seg);
+    setState(() {
+      _segmentCtrl.text = seg;
+      final currentAct = _activityTypeCtrl.text.trim();
+      if (currentAct.isEmpty || currentAct == prevSuggestion.activityType) {
+        _activityTypeCtrl.text = nextSuggestion.activityType;
+      }
+      _offeringsMode = nextSuggestion.offeringsMode;
+      _isManualSegment = false;
+      _showSegmentOptions = false;
+    });
   }
 
   Future<void> _uploadImage({
@@ -661,7 +839,32 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
       });
       return;
     }
-    Navigator.pop(context, _buildSponsorModel());
+    if (_createLogin && widget.allowLoginProvision) {
+      final email = _loginEmailCtrl.text.trim();
+      final password = _loginPasswordCtrl.text;
+      if (!email.contains('@') || password.length < 6) {
+        setState(() => _currentStep = 1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Informe um e-mail válido e senha com no mínimo 6 caracteres para o acesso do patrocinador.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      Navigator.pop(
+        context,
+        _SponsorEditorResult(
+          sponsor: _buildSponsorModel(),
+          loginEmail: email,
+          loginPassword: password,
+        ),
+      );
+      return;
+    }
+    Navigator.pop(context, _SponsorEditorResult(sponsor: _buildSponsorModel()));
   }
 
   String _formatDate(DateTime? dt) {
@@ -743,6 +946,254 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
     );
   }
 
+  Widget _buildSegmentSelector(BuildContext context, WizardThemeTokens tokens) {
+    final selectedSegment = _segmentCtrl.text.trim();
+
+    if (!_isManualSegment &&
+        !_showSegmentOptions &&
+        selectedSegment.isNotEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: tokens.softGreenBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: tokens.brandGreen.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 18,
+                  color: tokens.brandGreen,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Segmento de atuação selecionado',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.brandGreen,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        selectedSegment,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: tokens.title,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => setState(() {
+                    _showSegmentOptions = true;
+                    _isManualSegment = false;
+                  }),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: tokens.brandGreen,
+                    side: BorderSide(
+                      color: tokens.brandGreen.withValues(alpha: 0.45),
+                    ),
+                    backgroundColor: tokens.cardBg,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                  label: const Text(
+                    'Mudar opção',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() {
+                    _isManualSegment = true;
+                    _showSegmentOptions = false;
+                  }),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: tokens.title,
+                    side: BorderSide(color: tokens.border),
+                    backgroundColor: tokens.cardBg,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 15),
+                  label: const Text(
+                    'Escrever manual',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_isManualSegment) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Segmento de atuação (manual)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.muted,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _showSegmentOptions = true;
+                  _isManualSegment = false;
+                }),
+                style: TextButton.styleFrom(
+                  foregroundColor: tokens.brandGreen,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.list_alt_rounded, size: 15),
+                label: const Text(
+                  'Escolher opção',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: _segmentCtrl,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) {
+              if (_segmentCtrl.text.trim().isNotEmpty) {
+                setState(() {
+                  _isManualSegment = false;
+                  _showSegmentOptions = false;
+                });
+              }
+            },
+            decoration: wizardInputDecoration(
+              context,
+              label: 'Segmento personalizado',
+              hint: 'Ex: Advocacia, Clínica Veterinária, Agência',
+              prefixIcon: const Icon(Icons.category_outlined),
+              suffixIcon: IconButton(
+                tooltip: 'Confirmar segmento',
+                onPressed: () {
+                  if (_segmentCtrl.text.trim().isNotEmpty) {
+                    setState(() {
+                      _isManualSegment = false;
+                      _showSegmentOptions = false;
+                    });
+                  }
+                },
+                icon: Icon(
+                  Icons.check_circle_outline_rounded,
+                  color: tokens.brandGreen,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Segmento de atuação',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: tokens.muted,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => setState(() {
+                _isManualSegment = true;
+                _showSegmentOptions = false;
+              }),
+              style: TextButton.styleFrom(
+                foregroundColor: tokens.brandGreen,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              icon: const Icon(Icons.edit_outlined, size: 15),
+              label: const Text(
+                'Escrever manual',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: Sponsor.segmentPresets.map((seg) {
+            final selected = selectedSegment == seg;
+            return ChoiceChip(
+              showCheckmark: false,
+              label: Text(seg),
+              selected: selected,
+              selectedColor: tokens.softGreenBg,
+              backgroundColor: tokens.subtleBg,
+              side: BorderSide(
+                color: selected ? tokens.brandGreen : tokens.border,
+              ),
+              labelStyle: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? tokens.brandGreen : tokens.title,
+              ),
+              onSelected: (_) => _applySegmentPreset(seg),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
   Widget _buildIdentityStep(BuildContext context, WizardThemeTokens tokens) {
     return Form(
       key: _step0FormKey,
@@ -768,47 +1219,16 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
                       : null,
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  'Segmento de atuação',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: tokens.muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: Sponsor.segmentPresets.map((seg) {
-                    final selected = _segmentCtrl.text.trim() == seg;
-                    return ChoiceChip(
-                      showCheckmark: false,
-                      label: Text(seg),
-                      selected: selected,
-                      selectedColor: tokens.softGreenBg,
-                      backgroundColor: tokens.subtleBg,
-                      side: BorderSide(
-                        color: selected ? tokens.brandGreen : tokens.border,
-                      ),
-                      labelStyle: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: selected ? tokens.brandGreen : tokens.title,
-                      ),
-                      onSelected: (_) =>
-                          setState(() => _segmentCtrl.text = seg),
-                    );
-                  }).toList(),
-                ),
+                _buildSegmentSelector(context, tokens),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: _segmentCtrl,
+                  controller: _activityTypeCtrl,
                   decoration: wizardInputDecoration(
                     context,
-                    label: 'Segmento personalizado',
-                    hint: 'Ex: Academia, Clínica, Influenciador, Restaurante',
-                    prefixIcon: const Icon(Icons.category_outlined),
+                    label: 'Tipo de atividade / O que faz',
+                    hint:
+                        'Ex: Escritório de advocacia trabalhista e cível / Pet shop e vacinas',
+                    prefixIcon: const Icon(Icons.work_outline_rounded),
                   ),
                 ),
               ],
@@ -838,86 +1258,6 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
                     label: 'Sobre a marca ou profissional (perfil completo)',
                     hint: 'Conte a trajetória, serviços, diferenciais e atuação...',
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Identificação no banner',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: tokens.muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _badgePresets.map((preset) {
-                    final selected =
-                        _badgeCtrl.text.trim().toUpperCase() == preset;
-                    return ChoiceChip(
-                      showCheckmark: false,
-                      label: Text(preset),
-                      selected: selected,
-                      selectedColor: tokens.softGreenBg,
-                      backgroundColor: tokens.subtleBg,
-                      side: BorderSide(
-                        color: selected ? tokens.brandGreen : tokens.border,
-                      ),
-                      labelStyle: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: selected ? tokens.brandGreen : tokens.muted,
-                      ),
-                      onSelected: (_) =>
-                          setState(() => _badgeCtrl.text = preset),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _badgeCtrl,
-                        decoration: wizardInputDecoration(
-                          context,
-                          label: 'Etiqueta',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _actionCtrl,
-                        decoration: wizardInputDecoration(
-                          context,
-                          label: 'Botão do card',
-                          hint: 'Ex: Conhecer',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _actionPresets.map((label) {
-                    return ActionChip(
-                      label: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.title,
-                        ),
-                      ),
-                      backgroundColor: tokens.subtleBg,
-                      side: BorderSide(color: tokens.border),
-                      onPressed: () => setState(() => _actionCtrl.text = label),
-                    );
-                  }).toList(),
                 ),
               ],
             ),
@@ -965,6 +1305,26 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
                   label: 'Site oficial (opcional)',
                   hint: 'Ex: https://suamarca.com.br',
                   prefixIcon: const Icon(Icons.language_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _locationCtrl,
+                decoration: wizardInputDecoration(
+                  context,
+                  label: 'Endereço ou bairro / cidade (opcional)',
+                  hint: 'Ex: Av. Getúlio Vargas, Centro · Feira de Santana',
+                  prefixIcon: const Icon(Icons.location_on_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _hoursCtrl,
+                decoration: wizardInputDecoration(
+                  context,
+                  label: 'Horário de atendimento (opcional)',
+                  hint: 'Ex: Seg a Sex · 08h às 18h',
+                  prefixIcon: const Icon(Icons.schedule_outlined),
                 ),
               ),
             ],
@@ -1036,6 +1396,85 @@ class _SponsorEditorSheetState extends State<_SponsorEditorSheet> {
             ],
           ),
         ),
+        if (widget.allowLoginProvision) ...[
+          const SizedBox(height: 14),
+          WizardSectionCard(
+            title: 'ACESSO DO PATROCINADOR (LOGIN E SENHA PADRÃO)',
+            subtitle:
+                'Crie um acesso próprio para o patrocinador gerenciar seu perfil institucional no app.',
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: _createLogin,
+                  activeTrackColor: AppColors.primaryGreen,
+                  onChanged: (v) => setState(() => _createLogin = v),
+                  title: Text(
+                    'Criar login de acesso (e-mail e senha)',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.title,
+                    ),
+                  ),
+                ),
+                if (_createLogin) ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _loginEmailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: wizardInputDecoration(
+                      context,
+                      label: 'E-mail de acesso do patrocinador *',
+                      hint: 'Ex: parceiro@etem.app',
+                      prefixIcon: const Icon(Icons.alternate_email_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _loginPasswordCtrl,
+                    obscureText: _obscureLoginPassword,
+                    decoration: wizardInputDecoration(
+                      context,
+                      label: 'Senha padrão (mín. 6 caracteres) *',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _loginPasswordCtrl.text =
+                                  AdminStoreProvisioningGateway.defaultPassword;
+                            }),
+                            child: Text(
+                              'Padrão',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: tokens.brandGreen,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(
+                              () => _obscureLoginPassword =
+                                  !_obscureLoginPassword,
+                            ),
+                            icon: Icon(
+                              _obscureLoginPassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1818,6 +2257,305 @@ class _DatePickerBox extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _BatchSponsorsDialog extends StatefulWidget {
+  const _BatchSponsorsDialog({
+    required this.existingSponsors,
+    required this.gateway,
+    required this.sponsorRepo,
+    required this.onFinished,
+  });
+
+  final List<Sponsor> existingSponsors;
+  final AdminStoreProvisioningGateway gateway;
+  final SponsorDataSource sponsorRepo;
+  final void Function(String message, {bool isError}) onFinished;
+
+  @override
+  State<_BatchSponsorsDialog> createState() => _BatchSponsorsDialogState();
+}
+
+class _BatchSponsorsDialogState extends State<_BatchSponsorsDialog> {
+  final _passwordCtrl = TextEditingController(
+    text: AdminStoreProvisioningGateway.defaultPassword,
+  );
+  bool _obscure = false;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Sponsor? _findExisting(AdminSponsorSeedTemplate preset) {
+    final targetName = preset.sponsor.name.trim().toLowerCase();
+    final targetEmail = preset.email.trim().toLowerCase();
+    for (final s in widget.existingSponsors) {
+      if (s.name.trim().toLowerCase() == targetName ||
+          s.ownerEmail.trim().toLowerCase() == targetEmail) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  bool _alreadyExists(AdminSponsorSeedTemplate preset) =>
+      _findExisting(preset) != null;
+
+  bool _needsEnrichment(Sponsor existing) =>
+      existing.activityType.trim().isEmpty ||
+      existing.offerings.isEmpty ||
+      existing.location.trim().isEmpty;
+
+  Future<void> _generate() async {
+    final password = _passwordCtrl.text.trim();
+    final pending = AdminSponsorTemplates.presets
+        .where((p) => !_alreadyExists(p))
+        .toList();
+    final toEnrich = <({Sponsor existing, AdminSponsorSeedTemplate preset})>[
+      for (final preset in AdminSponsorTemplates.presets)
+        if (_findExisting(preset) case final found? when _needsEnrichment(found))
+          (existing: found, preset: preset),
+    ];
+
+    if (pending.isNotEmpty && password.length < 6) {
+      widget.onFinished(
+        'A senha padrão precisa ter pelo menos 6 caracteres.',
+        isError: true,
+      );
+      return;
+    }
+
+    if (pending.isEmpty && toEnrich.isEmpty) {
+      Navigator.pop(context);
+      widget.onFinished('Todos os 5 patrocinadores padrão já estão completos!');
+      return;
+    }
+
+    setState(() => _busy = true);
+    final createdLines = <String>[];
+    var updatedCount = 0;
+    try {
+      for (final preset in pending) {
+        final result = await widget.gateway.createSponsorAccount(
+          accountName: preset.sponsor.name,
+          email: preset.email,
+          password: password,
+          sponsor: preset.sponsor,
+          sponsorRepository: widget.sponsorRepo,
+        );
+        createdLines.add('${result.sponsor.name}: ${result.account.email}');
+      }
+      for (final entry in toEnrich) {
+        final current = entry.existing;
+        final presetSponsor = entry.preset.sponsor;
+        await widget.sponsorRepo.saveSponsor(
+          current.copyWith(
+            activityType: current.activityType.trim().isNotEmpty
+                ? current.activityType
+                : presetSponsor.activityType,
+            offeringsMode: presetSponsor.offeringsMode,
+            offerings: current.offerings.isNotEmpty
+                ? current.offerings
+                : presetSponsor.offerings,
+            location: current.location.trim().isNotEmpty
+                ? current.location
+                : presetSponsor.location,
+            serviceHours: current.serviceHours.trim().isNotEmpty
+                ? current.serviceHours
+                : presetSponsor.serviceHours,
+          ),
+        );
+        updatedCount++;
+      }
+      if (mounted) Navigator.pop(context);
+      if (createdLines.isNotEmpty) {
+        Clipboard.setData(
+          ClipboardData(
+            text:
+                'Patrocinadores eTem (Senha padrão: $password)\n'
+                '${createdLines.join('\n')}',
+          ),
+        ).ignore();
+      }
+      if (createdLines.isNotEmpty && updatedCount > 0) {
+        widget.onFinished(
+          '${createdLines.length} criados com a senha "$password" e $updatedCount atualizado(s)!',
+        );
+      } else if (createdLines.isNotEmpty) {
+        widget.onFinished(
+          '${createdLines.length} patrocinador(es) criados com a senha "$password" (lista copiada)!',
+        );
+      } else {
+        widget.onFinished(
+          '$updatedCount patrocinador(es) atualizado(s) com atividade, serviços e endereço!',
+        );
+      }
+    } on Object catch (error) {
+      widget.onFinished(
+        authenticationErrorMessage(error),
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = WizardThemeTokens.of(context);
+    final pendingCount = AdminSponsorTemplates.presets
+        .where((p) => !_alreadyExists(p))
+        .length;
+    final enrichCount = AdminSponsorTemplates.presets
+        .where((p) {
+          final existing = _findExisting(p);
+          return existing != null && _needsEnrichment(existing);
+        })
+        .length;
+
+    return AlertDialog(
+      backgroundColor: tokens.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      title: Row(
+        children: [
+          Icon(Icons.auto_awesome_rounded, color: tokens.brandGreen),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Gerar 5 Patrocinadores com Login',
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: tokens.title,
+              ),
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Cria os patrocinadores institucionais em Feira de Santana já com contas Firebase Auth e a mesma senha padrão para todos:',
+                style: TextStyle(fontSize: 12.5, color: tokens.muted),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _passwordCtrl,
+                obscureText: _obscure,
+                decoration: wizardInputDecoration(
+                  context,
+                  label: 'Senha padrão para todos *',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...AdminSponsorTemplates.presets.map((preset) {
+                final existing = _findExisting(preset);
+                final exists = existing != null;
+                final needsUpdate = existing != null && _needsEnrichment(existing);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        exists
+                            ? (needsUpdate
+                                  ? Icons.sync_rounded
+                                  : Icons.check_circle_rounded)
+                            : Icons.add_circle_outline_rounded,
+                        size: 18,
+                        color: exists
+                            ? (needsUpdate ? tokens.brandGreen : tokens.muted)
+                            : tokens.brandGreen,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${preset.sponsor.name} (${preset.sponsor.segment})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: exists && !needsUpdate
+                                    ? tokens.muted
+                                    : tokens.title,
+                              ),
+                            ),
+                            Text(
+                              exists
+                                  ? (needsUpdate
+                                        ? 'Atualizar com atividade e serviços · ${preset.email}'
+                                        : 'Já cadastrado · ${preset.email}')
+                                  : preset.email,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: tokens.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton.icon(
+          onPressed: _busy || (pendingCount == 0 && enrichCount == 0)
+              ? null
+              : _generate,
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primaryGreen),
+          icon: _busy
+              ? const SizedBox(
+                  width: 15,
+                  height: 15,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.publish_rounded, size: 18),
+          label: Text(
+            pendingCount > 0
+                ? 'Gerar $pendingCount patrocinador(es)'
+                : (enrichCount > 0
+                      ? 'Atualizar $enrichCount perfil(is)'
+                      : 'Todos já criados'),
+          ),
+        ),
+      ],
     );
   }
 }
