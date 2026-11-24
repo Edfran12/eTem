@@ -3,10 +3,26 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/campaigns_store.dart';
 import '../../domain/entities/campaign.dart';
+import 'admin_season_review_page.dart';
 import 'seasonal_campaign_editor_page.dart';
 
-class SeasonalCampaignsManagementPage extends StatelessWidget {
-  const SeasonalCampaignsManagementPage({super.key});
+class SeasonalCampaignsManagementPage extends StatefulWidget {
+  const SeasonalCampaignsManagementPage({this.adminUid = '', super.key});
+
+  final String adminUid;
+
+  @override
+  State<SeasonalCampaignsManagementPage> createState() =>
+      _SeasonalCampaignsManagementPageState();
+}
+
+class _SeasonalCampaignsManagementPageState
+    extends State<SeasonalCampaignsManagementPage> {
+  @override
+  void initState() {
+    super.initState();
+    CampaignsStore.migrateLegacyIfNeeded();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +44,21 @@ class SeasonalCampaignsManagementPage extends StatelessWidget {
           child: Container(color: const Color(0xFFE2E8F0), height: 1),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Avaliar inscrições de lojistas',
+            icon: const Icon(
+              Icons.fact_check_outlined,
+              color: AppColors.primaryGreen,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      AdminSeasonReviewPage(adminUid: widget.adminUid),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Restaurar padrões',
             icon: const Icon(Icons.refresh_rounded, color: AppColors.darkTeal),
@@ -144,6 +175,19 @@ class SeasonalCampaignsManagementPage extends StatelessWidget {
                     onToggleActive: (val) {
                       CampaignsStore.toggleActive(camp.id, val);
                     },
+                    onChangeLifecycle: (nextStatus) {
+                      CampaignsStore.updateLifecycleStatus(camp.id, nextStatus);
+                    },
+                    onReviewSubmissions: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AdminSeasonReviewPage(
+                            adminUid: widget.adminUid,
+                            initialSeasonId: camp.id,
+                          ),
+                        ),
+                      );
+                    },
                     onEdit: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -225,17 +269,22 @@ class _CampaignManagementCard extends StatelessWidget {
   const _CampaignManagementCard({
     required this.campaign,
     required this.onToggleActive,
+    required this.onChangeLifecycle,
+    required this.onReviewSubmissions,
     required this.onEdit,
     required this.onDelete,
   });
 
   final Campaign campaign;
   final ValueChanged<bool> onToggleActive;
+  final ValueChanged<SeasonLifecycleStatus> onChangeLifecycle;
+  final VoidCallback onReviewSubmissions;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
+    final lifecycle = campaign.effectiveLifecycleStatus();
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -302,11 +351,11 @@ class _CampaignManagementCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              campaign.isActive ? 'ATIVA' : 'INATIVA',
+                              lifecycle.label.toUpperCase(),
                               style: TextStyle(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w800,
-                                color: campaign.isActive
+                                color: campaign.isPubliclyVisible()
                                     ? const Color(0xFF15803D)
                                     : const Color(0xFF475569),
                               ),
@@ -386,14 +435,61 @@ class _CampaignManagementCard extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            // Ações: Editar e Excluir
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            // Ações: Status, Avaliar, Editar e Excluir
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 4,
               children: [
+                PopupMenuButton<SeasonLifecycleStatus>(
+                  onSelected: onChangeLifecycle,
+                  itemBuilder: (_) => SeasonLifecycleStatus.values
+                      .map(
+                        (st) => PopupMenuItem(
+                          value: st,
+                          child: Text(st.label),
+                        ),
+                      )
+                      .toList(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 16,
+                          color: AppColors.primaryGreen,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Status',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: onReviewSubmissions,
+                  icon: const Icon(Icons.fact_check_outlined, size: 16),
+                  label: const Text(
+                    'Inscrições',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
                 TextButton.icon(
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Editar', style: TextStyle(fontWeight: FontWeight.w700)),
+                  label: const Text(
+                    'Editar',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.darkTeal,
                   ),
@@ -401,7 +497,10 @@ class _CampaignManagementCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline, size: 16),
-                  label: const Text('Excluir', style: TextStyle(fontWeight: FontWeight.w700)),
+                  label: const Text(
+                    'Excluir',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   style: TextButton.styleFrom(
                     foregroundColor: const Color(0xFFE11D48),
                   ),

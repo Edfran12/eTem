@@ -128,9 +128,7 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
             allCampaigns
                 .where(
                   (c) =>
-                      (c.isActive ||
-                          c.startDate != null ||
-                          c.endDate != null) &&
+                      c.isPubliclyVisible() &&
                       (!widget.seasonalOnly || isSeasonalCampaign(c)),
                 )
                 .toList()
@@ -1147,9 +1145,7 @@ class SpecialCampaignsSection extends StatelessWidget {
             allCampaigns
                 .where(
                   (c) =>
-                      (c.isActive ||
-                          c.startDate != null ||
-                          c.endDate != null) &&
+                      c.isPubliclyVisible() &&
                       !isSeasonalCampaign(c) &&
                       c.id != excludeCampaignId,
                 )

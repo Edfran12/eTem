@@ -1,20 +1,35 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../authentication/data/auth_gateway.dart';
 import '../../../campaigns/data/datasources/campaigns_store.dart';
 import '../../../campaigns/data/datasources/prebuilt_seasonal_campaigns.dart';
 import '../../../campaigns/domain/entities/campaign.dart';
+import '../../../campaigns/presentation/pages/admin_season_review_page.dart';
 import '../../../campaigns/presentation/pages/campaign_page.dart';
+import '../../../campaigns/presentation/pages/merchant_seasons_page.dart';
+import '../../../campaigns/presentation/pages/seasonal_campaigns_management_page.dart';
 import '../../../campaigns/presentation/widgets/campaign_hero_banner.dart';
 import '../../../campaigns/presentation/widgets/seasonal_campaigns_section.dart';
+import '../../../chat/presentation/pages/conversations_list_page.dart';
+import '../../../communication/presentation/pages/admin_announcements_page.dart';
+import '../../../communication/presentation/pages/notifications_center_page.dart';
+import '../../../comparisons/presentation/pages/saved_comparisons_page.dart';
+import '../../../profile/data/repositories/store_repository.dart';
 import '../../../profile/data/repositories/store_reviews_store.dart';
 import '../../../profile/domain/entities/store_account_profile.dart';
+import '../../../profile/presentation/pages/admin_users_stores_page.dart';
+import '../../../profile/presentation/pages/store_management_page.dart';
+import '../../../sponsors/domain/entities/sponsor.dart';
+import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
 import '../../data/services/cep_location_service.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
-import '../../../profile/data/repositories/store_repository.dart';
+import 'search_explore_page.dart';
 import 'store_profile_page.dart';
 import '../widgets/etem_drawer.dart';
 import '../widgets/etem_top_bar.dart';
@@ -25,15 +40,21 @@ import '../widgets/store_card_visual.dart';
 class MainPage extends StatefulWidget {
   const MainPage({
     super.key,
+    this.user,
+    this.userRole = 'customer',
     this.loadPublishedPromos = false,
     this.onNavigateToSearch,
+    this.onNavigateToCategories,
     this.onNavigateToFavorites,
     this.onNavigateToProfile,
     this.onNavigateToOffers,
   });
 
+  final AuthenticatedUser? user;
+  final String userRole;
   final bool loadPublishedPromos;
   final VoidCallback? onNavigateToSearch;
+  final VoidCallback? onNavigateToCategories;
   final VoidCallback? onNavigateToFavorites;
   final VoidCallback? onNavigateToProfile;
   final VoidCallback? onNavigateToOffers;
@@ -95,7 +116,7 @@ class _MainPageState extends State<MainPage> {
 
   List<Campaign> _activeHeroSlides([List<Campaign>? source]) {
     final campaigns = source ?? CampaignsStore.campaignsNotifier.value;
-    final active = campaigns.where((c) => c.isActive).toList()
+    final active = campaigns.where((c) => c.isPubliclyVisible()).toList()
       ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
     return active.isEmpty
         ? [PrebuiltSeasonalCampaigns.conscienciaNegra]
@@ -601,37 +622,274 @@ class _MainPageState extends State<MainPage> {
     super.dispose();
   }
 
+  void _pushPage(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  void _showStatusSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: AppColors.darkTeal,
+      ),
+    );
+  }
+
+  void _openFeaturedSeason() {
+    final slides = _activeHeroSlides();
+    if (slides.isNotEmpty) {
+      _openCampaignPage(slides.first);
+    }
+  }
+
+  void _openMessagesPage() {
+    final user = widget.user;
+    if (user == null || user.uid.trim().isEmpty) {
+      _showStatusSnackBar('Entre na sua conta para acessar suas mensagens.');
+      return;
+    }
+    _pushPage(
+      ConversationsListPage(
+        currentUid: user.uid,
+        currentUserName: user.displayName.isNotEmpty
+            ? user.displayName
+            : 'Usuário eTem',
+        currentUserRole: widget.userRole,
+      ),
+    );
+  }
+
+  void _openNotificationsPage() {
+    _pushPage(
+      NotificationsCenterPage(
+        userUid: widget.user?.uid ?? '',
+        userRole: widget.userRole,
+      ),
+    );
+  }
+
+  Future<void> _handleSponsorTap(Sponsor sponsor) async {
+    switch (sponsor.targetType) {
+      case SponsorTargetType.store:
+        final ownerUid = sponsor.storeOwnerUid.trim();
+        StoreAccountProfile? profile;
+        if (ownerUid.isNotEmpty && Firebase.apps.isNotEmpty) {
+          try {
+            profile = await StoreRepository().getProfile(ownerUid);
+          } catch (_) {}
+        }
+        if (!mounted) return;
+        if (ownerUid.isNotEmpty) {
+          final store = StoreProfile(
+            name: profile?.name.isNotEmpty == true
+                ? profile!.name
+                : sponsor.name,
+            products: const [],
+            neighborhood: profile?.neighborhood ?? '',
+            city: profile?.city.isNotEmpty == true
+                ? profile!.city
+                : _cityController.text,
+            distanceInKm: 0,
+            hasDistance: false,
+            description: profile?.description.isNotEmpty == true
+                ? profile!.description
+                : sponsor.offerText,
+            storeStory: profile?.storeStory ?? '',
+            phone: profile?.phone ?? '',
+            address: profile?.address ?? '',
+            postalCode: profile?.postalCode ?? '',
+            latitude: profile?.latitude,
+            longitude: profile?.longitude,
+            logoUrl: profile?.logoUrl.isNotEmpty == true
+                ? profile!.logoUrl
+                : sponsor.logoUrl,
+            coverPhotoUrl: profile?.coverPhotoUrl.isNotEmpty == true
+                ? profile!.coverPhotoUrl
+                : sponsor.bannerUrl,
+            imageKind: profile?.imageKind ?? 'auto',
+            ownerUid: ownerUid,
+            primaryColorValue: profile?.primaryColorValue ?? 0xFF15B976,
+            secondaryColorValue: profile?.secondaryColorValue ?? 0xFF073B3A,
+            rating: profile?.rating ?? 0,
+            reviewCount: profile?.reviewCount ?? 0,
+          );
+          _pushPage(
+            StoreProfilePage(
+              store: store,
+              repository: Firebase.apps.isNotEmpty ? StoreRepository() : null,
+            ),
+          );
+        } else {
+          _pushPage(
+            SearchExplorePage(
+              initialCategory: 'Todos',
+              loadPublishedProducts: widget.loadPublishedPromos,
+              onNavigateToFavorites: widget.onNavigateToFavorites,
+              onNavigateToProfile: widget.onNavigateToProfile,
+            ),
+          );
+        }
+      case SponsorTargetType.category:
+        final category = sponsor.targetValue.trim().isEmpty
+            ? 'Todos'
+            : sponsor.targetValue.trim();
+        _pushPage(
+          SearchExplorePage(
+            initialCategory: category,
+            loadPublishedProducts: widget.loadPublishedPromos,
+            onNavigateToFavorites: widget.onNavigateToFavorites,
+            onNavigateToProfile: widget.onNavigateToProfile,
+          ),
+        );
+      case SponsorTargetType.campaign:
+        final target = sponsor.targetValue.trim().toLowerCase();
+        final visible = _activeHeroSlides();
+        final match = visible.cast<Campaign?>().firstWhere(
+          (c) =>
+              c != null &&
+              (c.id.toLowerCase() == target ||
+                  c.title.toLowerCase() == target),
+          orElse: () => null,
+        );
+        if (match != null) {
+          _openCampaignPage(match);
+        } else {
+          _openFeaturedSeason();
+        }
+      case SponsorTargetType.url:
+        final link = sponsor.targetValue.trim();
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Text(sponsor.name),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (sponsor.offerText.trim().isNotEmpty) ...[
+                  Text(sponsor.offerText),
+                  const SizedBox(height: 12),
+                ],
+                SelectableText(
+                  link.isEmpty ? 'Destino externo não informado.' : link,
+                  style: const TextStyle(
+                    color: AppColors.primaryGreen,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Fechar'),
+              ),
+              if (link.isNotEmpty)
+                FilledButton(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: link));
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) _showStatusSnackBar('Link do patrocinador copiado!');
+                  },
+                  child: const Text('Copiar link'),
+                ),
+            ],
+          ),
+        );
+    }
+  }
+
+  void _openMerchantStore() {
+    _pushPage(
+      StoreManagementPage(
+        ownerUid: widget.user?.uid ?? '',
+        accountName: widget.user?.displayName.isNotEmpty == true
+            ? widget.user!.displayName
+            : 'Minha Loja',
+      ),
+    );
+  }
+
+  void _openMerchantSeasons() {
+    _pushPage(
+      MerchantSeasonsPage(
+        ownerUid: widget.user?.uid ?? '',
+        storeName: widget.user?.displayName.isNotEmpty == true
+            ? widget.user!.displayName
+            : 'Minha Loja',
+      ),
+    );
+  }
+
   void _openSideMenu() {
     abrirMenuEtem(
       context,
-      sponsoredAd: null,
-      onNavigateToAccount: widget.onNavigateToProfile,
-      onNavigateToComparisons: widget.onNavigateToFavorites,
+      user: widget.user,
+      userRole: widget.userRole,
+      onNavigateToHome: () {},
+      onNavigateToExplore: widget.onNavigateToSearch,
+      onNavigateToCategories:
+          widget.onNavigateToCategories ?? widget.onNavigateToSearch,
       onNavigateToStores: () => _scrollToSection(_nearbyStoresKey),
-      onNavigateToAlerts: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Você tem 3 alertas de queda de preço ativos.'),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            backgroundColor: AppColors.darkTeal,
-          ),
-        );
-      },
-      onNavigateToSupport: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Central de suporte e ajuda do eTem!'),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            backgroundColor: AppColors.darkTeal,
-          ),
-        );
-      },
+      onNavigateToFeaturedSeason: _openFeaturedSeason,
+      onNavigateToFavorites: widget.onNavigateToFavorites,
+      onNavigateToComparisons: () => _pushPage(const SavedComparisonsPage()),
+      onNavigateToMessages: _openMessagesPage,
+      onNavigateToAlerts: _openNotificationsPage,
+      onNavigateToAccount: widget.onNavigateToProfile,
+      onNavigateToSupport: () =>
+          _showStatusSnackBar('Central de suporte e ajuda do eTem!'),
+      onOpenMerchantStore: _openMerchantStore,
+      onOpenMerchantSeasons: _openMerchantSeasons,
+      onOpenMerchantMessages: _openMessagesPage,
+      onOpenAdminSeasons: () => _pushPage(
+        SeasonalCampaignsManagementPage(adminUid: widget.user?.uid ?? ''),
+      ),
+      onOpenAdminReview: () =>
+          _pushPage(AdminSeasonReviewPage(adminUid: widget.user?.uid ?? '')),
+      onOpenAdminSponsors: () => _pushPage(const AdminSponsorsPage()),
+      onOpenAdminAnnouncements: () =>
+          _pushPage(AdminAnnouncementsPage(adminUid: widget.user?.uid ?? '')),
+      onOpenAdminUsers: () => _pushPage(const AdminUsersStoresPage()),
+      onTapSponsor: _handleSponsorTap,
+    );
+  }
+
+  Widget _buildDrawerMenu() {
+    return EtemSideMenu(
+      user: widget.user,
+      userRole: widget.userRole,
+      onNavigateToHome: () {},
+      onNavigateToExplore: widget.onNavigateToSearch,
+      onNavigateToCategories:
+          widget.onNavigateToCategories ?? widget.onNavigateToSearch,
+      onNavigateToStores: () => _scrollToSection(_nearbyStoresKey),
+      onNavigateToFeaturedSeason: _openFeaturedSeason,
+      onNavigateToFavorites: widget.onNavigateToFavorites,
+      onNavigateToComparisons: () => _pushPage(const SavedComparisonsPage()),
+      onNavigateToMessages: _openMessagesPage,
+      onNavigateToAlerts: _openNotificationsPage,
+      onNavigateToAccount: widget.onNavigateToProfile,
+      onNavigateToSupport: () =>
+          _showStatusSnackBar('Central de suporte e ajuda do eTem!'),
+      onOpenMerchantStore: _openMerchantStore,
+      onOpenMerchantSeasons: _openMerchantSeasons,
+      onOpenMerchantMessages: _openMessagesPage,
+      onOpenAdminSeasons: () => _pushPage(
+        SeasonalCampaignsManagementPage(adminUid: widget.user?.uid ?? ''),
+      ),
+      onOpenAdminReview: () =>
+          _pushPage(AdminSeasonReviewPage(adminUid: widget.user?.uid ?? '')),
+      onOpenAdminSponsors: () => _pushPage(const AdminSponsorsPage()),
+      onOpenAdminAnnouncements: () =>
+          _pushPage(AdminAnnouncementsPage(adminUid: widget.user?.uid ?? '')),
+      onOpenAdminUsers: () => _pushPage(const AdminUsersStoresPage()),
+      onTapSponsor: _handleSponsorTap,
     );
   }
 
@@ -641,26 +899,7 @@ class _MainPageState extends State<MainPage> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: isDark ? const Color(0xFF051F20) : Colors.white,
-      drawer: EtemSideMenu(
-        sponsoredAd: null,
-        onNavigateToAccount: widget.onNavigateToProfile,
-        onNavigateToComparisons: widget.onNavigateToFavorites,
-        onNavigateToStores: () => _scrollToSection(_nearbyStoresKey),
-        onNavigateToAlerts: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text(
-                'Você tem 3 alertas de queda de preço ativos.',
-              ),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              backgroundColor: AppColors.darkTeal,
-            ),
-          );
-        },
-      ),
+      drawer: _buildDrawerMenu(),
       body: ValueListenableBuilder<UserLocationState>(
         valueListenable: UserLocationStore.locationNotifier,
         builder: (context, userLocation, _) {

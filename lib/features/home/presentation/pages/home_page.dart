@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/data/auth_gateway.dart';
+import '../../../comparisons/data/comparisons_manager.dart';
 import '../../../favorites/presentation/pages/favorites_page.dart';
 import '../../../product_search/presentation/pages/main_page.dart';
 import '../../../product_search/presentation/pages/search_explore_page.dart';
@@ -35,10 +36,14 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    ComparisonsManager.instance.init();
     _pages = [
       MainPage(
         loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
+        user: widget.user,
+        userRole: widget.userRole,
         onNavigateToSearch: () => setState(() => _currentIndex = 1),
+        onNavigateToCategories: () => setState(() => _currentIndex = 1),
         onNavigateToFavorites: () => setState(() => _currentIndex = 2),
         onNavigateToProfile: () => setState(() => _currentIndex = 4),
         onNavigateToOffers: () => setState(() => _currentIndex = 3),

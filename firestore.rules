@@ -58,7 +58,86 @@ service cloud.firestore {
 
     match /seasonalCampaigns/{documentId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin() || isAdvertiser(request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /seasons/{seasonId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /seasonSubmissions/{submissionId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.storeOwnerUid == request.auth.uid);
+      allow create: if isAdmin()
+        || (signedIn()
+          && isAdvertiser(request.auth.uid)
+          && request.resource.data.storeOwnerUid == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && get(/databases/$(database)/documents/storeProducts/$(request.resource.data.productId)).data.ownerUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (signedIn()
+          && isAdvertiser(request.auth.uid)
+          && resource.data.storeOwnerUid == request.auth.uid
+          && request.resource.data.storeOwnerUid == resource.data.storeOwnerUid
+          && request.resource.data.productId == resource.data.productId
+          && request.resource.data.seasonId == resource.data.seasonId
+          && resource.data.status in ['rejected', 'changes_requested']
+          && request.resource.data.status == 'pending');
+      allow delete: if isAdmin();
+    }
+
+    match /sponsors/{sponsorId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Conversas privadas entre consumidores e lojistas.
+    // Administrador NAO possui acesso irrestrito ao conteudo privado.
+    match /conversations/{conversationId} {
+      allow read, update: if signedIn()
+        && request.auth.uid in resource.data.participants;
+      allow create: if signedIn()
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.participants.size() == 2;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+        allow create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
+          && request.resource.data.senderUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isAdmin()
+        || (signedIn()
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'advertiser'
+          && (resource.data.targetType in ['all_advertisers', 'season']
+            || resource.data.targetStoreUid == request.auth.uid));
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn()
+        && resource.data.recipientUid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.recipientUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'readAt']);
+      allow create: if isAdmin()
+        || (signedIn()
+          && request.resource.data.type == 'chat'
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(request.resource.data.conversationId)).data.participants);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.recipientUid == request.auth.uid);
+    }
+
+    match /storeReviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn();
     }
 
     match /mediaAssets/{assetId} {

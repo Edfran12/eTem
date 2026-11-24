@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:etem/main.dart';
+import 'package:etem/core/theme/app_theme.dart';
 import 'package:etem/firebase_options.dart';
 import 'package:etem/features/authentication/data/auth_gateway.dart';
 import 'package:etem/features/home/presentation/pages/home_page.dart';
@@ -24,6 +25,7 @@ import 'package:etem/features/product_search/data/services/cep_location_service.
 import 'package:etem/features/product_search/domain/entities/product.dart';
 import 'package:etem/features/product_search/domain/entities/store_profile.dart';
 import 'package:etem/features/product_search/presentation/pages/main_page.dart';
+import 'package:etem/features/product_search/presentation/pages/store_profile_page.dart';
 import 'package:etem/features/product_search/presentation/widgets/nearby_stores_carousel.dart';
 import 'package:etem/features/product_search/presentation/widgets/nearby_stores_section.dart';
 import 'package:etem/features/product_search/presentation/widgets/store_card_visual.dart';
@@ -31,10 +33,26 @@ import 'package:etem/features/product_search/presentation/widgets/etem_drawer.da
 import 'package:etem/features/product_search/presentation/widgets/product_card.dart';
 import 'package:etem/features/product_search/presentation/widgets/promo_banners_section.dart';
 import 'package:etem/features/campaigns/domain/entities/campaign.dart';
+import 'package:etem/features/campaigns/domain/entities/season_submission.dart';
 import 'package:etem/features/campaigns/data/datasources/campaigns_store.dart';
 import 'package:etem/features/campaigns/data/datasources/prebuilt_seasonal_campaigns.dart';
+import 'package:etem/features/campaigns/data/repositories/season_submissions_repository.dart';
+import 'package:etem/features/campaigns/presentation/pages/admin_season_review_page.dart';
+import 'package:etem/features/campaigns/presentation/pages/merchant_seasons_page.dart';
 import 'package:etem/features/campaigns/presentation/widgets/campaign_hero_banner.dart';
 import 'package:etem/features/campaigns/presentation/widgets/seasonal_campaigns_section.dart';
+import 'package:etem/features/chat/data/repositories/chat_repository.dart';
+import 'package:etem/features/chat/domain/entities/chat_conversation.dart';
+import 'package:etem/features/chat/domain/entities/chat_message.dart';
+import 'package:etem/features/chat/presentation/pages/chat_room_page.dart';
+import 'package:etem/features/chat/presentation/pages/conversations_list_page.dart';
+import 'package:etem/features/communication/data/repositories/communication_repository.dart';
+import 'package:etem/features/communication/domain/entities/admin_announcement.dart';
+import 'package:etem/features/communication/domain/entities/app_notification.dart';
+import 'package:etem/features/comparisons/data/comparisons_manager.dart';
+import 'package:etem/features/sponsors/data/repositories/sponsor_repository.dart';
+import 'package:etem/features/sponsors/domain/entities/sponsor.dart';
+import 'package:etem/features/sponsors/presentation/pages/admin_sponsors_page.dart';
 
 void main() {
   late _FakeAuthGateway authGateway;
@@ -658,6 +676,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Perfil da loja'), findsOneWidget);
+    expect(find.text('Destaques'), findsOneWidget);
+    await tester.tap(find.text('Categorias'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Produtos de Vitrine Calçados'), findsOneWidget);
     expect(find.text('Tênis casual branco'), findsOneWidget);
     expect(find.text('Tênis urbano branco'), findsOneWidget);
@@ -1477,6 +1499,926 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  test(
+    'season lifecycle respects 7 states and blocks pre-launch public visibility',
+    () {
+      final now = DateTime(2026, 6, 10);
+
+      const planned = Campaign(
+        id: 's-planned',
+        title: 'Dia dos Pais',
+        subtitle: 'Em breve no comércio local',
+        description: 'Campanha em planejamento',
+        tag: 'Temporada',
+        headline: 'Em breve',
+        actionLabel: 'Ver',
+        iconEmoji: '👔',
+        iconData: Icons.card_giftcard_rounded,
+        accentColor: Color(0xFF073B3A),
+        backgroundColor: Color(0xFFEFF6F4),
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        lifecycleStatus: SeasonLifecycleStatus.planned,
+      );
+      expect(planned.effectiveLifecycleStatus(now), SeasonLifecycleStatus.planned);
+      expect(planned.isOpenForRegistrations(now), isFalse);
+      expect(planned.isPubliclyVisible(now), isFalse);
+
+      const openReg = Campaign(
+        id: 's-open',
+        title: 'São João',
+        subtitle: 'Moda, decoração e comidas típicas',
+        description: 'Inscrições abertas aos lojistas',
+        tag: 'Temporada',
+        headline: 'São João',
+        actionLabel: 'Explorar',
+        iconEmoji: '🔥',
+        iconData: Icons.local_fire_department_rounded,
+        accentColor: Color(0xFFD97706),
+        backgroundColor: Color(0xFFFFFBEB),
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        lifecycleStatus: SeasonLifecycleStatus.registrationsOpen,
+      );
+      expect(
+        openReg.effectiveLifecycleStatus(now),
+        SeasonLifecycleStatus.registrationsOpen,
+      );
+      expect(openReg.isOpenForRegistrations(now), isTrue);
+      expect(openReg.isPubliclyVisible(now), isFalse);
+
+      final scheduledFuture = Campaign(
+        id: 's-sched-future',
+        title: 'Natal Futuro',
+        subtitle: 'Presentes de fim de ano',
+        description: 'Programada para lançamento oficial futuro',
+        tag: 'Natal',
+        headline: 'Natal',
+        actionLabel: 'Ver',
+        iconEmoji: '🎄',
+        iconData: Icons.card_giftcard_rounded,
+        accentColor: const Color(0xFFE11D48),
+        backgroundColor: const Color(0xFFFFF1F2),
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        lifecycleStatus: SeasonLifecycleStatus.published,
+        launchDate: DateTime(2026, 12, 1),
+      );
+      expect(
+        scheduledFuture.effectiveLifecycleStatus(now),
+        SeasonLifecycleStatus.scheduled,
+      );
+      expect(scheduledFuture.isPubliclyVisible(now), isFalse);
+
+      final launched = scheduledFuture.copyWith(
+        launchDate: DateTime(2026, 6, 1),
+        endDate: DateTime(2026, 6, 30),
+      );
+      expect(
+        launched.effectiveLifecycleStatus(now),
+        SeasonLifecycleStatus.published,
+      );
+      expect(launched.isPubliclyVisible(now), isTrue);
+
+      final canceled = launched.copyWith(
+        lifecycleStatus: SeasonLifecycleStatus.canceled,
+      );
+      expect(canceled.effectiveLifecycleStatus(now), SeasonLifecycleStatus.canceled);
+      expect(canceled.isPubliclyVisible(now), isFalse);
+    },
+  );
+
+  test(
+    'season submissions, sponsors, chat, notifications and comparisons serialize safely',
+    () async {
+      expect(
+        SeasonSubmission.buildId('season-1', 'prod-9'),
+        'season-1_prod-9',
+      );
+
+      final sub = SeasonSubmission(
+        id: SeasonSubmission.buildId('season-1', 'prod-9'),
+        seasonId: 'season-1',
+        seasonTitle: 'Verão',
+        productId: 'prod-9',
+        storeOwnerUid: 'merchant-1',
+        storeName: 'Loja Centro',
+        productName: 'Óculos de Sol',
+        productPrice: 'R\$ 89,90',
+        status: SubmissionStatus.changesRequested,
+        reviewNote: 'Atualizar foto com fundo branco',
+        submittedAt: DateTime(2026, 6, 10, 9, 30),
+      );
+      expect(sub.canMerchantResubmit, isTrue);
+      expect(sub.copyWith(status: SubmissionStatus.approved).canMerchantResubmit, isFalse);
+
+      final roundtripSub = SeasonSubmission.fromMap(sub.id, sub.toMap());
+      expect(roundtripSub.productId, 'prod-9');
+      expect(roundtripSub.storeOwnerUid, 'merchant-1');
+      expect(roundtripSub.status, SubmissionStatus.changesRequested);
+      expect(roundtripSub.reviewNote, 'Atualizar foto com fundo branco');
+
+      final sponsor = Sponsor(
+        id: 'sp-1',
+        name: 'Mercado Bom Preço',
+        badge: 'PATROCINADOR',
+        title: 'Feirão Local',
+        offerText: 'Até 30% OFF',
+        targetType: SponsorTargetType.category,
+        targetValue: 'Casa',
+        startDate: DateTime(2026, 6, 1),
+        endDate: DateTime(2026, 6, 30),
+      );
+      expect(sponsor.isVisibleAt(DateTime(2026, 6, 15)), isTrue);
+      expect(sponsor.isVisibleAt(DateTime(2026, 7, 1)), isFalse);
+      expect(Sponsor.fromMap('sp-1', sponsor.toMap()).targetValue, 'Casa');
+
+      expect(
+        ChatConversation.buildConversationId('cust-1', 'merch-2'),
+        'cust-1_merch-2',
+      );
+      final conv = ChatConversation(
+        id: 'cust-1_merch-2',
+        participants: const ['cust-1', 'merch-2'],
+        customerUid: 'cust-1',
+        customerName: 'Ana',
+        storeOwnerUid: 'merch-2',
+        storeName: 'Loja Moda',
+        unreadCounts: const {'cust-1': 0, 'merch-2': 2},
+      );
+      expect(conv.unreadCountFor('merch-2'), 2);
+      expect(conv.counterpartyNameFor('cust-1'), 'Loja Moda');
+      expect(conv.counterpartyNameFor('merch-2'), 'Ana');
+
+      final msg = ChatMessage(
+        id: 'm1',
+        senderUid: 'cust-1',
+        senderName: 'Ana',
+        text: 'Ainda tem no tamanho M?',
+        createdAt: DateTime(2026, 6, 10, 14, 0),
+        productId: 'prod-1',
+        productName: 'Camisa Linho',
+      );
+      expect(msg.hasProductReference, isTrue);
+      expect(ChatMessage.fromMap('m1', msg.toMap()).productName, 'Camisa Linho');
+
+      final announcement = AdminAnnouncement(
+        id: 'ann-1',
+        title: 'Inscrições Verão',
+        body: 'Envie seus produtos até sexta.',
+        targetType: AnnouncementTargetType.allAdvertisers,
+        topic: AnnouncementTopic.registrationsOpen,
+        createdByUid: 'admin-1',
+        createdAt: DateTime(2026, 6, 10),
+      );
+      expect(
+        AdminAnnouncement.fromMap('ann-1', announcement.toMap()).topic,
+        AnnouncementTopic.registrationsOpen,
+      );
+
+      final notification = AppNotification(
+        id: 'n-1',
+        recipientUid: 'merch-2',
+        title: 'Produto aprovado',
+        body: 'Seu produto entrou na campanha',
+        type: AppNotificationType.productApproved,
+        createdAt: DateTime(2026, 6, 10),
+      );
+      expect(
+        AppNotification.fromMap('n-1', notification.toMap()).type,
+        AppNotificationType.productApproved,
+      );
+
+      ComparisonsManager.instance.clear();
+      const prod = Product(
+        id: 'cmp-1',
+        name: 'Fone Bluetooth',
+        store: 'Tech Feira',
+        category: 'Eletrônicos',
+        neighborhood: 'Centro',
+        distanceInKm: 1.0,
+        oldPrice: 'R\$ 199,00',
+        price: 'R\$ 149,00',
+        discount: 25,
+        city: 'Feira de Santana',
+      );
+      expect(ComparisonsManager.instance.toggle(prod), isTrue);
+      expect(ComparisonsManager.instance.isCompared(prod), isTrue);
+      expect(ComparisonsManager.instance.toggle(prod), isFalse);
+      expect(ComparisonsManager.instance.items, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'EtemSideMenu organizes sections by role and displays sponsors carousel',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(420, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      Sponsor? tappedSponsor;
+      final sponsorRepo = _FakeSponsorDataSource([
+        const Sponsor(
+          id: 'sp-1',
+          name: 'Ótica Visão',
+          title: 'Ótica Visão',
+          offerText: 'Armações selecionadas com condição especial',
+          targetType: SponsorTargetType.store,
+          storeOwnerUid: 'owner-1',
+        ),
+      ]);
+      final chatRepo = _FakeChatDataSource();
+      final commRepo = _FakeCommunicationDataSource();
+
+      // Consumidor: vê seções padrão e patrocinador, mas NÃO vê lojista/admin.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EtemSideMenu(
+              user: const AuthenticatedUser(
+                uid: 'u1',
+                email: 'cliente@etem.com',
+                displayName: 'Maria Silva',
+              ),
+              userRole: 'customer',
+              sponsorDataSource: sponsorRepo,
+              chatDataSource: chatRepo,
+              communicationDataSource: commRepo,
+              onTapSponsor: (s) => tappedSponsor = s,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Maria Silva'), findsOneWidget);
+      expect(find.text('Consumidor'), findsOneWidget);
+      expect(find.text('Início'), findsOneWidget);
+      expect(find.text('Explorar produtos'), findsOneWidget);
+      expect(find.text('Categorias'), findsOneWidget);
+      expect(find.text('Lojas próximas'), findsOneWidget);
+      expect(find.text('Temporada em Destaque'), findsOneWidget);
+      expect(find.text('Favoritos'), findsOneWidget);
+      expect(find.text('Comparações salvas'), findsOneWidget);
+      expect(find.text('Mensagens'), findsOneWidget);
+      expect(find.text('Notificações'), findsOneWidget);
+      expect(find.text('Minha conta'), findsOneWidget);
+      expect(find.text('ÁREA DO LOJISTA'), findsNothing);
+      expect(find.text('ADMINISTRAÇÃO'), findsNothing);
+      expect(find.text('Ótica Visão'), findsOneWidget);
+
+      await tester.tap(find.text('Ótica Visão'));
+      await tester.pump();
+      expect(tappedSponsor?.id, 'sp-1');
+
+      // Lojista: vê Área do Lojista, não vê Administração.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EtemSideMenu(
+              user: const AuthenticatedUser(
+                uid: 'm1',
+                email: 'loja@etem.com',
+                displayName: 'Loja Central',
+              ),
+              userRole: 'advertiser',
+              sponsorDataSource: sponsorRepo,
+              chatDataSource: chatRepo,
+              communicationDataSource: commRepo,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Participar de temporadas'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('ÁREA DO LOJISTA'), findsOneWidget);
+      expect(find.text('Participar de temporadas'), findsOneWidget);
+      expect(find.text('ADMINISTRAÇÃO'), findsNothing);
+
+      // Admin: vê Administração.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EtemSideMenu(
+              user: const AuthenticatedUser(
+                uid: 'a1',
+                email: 'admin@etem.com',
+                displayName: 'Admin eTem',
+              ),
+              userRole: 'admin',
+              sponsorDataSource: sponsorRepo,
+              chatDataSource: chatRepo,
+              communicationDataSource: commRepo,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Gestão de Temporadas'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('ADMINISTRAÇÃO'), findsOneWidget);
+      expect(find.text('Gestão de Temporadas'), findsOneWidget);
+      expect(find.text('Avaliar inscrições'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Merchant participates without self-approval and Admin approves or rejects',
+    (WidgetTester tester) async {
+      final previousCampaigns = List<Campaign>.from(
+        CampaignsStore.campaignsNotifier.value,
+      );
+      addTearDown(
+        () => CampaignsStore.campaignsNotifier.value = previousCampaigns,
+      );
+
+      CampaignsStore.campaignsNotifier.value = [
+        const Campaign(
+          id: 'season-junina',
+          title: 'São João Feira',
+          subtitle: 'Festival junino nas lojas locais',
+          description: 'Temporada com inscrições abertas',
+          tag: 'São João',
+          headline: 'Arraiá eTem',
+          actionLabel: 'Ver',
+          iconEmoji: '🔥',
+          iconData: Icons.local_fire_department_rounded,
+          accentColor: Color(0xFFD97706),
+          backgroundColor: Color(0xFFFFFBEB),
+          bannerImageUrl: '',
+          cardImageUrl: '',
+          lifecycleStatus: SeasonLifecycleStatus.registrationsOpen,
+        ),
+      ];
+
+      final storeRepo = _FakeStoreRepository()
+        ..products.add(
+          const Product(
+            id: 'prod-camisa',
+            ownerUid: 'merchant-1',
+            name: 'Camisa Xadrez',
+            store: 'Moda Local',
+            category: 'Moda',
+            neighborhood: 'Centro',
+            distanceInKm: 1.0,
+            oldPrice: 'R\$ 99,00',
+            price: 'R\$ 79,00',
+            discount: 20,
+            city: 'Feira de Santana',
+          ),
+        );
+      final submissionsRepo = _FakeSeasonSubmissionsDataSource();
+
+      // Área do lojista
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MerchantSeasonsPage(
+            ownerUid: 'merchant-1',
+            storeName: 'Moda Local',
+            storeRepository: storeRepo,
+            submissionsRepository: submissionsRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('São João Feira'), findsOneWidget);
+      expect(find.text('Aprovar'), findsNothing);
+      await tester.tap(find.text('Inscrever produtos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Camisa Xadrez'), findsOneWidget);
+      await tester.tap(find.text('Enviar'));
+      await tester.pumpAndSettle();
+
+      expect(submissionsRepo.submissions.length, 1);
+      expect(submissionsRepo.submissions.first.status, SubmissionStatus.pending);
+
+      // Área de avaliação administrativa
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminSeasonReviewPage(
+            adminUid: 'admin-1',
+            submissionsRepository: submissionsRepo,
+            storeRepository: storeRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Camisa Xadrez'), findsOneWidget);
+      expect(find.text('Aprovar'), findsOneWidget);
+      await tester.tap(find.text('Aprovar'));
+      await tester.pumpAndSettle();
+
+      expect(
+        submissionsRepo.submissions.first.status,
+        SubmissionStatus.approved,
+      );
+    },
+  );
+
+  testWidgets(
+    'ConversationsListPage and ChatRoomPage render messages and send new replies',
+    (WidgetTester tester) async {
+      final chatRepo = _FakeChatDataSource();
+      const conv = ChatConversation(
+        id: 'cust-1_merch-1',
+        participants: ['cust-1', 'merch-1'],
+        customerUid: 'cust-1',
+        customerName: 'Lucas',
+        storeOwnerUid: 'merch-1',
+        storeName: 'Casa do Tênis',
+        lastMessageText: 'Tem número 41?',
+        lastSenderUid: 'cust-1',
+        lastProductId: 'p-41',
+        lastProductName: 'Tênis Runner',
+        unreadCounts: {'cust-1': 0, 'merch-1': 1},
+      );
+      chatRepo.conversations.add(conv);
+      chatRepo.messagesByConv[conv.id] = [
+        ChatMessage(
+          id: 'm1',
+          senderUid: 'cust-1',
+          senderName: 'Lucas',
+          text: 'Tem número 41?',
+          createdAt: DateTime(2026, 6, 10, 15, 10),
+          productId: 'p-41',
+          productName: 'Tênis Runner',
+          productPrice: 'R\$ 229,90',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ConversationsListPage(
+            currentUid: 'merch-1',
+            currentUserName: 'Casa do Tênis',
+            currentUserRole: 'advertiser',
+            repository: chatRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lucas'), findsOneWidget);
+      expect(find.textContaining('Tênis Runner'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.tap(find.text('Lucas'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChatRoomPage), findsOneWidget);
+      expect(find.text('Tem número 41?'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AdminSponsorsPage modal offers live preview, agile target presets and spaced sections',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final sponsorRepo = _FakeSponsorDataSource([]);
+
+      await tester.pumpWidget(
+        MaterialApp(home: AdminSponsorsPage(repository: sponsorRepo)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Novo patrocinador'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('PRÉVIA NO MENU LATERAL'), findsOneWidget);
+      expect(
+        find.text('1. DESTINO AO CLICAR (PREENCHIMENTO RÁPIDO)'),
+        findsOneWidget,
+      );
+
+      // Seleciona Categoria e toca no atalho rápido "Mercado"
+      await tester.tap(find.text('Categoria de busca'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mercado').first);
+      await tester.pumpAndSettle();
+
+      // Rola a lista vertical do modal até os presets de etiqueta e seleciona DESTAQUE
+      final modalVerticalScrollable = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .last;
+      await tester.scrollUntilVisible(
+        find.text('DESTAQUE'),
+        250,
+        scrollable: modalVerticalScrollable,
+      );
+      await tester.ensureVisible(find.text('DESTAQUE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('DESTAQUE'));
+      await tester.pumpAndSettle();
+
+      // Salva pelo rodapé fixo do modal
+      await tester.tap(find.text('Salvar patrocinador'));
+      await tester.pumpAndSettle();
+
+      expect(sponsorRepo.saved.length, 1);
+      final created = sponsorRepo.saved.single;
+      expect(created.targetType, SponsorTargetType.category);
+      expect(created.targetValue, 'Mercado');
+      expect(created.name, 'Mercado');
+      expect(created.badge, 'DESTAQUE');
+    },
+  );
+
+  testWidgets(
+    'StoreProfilePage adapts to light/dark themes, opens Maps/Waze links, and filters 3 tabs cleanly',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final launchedUris = <Uri>[];
+      const store = StoreProfile(
+        name: 'Nike',
+        ownerUid: 'nike-owner-uid',
+        address: 'Av. Getúlio Vargas, 500',
+        neighborhood: 'Centro',
+        city: 'Feira de Santana',
+        latitude: -12.2664,
+        longitude: -38.9663,
+        distanceInKm: 0.9,
+        description:
+            'Calçados, Vestuários e Acessórios para Todos os Estilos.',
+        featuredProductIds: ['nike-1'],
+        products: [
+          Product(
+            id: 'nike-1',
+            ownerUid: 'nike-owner-uid',
+            name: 'Tênis Runner Pro',
+            store: 'Nike',
+            category: 'Calçados',
+            neighborhood: 'Centro',
+            distanceInKm: 0.9,
+            oldPrice: 'R\$ 399,90',
+            price: 'R\$ 299,90',
+            discount: 25,
+            city: 'Feira de Santana',
+          ),
+          Product(
+            id: 'nike-2',
+            ownerUid: 'nike-owner-uid',
+            name: 'Jaqueta Corta Vento',
+            store: 'Nike',
+            category: 'Moda',
+            neighborhood: 'Centro',
+            distanceInKm: 0.9,
+            oldPrice: '',
+            price: 'R\$ 249,90',
+            discount: 0,
+            city: 'Feira de Santana',
+          ),
+        ],
+      );
+
+      // Verifica tema escuro (darkTheme) e cabeçalho + Aba 1 Destaques
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: StoreProfilePage(
+            store: store,
+            urlLauncher: (uri) async {
+              launchedUris.add(uri);
+              return true;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.backgroundColor, const Color(0xFF051F20));
+
+      final visualFinder = find.byType(StoreCardVisual);
+      expect(visualFinder, findsOneWidget);
+      final visualSize = tester.getSize(visualFinder);
+      expect(visualSize.height, closeTo(108.0, 2.0));
+      expect(visualSize.width, greaterThan(300.0));
+
+      expect(find.text('Nike'), findsOneWidget);
+      expect(find.text('Destaques'), findsOneWidget);
+      expect(find.text('Categorias'), findsOneWidget);
+      expect(find.text('Sobre a Loja'), findsOneWidget);
+      expect(find.text('Produtos em destaque'), findsOneWidget);
+      // Na Aba 1, apenas o item destacado aparece visível inicialmente antes de ir para Categorias
+      expect(find.text('Ver todos os produtos (2)'), findsOneWidget);
+      expect(find.text('Conversar'), findsOneWidget);
+      expect(find.text('Seguir'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Clicar na localização abre opções de Google Maps e Waze sem API paga
+      await tester.tap(find.textContaining('Av. Getúlio Vargas, 500'));
+      await tester.pumpAndSettle();
+      expect(find.text('Abrir no Google Maps'), findsOneWidget);
+      expect(find.text('Abrir no Waze'), findsOneWidget);
+
+      await tester.tap(find.text('Abrir no Google Maps'));
+      await tester.pumpAndSettle();
+      expect(launchedUris.last.toString(), contains('google.com/maps/search/'));
+      expect(launchedUris.last.toString(), contains('-12.2664,-38.9663'));
+
+      // Abre novamente para testar Waze
+      await tester.tap(find.textContaining('Av. Getúlio Vargas, 500'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abrir no Waze'));
+      await tester.pumpAndSettle();
+      expect(launchedUris.last.toString(), contains('waze.com/ul?ll=-12.2664,-38.9663'));
+
+      // Navega para Aba 2 Categorias e filtra por categoria + busca dinâmica
+      await tester.ensureVisible(find.text('Categorias'));
+      await tester.tap(find.text('Categorias'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pesquisar categoria ou produto...'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Moda').first);
+      await tester.tap(find.text('Moda').first);
+      await tester.pumpAndSettle();
+      expect(find.text('1 produto encontrado'), findsOneWidget);
+      expect(find.text('Jaqueta Corta Vento'), findsOneWidget);
+      expect(find.text('Tênis Runner Pro'), findsNothing);
+
+      // Navega para Aba 3 Sobre a Loja (informações e avaliações)
+      await tester.ensureVisible(find.text('Sobre a Loja'));
+      await tester.tap(find.text('Sobre a Loja'));
+      await tester.pumpAndSettle();
+      expect(find.text('Endereço da loja'), findsOneWidget);
+      expect(find.text('Avaliações de clientes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _FakeSponsorDataSource implements SponsorDataSource {
+  _FakeSponsorDataSource(this.items);
+
+  final List<Sponsor> items;
+  final List<Sponsor> saved = [];
+
+  @override
+  Stream<List<Sponsor>> watchSponsors({bool activeOnly = false}) =>
+      Stream.value(items);
+
+  @override
+  Future<void> saveSponsor(Sponsor sponsor) async {
+    saved.add(sponsor);
+  }
+
+  @override
+  Future<void> toggleSponsorActive(String sponsorId, bool isActive) async {}
+
+  @override
+  Future<void> deleteSponsor(String sponsorId) async {}
+}
+
+class _FakeChatDataSource implements ChatDataSource {
+  final List<ChatConversation> conversations = [];
+  final Map<String, List<ChatMessage>> messagesByConv = {};
+
+  @override
+  Stream<List<ChatConversation>> watchUserConversations(String uid) =>
+      Stream.value(
+        conversations.where((c) => c.participants.contains(uid)).toList(),
+      );
+
+  @override
+  Stream<int> watchUnreadMessagesCount(String uid) => Stream.value(
+    conversations.fold<int>(0, (acc, c) => acc + c.unreadCountFor(uid)),
+  );
+
+  @override
+  Stream<List<ChatMessage>> watchMessages(String conversationId) =>
+      Stream.value(messagesByConv[conversationId] ?? const []);
+
+  @override
+  Future<ChatConversation> getOrCreateConversation({
+    required String customerUid,
+    required String customerName,
+    required String storeOwnerUid,
+    required String storeName,
+    String storeLogoUrl = '',
+    Product? initialProduct,
+  }) async {
+    return conversations.firstWhere(
+      (c) =>
+          c.id == ChatConversation.buildConversationId(customerUid, storeOwnerUid),
+      orElse: () {
+        final created = ChatConversation(
+          id: ChatConversation.buildConversationId(customerUid, storeOwnerUid),
+          participants: [customerUid, storeOwnerUid],
+          customerUid: customerUid,
+          customerName: customerName,
+          storeOwnerUid: storeOwnerUid,
+          storeName: storeName,
+          storeLogoUrl: storeLogoUrl,
+        );
+        conversations.add(created);
+        return created;
+      },
+    );
+  }
+
+  @override
+  Future<void> sendMessage({
+    required ChatConversation conversation,
+    required String senderUid,
+    required String senderName,
+    required String text,
+    Product? product,
+  }) async {
+    final list = messagesByConv.putIfAbsent(conversation.id, () => []);
+    list.add(
+      ChatMessage(
+        id: 'm-${list.length + 1}',
+        senderUid: senderUid,
+        senderName: senderName,
+        text: text,
+        createdAt: DateTime.now(),
+        productId: product?.id ?? '',
+        productName: product?.name ?? '',
+      ),
+    );
+  }
+
+  @override
+  Future<void> markConversationRead({
+    required String conversationId,
+    required String uid,
+  }) async {}
+}
+
+class _FakeCommunicationDataSource implements CommunicationDataSource {
+  @override
+  Stream<List<AppNotification>> watchUserNotifications(String recipientUid) =>
+      Stream.value(const []);
+
+  @override
+  Stream<int> watchUnreadNotificationsCount(String recipientUid) =>
+      Stream.value(0);
+
+  @override
+  Future<void> markNotificationRead(String notificationId) async {}
+
+  @override
+  Future<void> markAllNotificationsRead(String recipientUid) async {}
+
+  @override
+  Stream<List<AdminAnnouncement>> watchAnnouncements({
+    required String userRole,
+    String? userUid,
+  }) => Stream.value(const []);
+
+  @override
+  Future<void> publishAnnouncement(AdminAnnouncement announcement) async {}
+
+  @override
+  Future<void> createNotification(AppNotification notification) async {}
+}
+
+class _FakeSeasonSubmissionsDataSource implements SeasonSubmissionsDataSource {
+  final List<SeasonSubmission> submissions = [];
+  final _ctrl = StreamController<List<SeasonSubmission>>.broadcast();
+
+  void _emit() => _ctrl.add(List.unmodifiable(submissions));
+
+  @override
+  Stream<List<SeasonSubmission>> watchMerchantSubmissions(String ownerUid) async* {
+    yield submissions.where((s) => s.storeOwnerUid == ownerUid).toList();
+    yield* _ctrl.stream.map(
+      (all) => all.where((s) => s.storeOwnerUid == ownerUid).toList(),
+    );
+  }
+
+  @override
+  Stream<List<SeasonSubmission>> watchAllSubmissions({String? seasonId}) async* {
+    yield submissions
+        .where((s) => seasonId == null || s.seasonId == seasonId)
+        .toList();
+    yield* _ctrl.stream.map(
+      (all) =>
+          all.where((s) => seasonId == null || s.seasonId == seasonId).toList(),
+    );
+  }
+
+  @override
+  Future<void> submitProduct({
+    required Campaign season,
+    required Product product,
+  }) async {
+    submissions.add(
+      SeasonSubmission(
+        id: SeasonSubmission.buildId(season.id, product.id),
+        seasonId: season.id,
+        seasonTitle: season.title,
+        productId: product.id,
+        storeOwnerUid: product.ownerUid,
+        storeName: product.store,
+        productName: product.name,
+        productCategory: product.category,
+        productPrice: product.price,
+        productImageUrl: product.imageUrl,
+        submittedAt: DateTime.now(),
+      ),
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> resubmitProduct({
+    required SeasonSubmission submission,
+    Product? refreshedProduct,
+  }) async {
+    final idx = submissions.indexWhere((s) => s.id == submission.id);
+    if (idx != -1) {
+      submissions[idx] = submission.copyWith(status: SubmissionStatus.pending);
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> approveSubmission({
+    required SeasonSubmission submission,
+    required String adminUid,
+  }) async {
+    final idx = submissions.indexWhere((s) => s.id == submission.id);
+    if (idx != -1) {
+      submissions[idx] = submission.copyWith(
+        status: SubmissionStatus.approved,
+        reviewedByUid: adminUid,
+      );
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> rejectSubmission({
+    required SeasonSubmission submission,
+    required String adminUid,
+    required String reason,
+  }) async {
+    final idx = submissions.indexWhere((s) => s.id == submission.id);
+    if (idx != -1) {
+      submissions[idx] = submission.copyWith(
+        status: SubmissionStatus.rejected,
+        rejectionReason: reason,
+        reviewedByUid: adminUid,
+      );
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> requestChanges({
+    required SeasonSubmission submission,
+    required String adminUid,
+    required String note,
+  }) async {
+    final idx = submissions.indexWhere((s) => s.id == submission.id);
+    if (idx != -1) {
+      submissions[idx] = submission.copyWith(
+        status: SubmissionStatus.changesRequested,
+        reviewNote: note,
+        reviewedByUid: adminUid,
+      );
+      _emit();
+    }
+  }
+
+  @override
+  Future<void> addProductManuallyByAdmin({
+    required Campaign season,
+    required Product product,
+    required String adminUid,
+  }) async {}
+
+  @override
+  Future<void> removeProductFromSeason({
+    required SeasonSubmission submission,
+  }) async {
+    submissions.removeWhere((s) => s.id == submission.id);
+    _emit();
+  }
 }
 
 class _FakeCepHttpClient extends http.BaseClient {

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../campaigns/presentation/pages/merchant_seasons_page.dart';
+import '../../../chat/presentation/pages/conversations_list_page.dart';
 import '../../../media/data/repositories/media_asset_repository.dart';
 import '../../../media/domain/entities/media_asset.dart';
 import '../../../media/presentation/widgets/media_gallery_dialog.dart';
@@ -1014,6 +1016,44 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
         title: const Text('Personalizar minha loja'),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: 'Participar de Temporadas',
+            icon: const Icon(
+              Icons.calendar_month_outlined,
+              color: AppColors.primaryGreen,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MerchantSeasonsPage(
+                    ownerUid: widget.ownerUid,
+                    storeName: widget.accountName,
+                    storeRepository: _repository,
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Mensagens dos Clientes',
+            icon: const Icon(
+              Icons.chat_bubble_outline_rounded,
+              color: AppColors.darkTeal,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ConversationsListPage(
+                    currentUid: widget.ownerUid,
+                    currentUserName: widget.accountName,
+                    currentUserRole: 'advertiser',
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: FutureBuilder<StoreAccountProfile?>(
         future: _profileFuture,

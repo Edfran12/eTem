@@ -1,6 +1,11 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../chat/data/repositories/chat_repository.dart';
+import '../../../chat/presentation/pages/chat_room_page.dart';
+import '../../../comparisons/data/comparisons_manager.dart';
 import '../../../favorites/data/favorites_manager.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
@@ -22,6 +27,23 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   bool _hasExpressedInterest = false;
 
   bool get _isFavorite => FavoritesManager.instance.isFavorite(widget.product);
+  bool get _isCompared => ComparisonsManager.instance.isCompared(widget.product);
+
+  void _toggleComparison() {
+    final added = ComparisonsManager.instance.toggle(widget.product);
+    setState(() {});
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added
+              ? 'Adicionado às comparações salvas!'
+              : 'Removido das comparações salvas.',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   void _toggleFavorite() {
     final isAdded = FavoritesManager.instance.toggle(widget.product);
@@ -129,15 +151,69 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
-              onPressed: () {
+              onPressed: () async {
+                final product = widget.product;
+                final initialText =
+                    'Olá, ${product.store}! Vi o anúncio de "${product.name}" no eTem! por ${product.price}. Vocês ainda têm disponibilidade para retirada?';
+
+                if (Firebase.apps.isNotEmpty &&
+                    product.ownerUid.trim().isNotEmpty) {
+                  final currentUser = FirebaseAuth.instance.currentUser;
+                  if (currentUser != null &&
+                      currentUser.uid != product.ownerUid.trim()) {
+                    try {
+                      final repo = ChatRepository();
+                      final conv = await repo.getOrCreateConversation(
+                        customerUid: currentUser.uid,
+                        customerName: currentUser.displayName ?? 'Cliente eTem',
+                        storeOwnerUid: product.ownerUid.trim(),
+                        storeName: product.store,
+                        storeLogoUrl: product.storeLogoUrl,
+                        initialProduct: product,
+                      );
+                      await repo.sendMessage(
+                        conversation: conv,
+                        senderUid: currentUser.uid,
+                        senderName: currentUser.displayName ?? 'Cliente eTem',
+                        text: initialText,
+                        product: product,
+                      );
+                      if (bottomSheetContext.mounted) {
+                        Navigator.of(bottomSheetContext).pop();
+                      }
+                      if (mounted) {
+                        setState(() => _hasExpressedInterest = true);
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ChatRoomPage(
+                              conversation: conv,
+                              currentUid: currentUser.uid,
+                              currentUserName:
+                                  currentUser.displayName ?? 'Cliente eTem',
+                              repository: repo,
+                            ),
+                          ),
+                        );
+                      }
+                      return;
+                    } catch (_) {
+                      // Mantém feedback gracioso se offline/sem permissão.
+                    }
+                  }
+                }
+
                 setState(() => _hasExpressedInterest = true);
-                Navigator.of(bottomSheetContext).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Mensagem enviada para a loja!'),
-                    backgroundColor: Color(0xFF138B69),
-                  ),
-                );
+                if (bottomSheetContext.mounted) {
+                  Navigator.of(bottomSheetContext).pop();
+                }
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Mensagem enviada para a loja!'),
+                      backgroundColor: Color(0xFF138B69),
+                    ),
+                  );
+                }
               },
               icon: const Icon(Icons.send_rounded, size: 18),
               label: const Text('Enviar mensagem'),
@@ -662,7 +738,24 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Comparar',
+              onPressed: _toggleComparison,
+              icon: Icon(
+                Icons.compare_arrows_rounded,
+                color: _isCompared ? AppColors.primaryGreen : AppColors.darkTeal,
+              ),
+              style: IconButton.styleFrom(
+                backgroundColor: _isCompared
+                    ? const Color(0xFFE6F7F0)
+                    : AppColors.slateLight,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: FilledButton.icon(
                 onPressed: _showInterestModal,

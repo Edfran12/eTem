@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 /// Define como a foto da temporada é apresentada na vitrine.
@@ -18,6 +19,33 @@ enum CampaignImageLayout {
 }
 
 enum CampaignStatus { active, upcoming, ended }
+
+/// Ciclo de vida completo da temporada gerenciada pelo administrador.
+enum SeasonLifecycleStatus {
+  planned('planned', 'Planejada'),
+  registrationsOpen('registrations_open', 'Inscrições abertas'),
+  underReview('under_review', 'Em avaliação'),
+  scheduled('scheduled', 'Programada'),
+  published('published', 'Publicada'),
+  ended('ended', 'Encerrada'),
+  canceled('canceled', 'Cancelada');
+
+  const SeasonLifecycleStatus(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static SeasonLifecycleStatus? tryFromValue(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    for (final item in SeasonLifecycleStatus.values) {
+      if (item.value == raw.trim()) return item;
+    }
+    return null;
+  }
+
+  static SeasonLifecycleStatus fromValue(String? raw) =>
+      tryFromValue(raw) ?? SeasonLifecycleStatus.planned;
+}
 
 /// Representa uma campanha ou temporada comercial no eTem.
 class Campaign {
@@ -44,10 +72,17 @@ class Campaign {
     this.cardImageLayout = CampaignImageLayout.split,
     this.participantProductIds = const [],
     this.featuredProductIds = const [],
+    this.approvedProductIds = const [],
+    this.approvedStoreUids = const [],
     this.relatedCategories = const [],
     this.participantStoreNames = const [],
+    this.rules = '',
+    this.registrationStartDate,
+    this.registrationEndDate,
+    this.launchDate,
     this.startDate,
     this.endDate,
+    this.lifecycleStatus,
     this.isActive = true,
     this.displayOrder = 0,
   });
@@ -68,49 +103,130 @@ class Campaign {
   final bool useBannerImage;
   final String bannerImageUrl;
   final String cardImageUrl;
-
-  /// Base64-encoded bytes para o banner principal (device photo picker).
   final String? bannerImageData;
-
-  /// Base64-encoded bytes para a foto do card da home (device photo picker).
   final String? cardImageData;
-
-  /// Layout da foto do banner principal na vitrine.
   final CampaignImageLayout bannerImageLayout;
-
-  /// Layout da foto do card da tela inicial.
   final CampaignImageLayout cardImageLayout;
   final List<String> participantProductIds;
   final List<String> featuredProductIds;
+  final List<String> approvedProductIds;
+  final List<String> approvedStoreUids;
   final List<String> relatedCategories;
   final List<String> participantStoreNames;
+  final String rules;
+  final DateTime? registrationStartDate;
+  final DateTime? registrationEndDate;
+  final DateTime? launchDate;
   final DateTime? startDate;
   final DateTime? endDate;
+  final SeasonLifecycleStatus? lifecycleStatus;
   final bool isActive;
   final int displayOrder;
 
-  /// Bytes do banner decodificados (null se não houver dados locais).
   List<int>? get bannerImageBytes =>
       bannerImageData != null ? base64Decode(bannerImageData!) : null;
 
-  /// Bytes do card decodificados (null se não houver dados locais).
   List<int>? get cardImageBytes =>
       cardImageData != null ? base64Decode(cardImageData!) : null;
 
-  CampaignStatus get status {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final start = startDate == null
-        ? null
-        : DateTime(startDate!.year, startDate!.month, startDate!.day);
-    final end = endDate == null
-        ? null
-        : DateTime(endDate!.year, endDate!.month, endDate!.day);
+  DateTime? get effectiveLaunchDate => launchDate ?? startDate;
 
-    if (end != null && today.isAfter(end)) return CampaignStatus.ended;
-    if (start != null && today.isBefore(start)) return CampaignStatus.upcoming;
-    if (!isActive) return CampaignStatus.ended;
-    return CampaignStatus.active;
+  static DateTime _dayOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  /// Resolve o status efetivo considerando estado administrativo e datas oficiais.
+  SeasonLifecycleStatus effectiveLifecycleStatus([DateTime? now]) {
+    final today = _dayOnly(now ?? DateTime.now());
+    final explicit = lifecycleStatus;
+    final launch = effectiveLaunchDate != null
+        ? _dayOnly(effectiveLaunchDate!)
+        : null;
+    final end = endDate != null ? _dayOnly(endDate!) : null;
+    final regStart = registrationStartDate != null
+        ? _dayOnly(registrationStartDate!)
+        : null;
+    final regEnd = registrationEndDate != null
+        ? _dayOnly(registrationEndDate!)
+        : null;
+
+    if (explicit != null) {
+      switch (explicit) {
+        case SeasonLifecycleStatus.canceled:
+          return SeasonLifecycleStatus.canceled;
+        case SeasonLifecycleStatus.ended:
+          return SeasonLifecycleStatus.ended;
+        case SeasonLifecycleStatus.planned:
+          if (regStart != null &&
+              !today.isBefore(regStart) &&
+              (regEnd == null || !today.isAfter(regEnd))) {
+            return SeasonLifecycleStatus.registrationsOpen;
+          }
+          return SeasonLifecycleStatus.planned;
+        case SeasonLifecycleStatus.registrationsOpen:
+          if (end != null && today.isAfter(end)) {
+            return SeasonLifecycleStatus.ended;
+          }
+          if (regEnd != null && today.isAfter(regEnd)) {
+            return SeasonLifecycleStatus.underReview;
+          }
+          return SeasonLifecycleStatus.registrationsOpen;
+        case SeasonLifecycleStatus.underReview:
+          if (end != null && today.isAfter(end)) {
+            return SeasonLifecycleStatus.ended;
+          }
+          return SeasonLifecycleStatus.underReview;
+        case SeasonLifecycleStatus.scheduled:
+          if (end != null && today.isAfter(end)) {
+            return SeasonLifecycleStatus.ended;
+          }
+          if (launch != null && !today.isBefore(launch)) {
+            return isActive
+                ? SeasonLifecycleStatus.published
+                : SeasonLifecycleStatus.ended;
+          }
+          return SeasonLifecycleStatus.scheduled;
+        case SeasonLifecycleStatus.published:
+          if (end != null && today.isAfter(end)) {
+            return SeasonLifecycleStatus.ended;
+          }
+          if (!isActive) return SeasonLifecycleStatus.ended;
+          if (launch != null && today.isBefore(launch)) {
+            return SeasonLifecycleStatus.scheduled;
+          }
+          return SeasonLifecycleStatus.published;
+      }
+    }
+
+    // Fallback seguro para documentos legados sem `lifecycleStatus`.
+    if (end != null && today.isAfter(end)) {
+      return SeasonLifecycleStatus.ended;
+    }
+    if (!isActive) return SeasonLifecycleStatus.ended;
+    if (launch != null && today.isBefore(launch)) {
+      return SeasonLifecycleStatus.scheduled;
+    }
+    return SeasonLifecycleStatus.published;
+  }
+
+  /// Indica se lojistas podem enviar produtos para análise nesta temporada.
+  bool isOpenForRegistrations([DateTime? now]) {
+    final current = effectiveLifecycleStatus(now);
+    if (current == SeasonLifecycleStatus.registrationsOpen) return true;
+    return false;
+  }
+
+  /// Respeita a data oficial de lançamento público: nunca expõe campanhas
+  /// ainda programadas, em avaliação ou canceladas/planejadas.
+  bool isPubliclyVisible([DateTime? now]) =>
+      effectiveLifecycleStatus(now) == SeasonLifecycleStatus.published;
+
+  CampaignStatus get status {
+    final lifecycle = effectiveLifecycleStatus();
+    return switch (lifecycle) {
+      SeasonLifecycleStatus.published => CampaignStatus.active,
+      SeasonLifecycleStatus.ended ||
+      SeasonLifecycleStatus.canceled => CampaignStatus.ended,
+      _ => CampaignStatus.upcoming,
+    };
   }
 
   bool get isCurrentlyValid => status == CampaignStatus.active;
@@ -138,10 +254,17 @@ class Campaign {
     CampaignImageLayout? cardImageLayout,
     List<String>? participantProductIds,
     List<String>? featuredProductIds,
+    List<String>? approvedProductIds,
+    List<String>? approvedStoreUids,
     List<String>? relatedCategories,
     List<String>? participantStoreNames,
+    String? rules,
+    DateTime? registrationStartDate,
+    DateTime? registrationEndDate,
+    DateTime? launchDate,
     DateTime? startDate,
     DateTime? endDate,
+    SeasonLifecycleStatus? lifecycleStatus,
     bool? isActive,
     int? displayOrder,
   }) {
@@ -169,14 +292,29 @@ class Campaign {
       participantProductIds:
           participantProductIds ?? this.participantProductIds,
       featuredProductIds: featuredProductIds ?? this.featuredProductIds,
+      approvedProductIds: approvedProductIds ?? this.approvedProductIds,
+      approvedStoreUids: approvedStoreUids ?? this.approvedStoreUids,
       relatedCategories: relatedCategories ?? this.relatedCategories,
       participantStoreNames:
           participantStoreNames ?? this.participantStoreNames,
+      rules: rules ?? this.rules,
+      registrationStartDate:
+          registrationStartDate ?? this.registrationStartDate,
+      registrationEndDate: registrationEndDate ?? this.registrationEndDate,
+      launchDate: launchDate ?? this.launchDate,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
+      lifecycleStatus: lifecycleStatus ?? this.lifecycleStatus,
       isActive: isActive ?? this.isActive,
       displayOrder: displayOrder ?? this.displayOrder,
     );
+  }
+
+  static DateTime? _parseDate(Object? value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value.toDate();
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 
   Map<String, dynamic> toMap() {
@@ -202,10 +340,17 @@ class Campaign {
       'cardImageLayout': cardImageLayout.name,
       'participantProductIds': participantProductIds,
       'featuredProductIds': featuredProductIds,
+      'approvedProductIds': approvedProductIds,
+      'approvedStoreUids': approvedStoreUids,
       'relatedCategories': relatedCategories,
       'participantStoreNames': participantStoreNames,
+      'rules': rules,
+      'registrationStartDate': registrationStartDate?.toIso8601String(),
+      'registrationEndDate': registrationEndDate?.toIso8601String(),
+      'launchDate': launchDate?.toIso8601String(),
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
+      if (lifecycleStatus != null) 'lifecycleStatus': lifecycleStatus!.value,
       'isActive': isActive,
       'displayOrder': displayOrder,
     };
@@ -213,6 +358,7 @@ class Campaign {
 
   factory Campaign.fromMap(Map<String, dynamic> map) {
     final emoji = map['iconEmoji'] as String? ?? '⭐';
+    final launch = _parseDate(map['launchDate']) ?? _parseDate(map['startDate']);
     return Campaign(
       id: map['id'] as String? ?? '',
       title: map['title'] as String? ?? '',
@@ -244,18 +390,27 @@ class Campaign {
       featuredProductIds: List<String>.from(
         map['featuredProductIds'] as List? ?? const [],
       ),
+      approvedProductIds: List<String>.from(
+        map['approvedProductIds'] as List? ?? const [],
+      ),
+      approvedStoreUids: List<String>.from(
+        map['approvedStoreUids'] as List? ?? const [],
+      ),
       relatedCategories: List<String>.from(
         map['relatedCategories'] as List? ?? const [],
       ),
       participantStoreNames: List<String>.from(
         map['participantStoreNames'] as List? ?? const [],
       ),
-      startDate: map['startDate'] != null
-          ? DateTime.tryParse(map['startDate'] as String)
-          : null,
-      endDate: map['endDate'] != null
-          ? DateTime.tryParse(map['endDate'] as String)
-          : null,
+      rules: map['rules'] as String? ?? '',
+      registrationStartDate: _parseDate(map['registrationStartDate']),
+      registrationEndDate: _parseDate(map['registrationEndDate']),
+      launchDate: launch,
+      startDate: _parseDate(map['startDate']) ?? launch,
+      endDate: _parseDate(map['endDate']),
+      lifecycleStatus: SeasonLifecycleStatus.tryFromValue(
+        map['lifecycleStatus'] as String?,
+      ),
       isActive: map['isActive'] as bool? ?? true,
       displayOrder: map['displayOrder'] as int? ?? 0,
     );

@@ -31,14 +31,18 @@ class _SeasonalCampaignEditorPageState
   late final TextEditingController _headlineController;
   late final TextEditingController _actionLabelController;
   late final TextEditingController _newCategoryController;
+  late final TextEditingController _rulesController;
 
   late String _selectedEmoji;
   late Color _selectedColor;
   late bool _useBannerImage;
   late bool _isActive;
+  late SeasonLifecycleStatus _lifecycleStatus;
   late List<String> _selectedCategories;
   late CampaignImageLayout _bannerImageLayout;
   late CampaignImageLayout _cardImageLayout;
+  DateTime? _registrationStartDate;
+  DateTime? _registrationEndDate;
   DateTime? _startDate;
   DateTime? _endDate;
 
@@ -119,6 +123,7 @@ class _SeasonalCampaignEditorPageState
       text: c?.actionLabel ?? 'Explorar campanha',
     );
     _newCategoryController = TextEditingController();
+    _rulesController = TextEditingController(text: c?.rules ?? '');
 
     // Atualiza a prévia em tempo real conforme os textos são editados.
     _titleController.addListener(_onFormChanged);
@@ -132,12 +137,15 @@ class _SeasonalCampaignEditorPageState
     _selectedColor = c?.accentColor ?? const Color(0xFF00A86B);
     _useBannerImage = c?.useBannerImage ?? true;
     _isActive = c?.isActive ?? true;
+    _lifecycleStatus = c?.effectiveLifecycleStatus() ?? SeasonLifecycleStatus.planned;
     _selectedCategories = List<String>.from(
       c?.relatedCategories ?? ['Moda Praia', 'Lazer & Praia'],
     );
     _bannerImageLayout = c?.bannerImageLayout ?? CampaignImageLayout.full;
     _cardImageLayout = c?.cardImageLayout ?? CampaignImageLayout.full;
-    _startDate = c?.startDate;
+    _registrationStartDate = c?.registrationStartDate;
+    _registrationEndDate = c?.registrationEndDate;
+    _startDate = c?.effectiveLaunchDate;
     _endDate = c?.endDate;
 
     // Inicializar bytes das imagens persistidas anteriormente
@@ -163,43 +171,49 @@ class _SeasonalCampaignEditorPageState
     if (mounted) setState(() {});
   }
 
-  Future<void> _pickCampaignDate({required bool isStartDate}) async {
-    final firstDate = isStartDate
-        ? DateTime(2020)
-        : _startDate ?? DateTime(2020);
+  Future<void> _pickAnyDate({
+    required String helpText,
+    required DateTime? current,
+    DateTime? minDate,
+    required ValueChanged<DateTime> onSelected,
+  }) async {
+    final firstDate = minDate ?? DateTime(2020);
     final lastDate = DateTime(2100);
-    var initialDate = isStartDate
-        ? _startDate ?? DateTime.now()
-        : _endDate ?? _startDate ?? DateTime.now();
+    var initialDate = current ?? minDate ?? DateTime.now();
     if (initialDate.isBefore(firstDate)) initialDate = firstDate;
     if (initialDate.isAfter(lastDate)) initialDate = lastDate;
 
-    final pickedDate = await showDatePicker(
+    final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
       firstDate: firstDate,
       lastDate: lastDate,
-      helpText: isStartDate ? 'Início da campanha' : 'Fim da campanha',
+      helpText: helpText,
       cancelText: 'Cancelar',
       confirmText: 'Selecionar',
     );
-    if (pickedDate == null || !mounted) return;
+    if (picked == null || !mounted) return;
+    setState(
+      () => onSelected(DateTime(picked.year, picked.month, picked.day)),
+    );
+  }
 
-    setState(() {
-      final normalizedDate = DateTime(
-        pickedDate.year,
-        pickedDate.month,
-        pickedDate.day,
-      );
-      if (isStartDate) {
-        _startDate = normalizedDate;
-        if (_endDate != null && _endDate!.isBefore(normalizedDate)) {
-          _endDate = null;
+  Future<void> _pickCampaignDate({required bool isStartDate}) async {
+    await _pickAnyDate(
+      helpText: isStartDate ? 'Lançamento público' : 'Encerramento da campanha',
+      current: isStartDate ? _startDate : _endDate,
+      minDate: isStartDate ? DateTime(2020) : _startDate,
+      onSelected: (normalizedDate) {
+        if (isStartDate) {
+          _startDate = normalizedDate;
+          if (_endDate != null && _endDate!.isBefore(normalizedDate)) {
+            _endDate = null;
+          }
+        } else {
+          _endDate = normalizedDate;
         }
-      } else {
-        _endDate = normalizedDate;
-      }
-    });
+      },
+    );
   }
 
   String _formatEditorDate(DateTime date) =>
@@ -287,6 +301,7 @@ class _SeasonalCampaignEditorPageState
     _headlineController.dispose();
     _actionLabelController.dispose();
     _newCategoryController.dispose();
+    _rulesController.dispose();
     super.dispose();
   }
 
@@ -413,9 +428,21 @@ class _SeasonalCampaignEditorPageState
       bannerImageLayout: _bannerImageLayout,
       cardImageLayout: _cardImageLayout,
       relatedCategories: _selectedCategories,
+      participantProductIds: widget.initialCampaign?.participantProductIds ?? const [],
+      featuredProductIds: widget.initialCampaign?.featuredProductIds ?? const [],
+      approvedProductIds: widget.initialCampaign?.approvedProductIds ?? const [],
+      approvedStoreUids: widget.initialCampaign?.approvedStoreUids ?? const [],
+      participantStoreNames: widget.initialCampaign?.participantStoreNames ?? const [],
+      rules: _rulesController.text.trim(),
+      registrationStartDate: _registrationStartDate,
+      registrationEndDate: _registrationEndDate,
+      launchDate: _startDate,
       startDate: _startDate,
       endDate: _endDate,
-      isActive: _isActive,
+      lifecycleStatus: _lifecycleStatus,
+      isActive: _lifecycleStatus == SeasonLifecycleStatus.published ||
+          _lifecycleStatus == SeasonLifecycleStatus.scheduled ||
+          _isActive,
       displayOrder: widget.initialCampaign?.displayOrder ?? 0,
     );
 
@@ -510,9 +537,21 @@ class _SeasonalCampaignEditorPageState
       bannerImageLayout: _bannerImageLayout,
       cardImageLayout: _cardImageLayout,
       relatedCategories: _selectedCategories,
+      participantProductIds: widget.initialCampaign?.participantProductIds ?? const [],
+      featuredProductIds: widget.initialCampaign?.featuredProductIds ?? const [],
+      approvedProductIds: widget.initialCampaign?.approvedProductIds ?? const [],
+      approvedStoreUids: widget.initialCampaign?.approvedStoreUids ?? const [],
+      participantStoreNames: widget.initialCampaign?.participantStoreNames ?? const [],
+      rules: _rulesController.text.trim(),
+      registrationStartDate: _registrationStartDate,
+      registrationEndDate: _registrationEndDate,
+      launchDate: _startDate,
       startDate: _startDate,
       endDate: _endDate,
-      isActive: _isActive,
+      lifecycleStatus: _lifecycleStatus,
+      isActive: _lifecycleStatus == SeasonLifecycleStatus.published ||
+          _lifecycleStatus == SeasonLifecycleStatus.scheduled ||
+          _isActive,
       displayOrder: widget.initialCampaign?.displayOrder ?? 0,
     );
   }
@@ -626,23 +665,65 @@ class _SeasonalCampaignEditorPageState
             const SizedBox(height: 20),
 
             _buildSectionCard(
-              title: 'Período da campanha',
+              title: 'Ciclo de vida e cronograma',
               icon: Icons.date_range_rounded,
               children: [
-                const Text(
-                  'Defina as datas para identificar campanhas futuras e encerradas.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                DropdownButtonFormField<SeasonLifecycleStatus>(
+                  isExpanded: true,
+                  initialValue: _lifecycleStatus,
+                  decoration: _inputDecoration(
+                    label: 'Status da temporada',
+                    hint: '',
+                  ),
+                  items: SeasonLifecycleStatus.values
+                      .map(
+                        (st) =>
+                            DropdownMenuItem(value: st, child: Text(st.label)),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    if (val == null) return;
+                    setState(() {
+                      _lifecycleStatus = val;
+                      _isActive =
+                          val == SeasonLifecycleStatus.published ||
+                          val == SeasonLifecycleStatus.scheduled;
+                    });
+                  },
                 ),
                 const SizedBox(height: 12),
                 _buildCampaignDateField(
-                  label: 'Data de início',
+                  label: 'Abertura das inscrições (lojistas)',
+                  date: _registrationStartDate,
+                  onTap: () => _pickAnyDate(
+                    helpText: 'Abertura das inscrições',
+                    current: _registrationStartDate,
+                    onSelected: (d) => _registrationStartDate = d,
+                  ),
+                  onClear: () => setState(() => _registrationStartDate = null),
+                ),
+                const SizedBox(height: 8),
+                _buildCampaignDateField(
+                  label: 'Encerramento das inscrições',
+                  date: _registrationEndDate,
+                  onTap: () => _pickAnyDate(
+                    helpText: 'Fim das inscrições',
+                    current: _registrationEndDate,
+                    minDate: _registrationStartDate,
+                    onSelected: (d) => _registrationEndDate = d,
+                  ),
+                  onClear: () => setState(() => _registrationEndDate = null),
+                ),
+                const SizedBox(height: 8),
+                _buildCampaignDateField(
+                  label: 'Data de lançamento público',
                   date: _startDate,
                   onTap: () => _pickCampaignDate(isStartDate: true),
                   onClear: () => setState(() => _startDate = null),
                 ),
                 const SizedBox(height: 8),
                 _buildCampaignDateField(
-                  label: 'Data de encerramento',
+                  label: 'Data de encerramento da temporada',
                   date: _endDate,
                   onTap: () => _pickCampaignDate(isStartDate: false),
                   onClear: () => setState(() => _endDate = null),
@@ -693,6 +774,15 @@ class _SeasonalCampaignEditorPageState
                   decoration: _inputDecoration(
                     label: 'Descrição da Temporada',
                     hint: 'Ex: Moda praia, ventiladores, protetores e lazer.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _rulesController,
+                  maxLines: 3,
+                  decoration: _inputDecoration(
+                    label: 'Regras e orientações aos lojistas',
+                    hint: 'Ex: Produtos devem ter estoque local e foto real.',
                   ),
                 ),
               ],

@@ -2,8 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/data/auth_gateway.dart';
+import '../../../campaigns/presentation/pages/admin_season_review_page.dart';
+import '../../../campaigns/presentation/pages/merchant_seasons_page.dart';
 import '../../../campaigns/presentation/pages/seasonal_campaigns_management_page.dart';
+import '../../../chat/presentation/pages/conversations_list_page.dart';
+import '../../../communication/presentation/pages/admin_announcements_page.dart';
+import '../../../communication/presentation/pages/notifications_center_page.dart';
+import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
 import 'admin_carousel_settings_page.dart';
+import 'admin_users_stores_page.dart';
 import 'store_management_page.dart';
 import 'storefront_preview_page.dart';
 
@@ -117,8 +124,18 @@ class ProfilePage extends StatelessWidget {
               _ProfileTile(
                 icon: Icons.chat_bubble_outline_rounded,
                 label: 'Contatos e conversas',
-                subtitle: 'Histórico com lojas locais',
-                onTap: () => _showComingSoon(context, 'Conversas com lojas'),
+                subtitle: 'Mensagens privadas com lojas e clientes',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ConversationsListPage(
+                        currentUid: user?.uid ?? '',
+                        currentUserName: user?.displayName ?? 'Usuário eTem',
+                        currentUserRole: userRole,
+                      ),
+                    ),
+                  );
+                },
               ),
               const Divider(height: 1, indent: 56, color: Color(0xFFF0F4F2)),
               _ProfileTile(
@@ -144,9 +161,17 @@ class ProfilePage extends StatelessWidget {
               _ProfileTile(
                 icon: Icons.notifications_outlined,
                 label: 'Notificações e alertas',
-                subtitle: 'Novidades de ofertas locais',
-                onTap: () =>
-                    _showComingSoon(context, 'Configuração de alertas'),
+                subtitle: 'Avisos de campanhas, mensagens e atualizações',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => NotificationsCenterPage(
+                        userUid: user?.uid ?? '',
+                        userRole: userRole,
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -172,25 +197,20 @@ class ProfilePage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          if (userRole == 'admin' || userRole == 'advertiser') ...[
-            _SectionLabel(userRole == 'admin' ? 'ADMINISTRAÇÃO' : 'MINHA LOJA'),
+          if (userRole == 'admin') ...[
+            const _SectionLabel('ADMINISTRAÇÃO'),
             const SizedBox(height: 8),
             _MenuCard(
               children: [
                 _ProfileTile(
-                  icon: Icons.view_carousel_outlined,
-                  label: userRole == 'admin'
-                      ? 'Gerenciar campanhas'
-                      : 'Minhas campanhas',
-                  subtitle: userRole == 'admin'
-                      ? 'Gerencie campanhas de todos os anunciantes'
-                      : 'Gerencie as campanhas da sua loja',
+                  icon: Icons.calendar_month_rounded,
+                  label: 'Gestão de Temporadas',
+                  subtitle: 'Criar, programar, publicar e encerrar temporadas',
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => AdminCarouselSettingsPage(
-                          ownerUid: user?.uid,
-                          isAdmin: userRole == 'admin',
+                        builder: (_) => SeasonalCampaignsManagementPage(
+                          adminUid: user?.uid ?? '',
                         ),
                       ),
                     );
@@ -202,59 +222,216 @@ class ProfilePage extends StatelessWidget {
                   color: Color(0xFFF0F4F2),
                 ),
                 _ProfileTile(
-                  icon: Icons.calendar_month_rounded,
-                  label: 'Gestão de Temporadas',
-                  subtitle: 'Criar temporadas, ativar/desativar e definir produtos',
+                  icon: Icons.fact_check_outlined,
+                  label: 'Avaliar inscrições em temporadas',
+                  subtitle: 'Aprovar, solicitar ajustes ou rejeitar produtos',
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const SeasonalCampaignsManagementPage(),
+                        builder: (_) => AdminSeasonReviewPage(
+                          adminUid: user?.uid ?? '',
+                        ),
                       ),
                     );
                   },
                 ),
-                if (userRole == 'advertiser' && user != null) ...[
-                  const Divider(
-                    height: 1,
-                    indent: 56,
-                    color: Color(0xFFF0F4F2),
-                  ),
-                  _ProfileTile(
-                    icon: Icons.storefront_outlined,
-                    label: 'Ver perfil público da loja',
-                    subtitle: 'Veja sua vitrine como os clientes veem',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => StorefrontPreviewPage(
-                            ownerUid: user!.uid,
-                            accountName: user!.displayName,
-                          ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.workspace_premium_outlined,
+                  label: 'Patrocinadores do menu',
+                  subtitle: 'Configurar carrossel lateral de patrocinadores',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminSponsorsPage(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.campaign_outlined,
+                  label: 'Central de Comunicados',
+                  subtitle: 'Enviar avisos aos lojistas e participantes',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AdminAnnouncementsPage(
+                          adminUid: user?.uid ?? '',
                         ),
-                      );
-                    },
-                  ),
-                  const Divider(
-                    height: 1,
-                    indent: 56,
-                    color: Color(0xFFF0F4F2),
-                  ),
-                  _ProfileTile(
-                    icon: Icons.inventory_2_outlined,
-                    label: 'Gerenciar loja e produtos',
-                    subtitle: 'Edite os dados da loja e publique produtos',
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => StoreManagementPage(
-                            ownerUid: user!.uid,
-                            accountName: user!.displayName,
-                          ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.view_carousel_outlined,
+                  label: 'Gerenciar campanhas',
+                  subtitle: 'Gerencie campanhas de todos os anunciantes',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AdminCarouselSettingsPage(
+                          ownerUid: user?.uid,
+                          isAdmin: true,
                         ),
-                      );
-                    },
-                  ),
-                ],
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.admin_panel_settings_outlined,
+                  label: 'Usuários e lojas',
+                  subtitle: 'Administrar contas, papéis e lojas parceiras',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminUsersStoresPage(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ] else if (userRole == 'advertiser' && user != null) ...[
+            const _SectionLabel('MINHA LOJA'),
+            const SizedBox(height: 8),
+            _MenuCard(
+              children: [
+                _ProfileTile(
+                  icon: Icons.calendar_month_rounded,
+                  label: 'Participar de temporadas',
+                  subtitle: 'Inscreva produtos do catálogo e acompanhe análises',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MerchantSeasonsPage(
+                          ownerUid: user!.uid,
+                          storeName: user!.displayName,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.forum_outlined,
+                  label: 'Mensagens dos clientes',
+                  subtitle: 'Atenda clientes em tempo real',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ConversationsListPage(
+                          currentUid: user!.uid,
+                          currentUserName: user!.displayName,
+                          currentUserRole: 'advertiser',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.campaign_outlined,
+                  label: 'Comunicados e avisos',
+                  subtitle: 'Receba prazos, aprovações e informativos',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => NotificationsCenterPage(
+                          userUid: user!.uid,
+                          userRole: 'advertiser',
+                          initialTabIndex: 1,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.view_carousel_outlined,
+                  label: 'Minhas campanhas',
+                  subtitle: 'Gerencie as campanhas da sua loja',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AdminCarouselSettingsPage(
+                          ownerUid: user?.uid,
+                          isAdmin: false,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.storefront_outlined,
+                  label: 'Ver perfil público da loja',
+                  subtitle: 'Veja sua vitrine como os clientes veem',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => StorefrontPreviewPage(
+                          ownerUid: user!.uid,
+                          accountName: user!.displayName,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  indent: 56,
+                  color: Color(0xFFF0F4F2),
+                ),
+                _ProfileTile(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Gerenciar loja e produtos',
+                  subtitle: 'Edite os dados da loja e publique produtos',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => StoreManagementPage(
+                          ownerUid: user!.uid,
+                          accountName: user!.displayName,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ],

@@ -132,31 +132,53 @@ class _CampaignPageState extends State<CampaignPage> {
       );
     }
 
+    final isPubliclyLaunched = campaign.isPubliclyVisible();
+    final approvedIds = {
+      ...campaign.approvedProductIds,
+      ...campaign.participantProductIds,
+      ...campaign.featuredProductIds,
+    };
+
     final participatingStores = campaign.participantStoreNames
         .map((store) => store.trim().toLowerCase())
         .where((store) => store.isNotEmpty)
         .toSet();
 
-    final filteredProducts = publishedProducts.where((product) {
-      if (product.ownerUid.trim().isEmpty) return false;
-      if (participatingStores.isNotEmpty &&
-          !participatingStores.contains(product.store.trim().toLowerCase())) {
-        return false;
-      }
-      if (_selectedCategoryFilter != null) {
-        final category = _selectedCategoryFilter!.toLowerCase();
-        return product.category.toLowerCase().contains(category) ||
-            product.name.toLowerCase().contains(category) ||
-            product.description.toLowerCase().contains(category);
-      }
-      if (campaign.relatedCategories.isEmpty) return true;
-      return campaign.relatedCategories.any((category) {
-        final normalizedCategory = category.toLowerCase();
-        return product.category.toLowerCase().contains(normalizedCategory) ||
-            product.name.toLowerCase().contains(normalizedCategory) ||
-            product.description.toLowerCase().contains(normalizedCategory);
-      });
-    }).toList();
+    final filteredProducts = !isPubliclyLaunched
+        ? const <Product>[]
+        : publishedProducts.where((product) {
+            if (product.ownerUid.trim().isEmpty) return false;
+            if (approvedIds.isNotEmpty) {
+              if (!approvedIds.contains(product.id)) return false;
+              if (_selectedCategoryFilter != null) {
+                final category = _selectedCategoryFilter!.toLowerCase();
+                return product.category.toLowerCase().contains(category) ||
+                    product.name.toLowerCase().contains(category);
+              }
+              return true;
+            }
+            if (participatingStores.isNotEmpty &&
+                !participatingStores.contains(
+                  product.store.trim().toLowerCase(),
+                )) {
+              return false;
+            }
+            if (_selectedCategoryFilter != null) {
+              final category = _selectedCategoryFilter!.toLowerCase();
+              return product.category.toLowerCase().contains(category) ||
+                  product.name.toLowerCase().contains(category) ||
+                  product.description.toLowerCase().contains(category);
+            }
+            if (campaign.relatedCategories.isEmpty) return true;
+            return campaign.relatedCategories.any((category) {
+              final normalizedCategory = category.toLowerCase();
+              return product.category.toLowerCase().contains(
+                    normalizedCategory,
+                  ) ||
+                  product.name.toLowerCase().contains(normalizedCategory) ||
+                  product.description.toLowerCase().contains(normalizedCategory);
+            });
+          }).toList();
     final participatingStoreNames =
         filteredProducts.map((product) => product.store).toSet().toList()
           ..sort();
@@ -446,10 +468,17 @@ class _CampaignPageState extends State<CampaignPage> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
                       ),
-                      child: const Text(
-                        'As lojas participantes ainda não publicaram produtos nesta campanha.',
+                      child: Text(
+                        !isPubliclyLaunched
+                            ? (campaign.effectiveLaunchDate != null
+                                  ? 'Esta temporada será lançada oficialmente em '
+                                        '${campaign.effectiveLaunchDate!.day.toString().padLeft(2, '0')}/'
+                                        '${campaign.effectiveLaunchDate!.month.toString().padLeft(2, '0')}/'
+                                        '${campaign.effectiveLaunchDate!.year}.'
+                                  : 'Esta temporada ainda está em preparação para lançamento público.')
+                            : 'As lojas participantes ainda não publicaram produtos nesta campanha.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 13,
                         ),

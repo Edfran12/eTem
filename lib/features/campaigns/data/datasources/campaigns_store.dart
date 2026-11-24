@@ -2,57 +2,94 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../communication/data/repositories/communication_repository.dart';
+import '../../../communication/domain/entities/app_notification.dart';
 import '../../../product_search/data/datasources/cloudinary_image_uploader.dart';
 import '../../domain/entities/campaign.dart';
 import 'prebuilt_seasonal_campaigns.dart';
 
 /// Gerenciador de estado reativo das temporadas e campanhas.
 ///
-/// As imagens escolhidas no editor são enviadas para o Cloudinary e apenas as
-/// URLs resultantes são persistidas no Firestore (coleção `seasonalCampaigns`).
-/// O SharedPreferences é usado somente como cache local de exibição, sem
-/// armazenar os bytes das imagens em base64.
+/// Utiliza a coleção normalizada `seasons/{seasonId}` como fonte principal e
+/// mantém fallback/migração segura do documento legado `seasonalCampaigns/global`
+/// sem perda de dados nem ruptura de compatibilidade.
 class CampaignsStore {
   CampaignsStore._();
 
   static const String _prefsKey = 'etem_seasonal_campaigns_v1';
-  static const String _collection = 'seasonalCampaigns';
-  static const String _documentId = 'global';
+  static const String _seasonsCollection = 'seasons';
+  static const String _legacyCollection = 'seasonalCampaigns';
+  static const String _legacyDocumentId = 'global';
 
   static final ValueNotifier<List<Campaign>> campaignsNotifier =
       ValueNotifier<List<Campaign>>(_initialCampaigns());
 
   static bool _initialized = false;
-  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _watch;
+  static StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _seasonsWatch;
+  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _legacyWatch;
+  static bool _hasNormalizedSeasons = false;
 
   static List<Campaign> _initialCampaigns() {
-    // Inclui a campanha Consciência Negra como destaque principal da home,
-    // além das temporadas sazonais (Verão, Inverno, Natal).
     return List<Campaign>.from(PrebuiltSeasonalCampaigns.all);
   }
 
-  static DocumentReference<Map<String, dynamic>> get _document =>
-      FirebaseFirestore.instance.collection(_collection).doc(_documentId);
+  static CollectionReference<Map<String, dynamic>> get _seasonsRef =>
+      FirebaseFirestore.instance.collection(_seasonsCollection);
 
-  /// Inicializa o repositório: carrega o cache local exibindo imediatamente e
-  /// passa a escutar as temporadas publicadas no Firestore.
+  static DocumentReference<Map<String, dynamic>> get _legacyDocument =>
+      FirebaseFirestore.instance
+          .collection(_legacyCollection)
+          .doc(_legacyDocumentId);
+
+  /// Inicializa cache local e streams do Firestore (`seasons` + fallback legado).
   static Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
     await _loadLocal();
-    _watch ??= _document.snapshots().listen(
-      _onRemoteSnapshot,
+    if (Firebase.apps.isEmpty) return;
+
+    _seasonsWatch ??= _seasonsRef
+        .orderBy('displayOrder')
+        .snapshots()
+        .listen(
+          _onSeasonsSnapshot,
+          onError: (Object error) =>
+              debugPrint('Erro ao escutar coleção seasons: $error'),
+        );
+
+    _legacyWatch ??= _legacyDocument.snapshots().listen(
+      _onLegacySnapshot,
       onError: (Object error) =>
-          debugPrint('Erro ao escutar temporadas no Firestore: $error'),
+          debugPrint('Erro ao escutar temporadas legadas: $error'),
     );
   }
 
-  static void _onRemoteSnapshot(
+  static void _onSeasonsSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    if (snapshot.docs.isEmpty) {
+      _hasNormalizedSeasons = false;
+      return;
+    }
+    _hasNormalizedSeasons = true;
+    final loaded =
+        snapshot.docs
+            .map((doc) => Campaign.fromMap({'id': doc.id, ...doc.data()}))
+            .where((c) => c.title.trim().isNotEmpty)
+            .toList()
+          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    if (loaded.isEmpty) return;
+    campaignsNotifier.value = loaded;
+    unawaited(_persistLocal());
+  }
+
+  static void _onLegacySnapshot(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {
+    if (_hasNormalizedSeasons) return;
     final items = snapshot.data()?['items'];
     if (!snapshot.exists || items is! List || items.isEmpty) return;
     final loaded = items
@@ -65,7 +102,6 @@ class CampaignsStore {
     unawaited(_persistLocal());
   }
 
-  /// Carrega o cache local (apenas URLs, sem base64) para exibição imediata.
   static Future<void> _loadLocal() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -84,67 +120,159 @@ class CampaignsStore {
     }
   }
 
-  /// Retorna apenas as temporadas ativas no momento para a vitrine pública.
+  /// Temporadas publicadas e dentro da janela oficial de exibição pública.
   static List<Campaign> get activeCampaigns {
-    return campaignsNotifier.value.where((c) => c.isActive).toList();
+    return campaignsNotifier.value
+        .where((c) => c.isPubliclyVisible())
+        .toList();
   }
 
-  /// Cria ou adiciona uma nova temporada (imagem enviada ao Cloudinary).
+  /// Temporadas abertas para recebimento de inscrições de lojistas.
+  static List<Campaign> get openForRegistrationCampaigns {
+    return campaignsNotifier.value
+        .where((c) => c.isOpenForRegistrations())
+        .toList();
+  }
+
+  /// Migração idempotente executada apenas quando o admin inicializa ou salva.
+  static Future<void> migrateLegacyIfNeeded() async {
+    if (Firebase.apps.isEmpty) return;
+    try {
+      final existing = await _seasonsRef.limit(1).get();
+      if (existing.docs.isNotEmpty) return;
+
+      final legacy = await _legacyDocument.get();
+      final rawItems = legacy.data()?['items'];
+      final sourceList = rawItems is List && rawItems.isNotEmpty
+          ? rawItems.whereType<Map<String, dynamic>>().map(Campaign.fromMap).toList()
+          : campaignsNotifier.value;
+      if (sourceList.isEmpty) return;
+
+      final batch = FirebaseFirestore.instance.batch();
+      for (final item in sourceList) {
+        final normalized = item.lifecycleStatus == null
+            ? item.copyWith(lifecycleStatus: item.effectiveLifecycleStatus())
+            : item;
+        batch.set(_seasonsRef.doc(normalized.id), {
+          ..._withoutImageData(normalized).toMap(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      await batch.commit();
+    } catch (e) {
+      debugPrint('Migração segura de temporadas adiada: $e');
+    }
+  }
+
   static Future<void> addCampaign(Campaign campaign) async {
     final prepared = await _uploadImages(campaign);
+    final withStatus = prepared.lifecycleStatus == null
+        ? prepared.copyWith(lifecycleStatus: prepared.effectiveLifecycleStatus())
+        : prepared;
     final current = List<Campaign>.from(campaignsNotifier.value);
-    // Remove se já existir com mesmo ID
-    current.removeWhere((c) => c.id == prepared.id);
-    current.insert(0, prepared);
+    current.removeWhere((c) => c.id == withStatus.id);
+    current.insert(0, withStatus);
     campaignsNotifier.value = current;
     await _persistLocal();
-    await _persistRemote(rethrowErrors: true);
+    await _persistSeasonRemote(withStatus, rethrowErrors: true);
+    await _persistLegacyMirror();
   }
 
-  /// Atualiza uma temporada existente (imagem enviada ao Cloudinary).
   static Future<void> updateCampaign(Campaign campaign) async {
     final prepared = await _uploadImages(campaign);
+    final withStatus = prepared.lifecycleStatus == null
+        ? prepared.copyWith(lifecycleStatus: prepared.effectiveLifecycleStatus())
+        : prepared;
     final current = List<Campaign>.from(campaignsNotifier.value);
-    final index = current.indexWhere((c) => c.id == prepared.id);
+    final index = current.indexWhere((c) => c.id == withStatus.id);
     if (index != -1) {
-      current[index] = prepared;
+      current[index] = withStatus;
     } else {
-      current.add(prepared);
+      current.add(withStatus);
     }
     campaignsNotifier.value = current;
     await _persistLocal();
-    await _persistRemote(rethrowErrors: true);
+    await _persistSeasonRemote(withStatus, rethrowErrors: true);
+    await _persistLegacyMirror();
   }
 
-  /// Ativa ou desativa uma temporada com 1 toque.
-  static Future<void> toggleActive(String id, bool isActive) async {
+  static Future<void> updateLifecycleStatus(
+    String id,
+    SeasonLifecycleStatus status, {
+    bool notifyAdvertisers = true,
+  }) async {
     final current = List<Campaign>.from(campaignsNotifier.value);
     final index = current.indexWhere((c) => c.id == id);
     if (index == -1) return;
-    current[index] = current[index].copyWith(isActive: isActive);
+    final isActive =
+        status == SeasonLifecycleStatus.published ||
+        status == SeasonLifecycleStatus.scheduled;
+    final updated = current[index].copyWith(
+      lifecycleStatus: status,
+      isActive: isActive,
+    );
+    current[index] = updated;
     campaignsNotifier.value = current;
     await _persistLocal();
-    await _persistRemote();
+    await _persistSeasonRemote(updated);
+    await _persistLegacyMirror();
+
+    if (notifyAdvertisers && Firebase.apps.isNotEmpty) {
+      final comm = CommunicationRepository();
+      if (status == SeasonLifecycleStatus.registrationsOpen) {
+        await comm.notifyAllAdvertisersSeasonEvent(
+          seasonId: updated.id,
+          type: AppNotificationType.registrationsOpen,
+          title: 'Inscrições abertas: ${updated.title}',
+          body:
+              'Você já pode selecionar produtos do seu catálogo e enviar para avaliação nesta temporada.',
+        );
+      } else if (status == SeasonLifecycleStatus.published) {
+        await comm.notifyAllAdvertisersSeasonEvent(
+          seasonId: updated.id,
+          type: AppNotificationType.campaignPublished,
+          title: 'Campanha publicada: ${updated.title}',
+          body:
+              'A temporada ${updated.title} entrou oficialmente no ar com os produtos aprovados.',
+        );
+      }
+    }
   }
 
-  /// Exclui uma temporada.
+  static Future<void> toggleActive(String id, bool isActive) async {
+    await updateLifecycleStatus(
+      id,
+      isActive ? SeasonLifecycleStatus.published : SeasonLifecycleStatus.ended,
+      notifyAdvertisers: isActive,
+    );
+  }
+
   static Future<void> deleteCampaign(String id) async {
     final current = List<Campaign>.from(campaignsNotifier.value)
       ..removeWhere((c) => c.id == id);
     campaignsNotifier.value = current;
     await _persistLocal();
-    await _persistRemote();
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        await _seasonsRef.doc(id).delete();
+      } catch (e) {
+        debugPrint('Erro ao excluir temporada no Firestore: $e');
+      }
+    }
+    await _persistLegacyMirror();
   }
 
-  /// Restaura as campanhas padrão originais (Consciência Negra, Verão, Inverno, Natal).
   static Future<void> resetToDefaults() async {
     campaignsNotifier.value = _initialCampaigns();
     await _persistLocal();
-    await _persistRemote();
+    if (Firebase.apps.isNotEmpty) {
+      for (final item in campaignsNotifier.value) {
+        await _persistSeasonRemote(item);
+      }
+    }
+    await _persistLegacyMirror();
   }
 
-  /// Envia as imagens (base64) para o Cloudinary e devolve a campanha com as
-  /// URLs de rede preenchidas e sem os dados locais em base64.
   static Future<Campaign> _uploadImages(Campaign campaign) async {
     var result = campaign;
 
@@ -171,7 +299,6 @@ class CampaignsStore {
     return _withoutImageData(result);
   }
 
-  /// Remove os bytes base64 do modelo (mantém apenas as URLs de rede).
   static Campaign _withoutImageData(Campaign campaign) {
     final map = campaign.toMap();
     map['bannerImageData'] = null;
@@ -179,7 +306,6 @@ class CampaignsStore {
     return Campaign.fromMap(map);
   }
 
-  /// Persiste o cache local apenas com as URLs (sem base64).
   static Future<void> _persistLocal() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -192,18 +318,34 @@ class CampaignsStore {
     }
   }
 
-  /// Publica a lista completa de temporadas no Firestore.
-  static Future<void> _persistRemote({bool rethrowErrors = false}) async {
+  static Future<void> _persistSeasonRemote(
+    Campaign campaign, {
+    bool rethrowErrors = false,
+  }) async {
+    if (Firebase.apps.isEmpty) return;
     try {
-      await _document.set({
+      await _seasonsRef.doc(campaign.id).set({
+        ..._withoutImageData(campaign).toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Erro ao salvar temporada em seasons: $e');
+      if (rethrowErrors) rethrow;
+    }
+  }
+
+  /// Mantém espelho seguro no documento legado apenas com dados limpos.
+  static Future<void> _persistLegacyMirror() async {
+    if (Firebase.apps.isEmpty) return;
+    try {
+      await _legacyDocument.set({
         'items': campaignsNotifier.value
             .map((c) => _withoutImageData(c).toMap())
             .toList(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      debugPrint('Erro ao publicar temporadas no Firestore: $e');
-      if (rethrowErrors) rethrow;
+      debugPrint('Erro ao sincronizar espelho legado: $e');
     }
   }
 }
