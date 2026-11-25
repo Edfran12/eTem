@@ -49,6 +49,7 @@ import 'package:etem/features/campaigns/presentation/pages/admin_season_review_p
 import 'package:etem/features/campaigns/presentation/pages/black_awareness_campaign_layout.dart';
 import 'package:etem/features/campaigns/presentation/pages/campaign_page.dart';
 import 'package:etem/features/campaigns/presentation/pages/merchant_seasons_page.dart';
+import 'package:etem/features/campaigns/presentation/pages/seasonal_campaigns_management_page.dart';
 import 'package:etem/features/campaigns/presentation/widgets/campaign_hero_banner.dart';
 import 'package:etem/features/campaigns/presentation/widgets/campaign_visual_style.dart';
 import 'package:etem/features/campaigns/presentation/widgets/seasonal_campaigns_section.dart';
@@ -67,6 +68,7 @@ import 'package:etem/features/sponsors/data/repositories/sponsor_repository.dart
 import 'package:etem/features/sponsors/domain/entities/sponsor.dart';
 import 'package:etem/features/sponsors/presentation/pages/admin_sponsors_page.dart';
 import 'package:etem/features/sponsors/presentation/pages/sponsor_profile_page.dart';
+import 'package:etem/features/sponsors/presentation/widgets/side_menu_sponsors_carousel.dart';
 import 'package:etem/features/suppliers/data/repositories/supplier_repository.dart';
 import 'package:etem/features/suppliers/domain/entities/supplier.dart';
 import 'package:etem/features/suppliers/presentation/pages/admin_suppliers_page.dart';
@@ -1827,7 +1829,7 @@ void main() {
       expect(find.text('ADMINISTRAÇÃO'), findsNothing);
       // 4. Patrocinadores permanece visível no rodapé
       expect(find.text('Ótica Visão'), findsOneWidget);
-      expect(find.text('Conhecer'), findsOneWidget);
+      expect(find.text('Conhecer'), findsWidgets);
       expect(find.text('Conhecer mais'), findsOneWidget);
 
       // Ao tocar em Minha conta & atividade, recolhe Explorar e abre somente os itens de conta
@@ -1940,6 +1942,110 @@ void main() {
   );
 
   testWidgets(
+    'EtemSideMenu redistributes space so sponsors expand side-by-side with arrows when menus collapse',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final sponsorRepo = _FakeSponsorDataSource([
+        const Sponsor(
+          id: 'sp-1',
+          name: 'Ótica Visão',
+          segment: 'Ótica',
+          offerText: 'Óculos e lentes',
+          instagram: '@oticavisao',
+          whatsapp: '75999990000',
+          actionLabel: 'Conhecer',
+          isActive: true,
+        ),
+        const Sponsor(
+          id: 'sp-2',
+          name: 'Café Central',
+          segment: 'Cafeteria',
+          offerText: 'Cafés especiais',
+          actionLabel: 'Conhecer',
+          isActive: true,
+        ),
+        const Sponsor(
+          id: 'sp-3',
+          name: 'Clínica Vida',
+          segment: 'Clínica',
+          offerText: 'Exames e consultas',
+          actionLabel: 'Conhecer',
+          isActive: true,
+        ),
+        const Sponsor(
+          id: 'sp-4',
+          name: 'Studio Fit',
+          segment: 'Academia',
+          offerText: 'Treinos funcionais',
+          actionLabel: 'Conhecer',
+          isActive: true,
+        ),
+        const Sponsor(
+          id: 'sp-5',
+          name: 'Padaria Real',
+          segment: 'Alimentação',
+          offerText: 'Pães artesanais',
+          actionLabel: 'Conhecer',
+          isActive: true,
+        ),
+      ]);
+      final chatRepo = _FakeChatDataSource();
+      final commRepo = _FakeCommunicationDataSource();
+
+      for (final role in ['advertiser', 'admin']) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: EtemSideMenu(
+                key: ValueKey('drawer-$role'),
+                user: AuthenticatedUser(
+                  uid: 'u-$role',
+                  email: '$role@etem.com',
+                  displayName: 'Conta $role',
+                ),
+                userRole: role,
+                sponsorDataSource: sponsorRepo,
+                chatDataSource: chatRepo,
+                communicationDataSource: commRepo,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final heightWhenExpanded = tester
+            .getSize(find.byType(SideMenuSponsorsCarousel))
+            .height;
+
+        // Recolhe a seção EXPLORAR → área de patrocinadores expande automaticamente
+        await tester.tap(find.text('EXPLORAR'));
+        await tester.pumpAndSettle();
+
+        final heightWhenCollapsed = tester
+            .getSize(find.byType(SideMenuSponsorsCarousel))
+            .height;
+        expect(heightWhenCollapsed, greaterThan(heightWhenExpanded));
+
+        // Exibe 2 banners horizontais empilhados por página preenchendo o espaço livre
+        expect(find.text('Ótica Visão'), findsOneWidget);
+        expect(find.text('Café Central'), findsOneWidget);
+        expect(find.text('Clínica Vida'), findsNothing);
+
+        // Setas de navegação avançam de 2 em 2 para a página seguinte
+        expect(find.byTooltip('Próximo patrocinador'), findsOneWidget);
+        await tester.tap(find.byTooltip('Próximo patrocinador'));
+        await tester.pumpAndSettle();
+        expect(find.text('Clínica Vida'), findsOneWidget);
+        expect(find.text('Studio Fit'), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
     'Merchant participates without self-approval and Admin approves or rejects',
     (WidgetTester tester) async {
       final previousCampaigns = List<Campaign>.from(
@@ -2038,6 +2144,239 @@ void main() {
         submissionsRepo.submissions.first.status,
         SubmissionStatus.approved,
       );
+    },
+  );
+
+  testWidgets(
+    'AdminSeasonReviewPage groups by campaign and store, supports search, batch approval and dark mode',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final submissionsRepo = _FakeSeasonSubmissionsDataSource();
+      await submissionsRepo.submitProduct(
+        season: PrebuiltSeasonalCampaigns.inverno,
+        product: const Product(
+          id: 'p-1',
+          ownerUid: 'nike-uid',
+          name: 'Jaqueta Corta Vento',
+          store: 'Nike',
+          category: 'Moda Inverno',
+          neighborhood: 'Centro',
+          distanceInKm: 0,
+          hasDistance: false,
+          oldPrice: '',
+          price: 'R\$ 299,90',
+          discount: 0,
+          city: 'Feira de Santana',
+        ),
+      );
+      await submissionsRepo.submitProduct(
+        season: PrebuiltSeasonalCampaigns.inverno,
+        product: const Product(
+          id: 'p-2',
+          ownerUid: 'nike-uid',
+          name: 'Moletom Essential',
+          store: 'Nike',
+          category: 'Moda Inverno',
+          neighborhood: 'Centro',
+          distanceInKm: 0,
+          hasDistance: false,
+          oldPrice: '',
+          price: 'R\$ 249,90',
+          discount: 0,
+          city: 'Feira de Santana',
+        ),
+      );
+      await submissionsRepo.submitProduct(
+        season: PrebuiltSeasonalCampaigns.verao,
+        product: const Product(
+          id: 'p-3',
+          ownerUid: 'moda-uid',
+          name: 'Óculos de Sol',
+          store: 'Moda Praia',
+          category: 'Acessórios',
+          neighborhood: 'Centro',
+          distanceInKm: 0,
+          hasDistance: false,
+          oldPrice: '',
+          price: 'R\$ 89,90',
+          discount: 0,
+          city: 'Feira de Santana',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: AdminSeasonReviewPage(
+            adminUid: 'admin-1',
+            submissionsRepository: submissionsRepo,
+            storeRepository: _FakeStoreRepository(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verifica modo escuro aplicado ao Scaffold
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFF051F20));
+
+      // Verifica identificação clara de campanha + loja + contagem + botão Aprovar todos
+      expect(find.text('Inverno'), findsOneWidget);
+      expect(find.text('Nike'), findsOneWidget);
+      expect(find.text('2 produtos enviados'), findsOneWidget);
+      expect(find.text('2 pendentes'), findsOneWidget);
+      expect(find.text('Aprovar todos'), findsOneWidget);
+
+      // Busca por loja filtra imediatamente
+      await tester.enterText(find.byType(TextField), 'Moda Praia');
+      await tester.pumpAndSettle();
+      expect(find.text('Moda Praia'), findsWidgets);
+      expect(find.text('Óculos de Sol'), findsOneWidget);
+      expect(find.text('Verão'), findsOneWidget);
+      expect(find.text('Nike'), findsNothing);
+
+      // Limpa busca e testa Aprovar todos no grupo da Nike
+      await tester.tap(find.byTooltip('Limpar busca'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aprovar todos'));
+      await tester.pumpAndSettle();
+
+      final nikeApproved = submissionsRepo.submissions
+          .where((s) => s.storeName == 'Nike')
+          .every((s) => s.status == SubmissionStatus.approved);
+      expect(nikeApproved, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SeasonalCampaignsManagementPage and SeasonalCampaignEditorPage support dark mode, 1-tap templates and 3-step flow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ThemeMode.dark,
+          home: const SeasonalCampaignsManagementPage(adminUid: 'admin-1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final mgmtScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(mgmtScaffold.backgroundColor, const Color(0xFF051F20));
+      expect(find.text('Criar Nova Temporada'), findsOneWidget);
+
+      await tester.tap(find.text('Criar Nova Temporada'));
+      await tester.pumpAndSettle();
+
+      // Verifica estúdio em 3 etapas + modo escuro + prévia ao vivo
+      expect(find.text('Nova Temporada'), findsOneWidget);
+      expect(find.text('PRÉVIA AO VIVO'), findsOneWidget);
+      expect(find.text('MODELOS PRONTOS EM 1 TOQUE'), findsOneWidget);
+
+      // Toca em modelo pronto e confirma preenchimento instantâneo
+      await tester.ensureVisible(find.text('⚡ Black Friday'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('⚡ Black Friday'));
+      await tester.pumpAndSettle();
+      expect(find.text('Black Friday'), findsWidgets);
+
+      // Avança para Etapa 2 (Visual) e Etapa 3 (Publicação)
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+      expect(find.text('COR E ESTILO VISUAL'), findsOneWidget);
+
+      await tester.tap(find.text('Próxima etapa'));
+      await tester.pumpAndSettle();
+      expect(find.text('CATEGORIAS PARTICIPANTES'), findsOneWidget);
+      expect(find.text('Publicar temporada'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CampaignPage renders Nossa Senhora Aparecida sacred theme, modern categories and thematic empty state',
+    (WidgetTester tester) async {
+      const aparecida = Campaign(
+        id: 'campaign-aparecida',
+        title: 'Nossa Senhora Aparecida',
+        subtitle: 'Fé, devoção e presentes especiais',
+        description: 'Produtos selecionados nas lojas locais para celebrar o 12 de outubro.',
+        tag: 'Temporada Especial',
+        headline: 'Nossa Senhora Aparecida',
+        actionLabel: 'Ver ofertas',
+        sectionTitle: 'Ofertas Especiais',
+        iconEmoji: '✨',
+        iconData: Icons.auto_awesome_rounded,
+        accentColor: Color(0xFF1E2B7A),
+        backgroundColor: Color(0xFFF6F7FC),
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        useBannerImage: false,
+        relatedCategories: ['Artigos Religiosos', 'Presentes', 'Decoração'],
+      );
+
+      // Valida identidade própria azul-marinho/roxo + dourado e ornamento sacro
+      expect(aparecida.effectiveVisualShape, CampaignVisualShape.sacredOrnament);
+      final lightPalette = CampaignVisualPalette.resolve(
+        aparecida,
+        Brightness.light,
+      );
+      final darkPalette = CampaignVisualPalette.resolve(
+        aparecida,
+        Brightness.dark,
+      );
+      expect(lightPalette.isSacredTheme, isTrue);
+      expect(lightPalette.bannerGradient.first, const Color(0xFF0B1540));
+      expect(lightPalette.bannerGradient.last, const Color(0xFF4C1D95));
+      expect(lightPalette.headlineAccent, const Color(0xFFF6D365));
+      expect(darkPalette.isSacredTheme, isTrue);
+
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: mode,
+            home: const CampaignPage(campaign: aparecida),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Categorias da Temporada'), findsOneWidget);
+        expect(find.text('Artigos Religiosos'), findsOneWidget);
+        expect(find.text('Ofertas Especiais'), findsOneWidget);
+        expect(find.text('Ofertas especiais chegando em breve'), findsOneWidget);
+
+        // Seleciona categoria e verifica estado vazio filtrado com botão de limpeza
+        await tester.tap(find.text('Artigos Religiosos'));
+        await tester.pumpAndSettle();
+        expect(find.text('Nenhuma oferta neste filtro'), findsOneWidget);
+        expect(find.text('Ver todas as ofertas'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Ver todas as ofertas'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ver todas as ofertas'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ofertas especiais chegando em breve'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
     },
   );
 
@@ -3938,8 +4277,30 @@ void main() {
       expect(find.text('Minha vitrine'), findsWidgets);
       expect(find.text('Editar loja'), findsOneWidget);
       expect(find.text('Publicar'), findsOneWidget);
+      expect(find.byIcon(Icons.menu_rounded), findsWidgets);
+      expect(find.text('eTem'), findsWidgets);
 
-      // Ao tocar em "Publicar" direto na vitrine, abre o assistente de publicação de produto
+      // Categorias, Ofertas e Perfil também exibem ícone lateral + logo e nome eTem no topo
+      for (final tabLabel in ['Categorias', 'Ofertas', 'Perfil']) {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text(tabLabel),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.menu_rounded), findsWidgets);
+        expect(find.text('eTem'), findsWidgets);
+      }
+
+      // Volta para Vitrine e abre o assistente de publicação de produto direto ali
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Vitrine'),
+        ),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Publicar'));
       await tester.pumpAndSettle();
       expect(find.text('Etapa 1 de 3'), findsOneWidget);

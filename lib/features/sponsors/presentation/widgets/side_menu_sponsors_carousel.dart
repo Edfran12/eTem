@@ -6,8 +6,12 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/adaptive_logo_box.dart';
 import '../../domain/entities/sponsor.dart';
 
-/// Carrossel horizontal discreto (automático + manual) para patrocinadores
-/// na base do menu lateral branco/verde do eTem — sempre exibindo 1 banner por vez.
+/// Carrossel adaptativo (automático + manual com setas) para patrocinadores
+/// na base do menu lateral do eTem.
+///
+/// Quando [expandToFill] é verdadeiro, cresce ou diminui automaticamente
+/// conforme o espaço disponível: exibe 2 banners horizontais empilhados
+/// por página quando há espaço livre e 1 banner horizontal quando compacto.
 class SideMenuSponsorsCarousel extends StatefulWidget {
   const SideMenuSponsorsCarousel({
     required this.sponsors,
@@ -15,6 +19,7 @@ class SideMenuSponsorsCarousel extends StatefulWidget {
     this.onOpenSponsorsProfile,
     this.isAdmin = false,
     this.onManageSponsors,
+    this.expandToFill = false,
     super.key,
   });
 
@@ -23,6 +28,7 @@ class SideMenuSponsorsCarousel extends StatefulWidget {
   final ValueChanged<Sponsor?>? onOpenSponsorsProfile;
   final bool isAdmin;
   final VoidCallback? onManageSponsors;
+  final bool expandToFill;
 
   @override
   State<SideMenuSponsorsCarousel> createState() =>
@@ -32,7 +38,8 @@ class SideMenuSponsorsCarousel extends StatefulWidget {
 class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
   final PageController _pageController = PageController(viewportFraction: 1.0);
   Timer? _autoPlayTimer;
-  int _currentIndex = 0;
+  int _currentPage = 0;
+  int _lastPageCount = 1;
 
   @override
   void initState() {
@@ -44,25 +51,34 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
   void didUpdateWidget(covariant SideMenuSponsorsCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.sponsors.length != widget.sponsors.length) {
-      if (_currentIndex >= widget.sponsors.length) {
-        _currentIndex = 0;
-      }
+      _currentPage = 0;
       _scheduleAutoAdvance();
     }
   }
 
   void _scheduleAutoAdvance() {
     _autoPlayTimer?.cancel();
-    if (widget.sponsors.length < 2) return;
+    if (_lastPageCount < 2 && widget.sponsors.length < 2) return;
     _autoPlayTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || !_pageController.hasClients) return;
-      final next = (_currentIndex + 1) % widget.sponsors.length;
+      if (!mounted || !_pageController.hasClients || _lastPageCount < 2) return;
+      final next = (_currentPage + 1) % _lastPageCount;
       _pageController.animateToPage(
         next,
         duration: const Duration(milliseconds: 420),
         curve: Curves.easeOutCubic,
       );
     });
+  }
+
+  void _goToPage(int target, int pageCount) {
+    if (pageCount < 2 || !_pageController.hasClients) return;
+    final wrapped = ((target % pageCount) + pageCount) % pageCount;
+    _pageController.animateToPage(
+      wrapped,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+    _scheduleAutoAdvance();
   }
 
   @override
@@ -100,11 +116,7 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.campaign_outlined,
-                color: accentGreen,
-                size: 20,
-              ),
+              Icon(Icons.campaign_outlined, color: accentGreen, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -129,145 +141,297 @@ class _SideMenuSponsorsCarouselState extends State<SideMenuSponsorsCarousel> {
       );
     }
 
-    final safeIndex = _currentIndex.clamp(0, widget.sponsors.length - 1);
-    final currentSponsor = widget.sponsors[safeIndex];
+    final firstVisibleSponsor =
+        widget.sponsors[_currentPage.clamp(0, widget.sponsors.length - 1)];
+
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 14, 8),
+      child: Row(
+        children: [
+          Icon(
+            Icons.workspace_premium_outlined,
+            size: 15,
+            color: accentGreen,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'PATROCINADORES',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.9,
+                color: mutedColor,
+              ),
+            ),
+          ),
+          if (widget.isAdmin && widget.onManageSponsors != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InkWell(
+                onTap: widget.onManageSponsors,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 16,
+                    color: mutedColor,
+                  ),
+                ),
+              ),
+            ),
+          if (widget.onOpenSponsorsProfile != null)
+            InkWell(
+              onTap: () => widget.onOpenSponsorsProfile!(firstVisibleSponsor),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Conhecer mais',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: accentGreen,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: accentGreen,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    Widget buildCarouselBody(double availableHeight, double availableWidth) {
+      final count = widget.sponsors.length;
+      final showStackedPair = count >= 2 && availableHeight >= 285;
+      final itemsPerPage = showStackedPair ? 2 : 1;
+      final pageCount = (count / itemsPerPage).ceil();
+      _lastPageCount = pageCount;
+      final safePage = _currentPage.clamp(0, pageCount - 1);
+      final showArrows = pageCount > 1;
+      final bottomDotsReserve = pageCount > 1 ? 18.0 : 2.0;
+
+      return Stack(
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            itemCount: pageCount,
+            onPageChanged: (index) {
+              if (mounted) setState(() => _currentPage = index);
+            },
+            itemBuilder: (context, pageIndex) {
+              final start = pageIndex * itemsPerPage;
+              final pageItems = widget.sponsors
+                  .skip(start)
+                  .take(itemsPerPage)
+                  .toList();
+
+              if (showStackedPair) {
+                if (pageItems.length == 1) {
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      14,
+                      0,
+                      14,
+                      bottomDotsReserve,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        height: ((availableHeight - bottomDotsReserve - 10) / 2)
+                            .clamp(140.0, 210.0),
+                        child: SponsorBannerCard(
+                          sponsor: pageItems.first,
+                          onTap: () => widget.onTapSponsor(pageItems.first),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    14,
+                    0,
+                    14,
+                    bottomDotsReserve,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < pageItems.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        Expanded(
+                          child: SponsorBannerCard(
+                            sponsor: pageItems[i],
+                            onTap: () => widget.onTapSponsor(pageItems[i]),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }
+
+              final sponsor = pageItems.first;
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  14,
+                  0,
+                  14,
+                  pageCount > 1 ? 4 : 0,
+                ),
+                child: SponsorBannerCard(
+                  sponsor: sponsor,
+                  hasPagerDots: pageCount > 1,
+                  onTap: () => widget.onTapSponsor(sponsor),
+                ),
+              );
+            },
+          ),
+
+          // Setas de navegação manual esquerda / direita
+          if (showArrows) ...[
+            Positioned(
+              left: 6,
+              top: 0,
+              bottom: showStackedPair ? 18 : 0,
+              child: Center(
+                child: _CarouselArrowButton(
+                  tooltip: 'Patrocinador anterior',
+                  icon: Icons.chevron_left_rounded,
+                  onTap: () => _goToPage(safePage - 1, pageCount),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 6,
+              top: 0,
+              bottom: showStackedPair ? 18 : 0,
+              child: Center(
+                child: _CarouselArrowButton(
+                  tooltip: 'Próximo patrocinador',
+                  icon: Icons.chevron_right_rounded,
+                  onTap: () => _goToPage(safePage + 1, pageCount),
+                ),
+              ),
+            ),
+          ],
+
+          // Indicadores de página (bolinhas)
+          if (pageCount > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: showStackedPair ? 2 : 8,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(pageCount, (i) {
+                  final selected = i == safePage;
+                  final activeDotColor = showStackedPair
+                      ? accentGreen
+                      : Colors.white;
+                  final inactiveDotColor = showStackedPair
+                      ? mutedColor.withValues(alpha: 0.35)
+                      : Colors.white.withValues(alpha: 0.42);
+                  return GestureDetector(
+                    onTap: () => _goToPage(i, pageCount),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: selected ? 14 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: selected ? activeDotColor : inactiveDotColor,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+        ],
+      );
+    }
+
+    if (widget.expandToFill) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) => buildCarouselBody(
+                constraints.maxHeight,
+                constraints.maxWidth,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 14, 8),
-          child: Row(
-            children: [
-              Icon(
-                Icons.workspace_premium_outlined,
-                size: 15,
-                color: accentGreen,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'PATROCINADORES',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.9,
-                    color: mutedColor,
-                  ),
-                ),
-              ),
-              if (widget.isAdmin && widget.onManageSponsors != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: InkWell(
-                    onTap: widget.onManageSponsors,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.tune_rounded,
-                        size: 16,
-                        color: mutedColor,
-                      ),
-                    ),
-                  ),
-                ),
-              if (widget.onOpenSponsorsProfile != null)
-                InkWell(
-                  onTap: () => widget.onOpenSponsorsProfile!(currentSponsor),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Conhecer mais',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: accentGreen,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 16,
-                          color: accentGreen,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        header,
         SizedBox(
-          height: 132,
-          child: Stack(
-            children: [
-              PageView.builder(
-                controller: _pageController,
-                itemCount: widget.sponsors.length,
-                onPageChanged: (index) {
-                  if (mounted) setState(() => _currentIndex = index);
-                },
-                itemBuilder: (context, index) {
-                  final sponsor = widget.sponsors[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: SponsorBannerCard(
-                      sponsor: sponsor,
-                      hasPagerDots: widget.sponsors.length > 1,
-                      onTap: () => widget.onTapSponsor(sponsor),
-                    ),
-                  );
-                },
-              ),
-              if (widget.sponsors.length > 1)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 8,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(widget.sponsors.length, (i) {
-                      final selected = i == safeIndex;
-                      return GestureDetector(
-                        onTap: () {
-                          if (!_pageController.hasClients) return;
-                          _pageController.animateToPage(
-                            i,
-                            duration: const Duration(milliseconds: 280),
-                            curve: Curves.easeOutCubic,
-                          );
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: selected ? 14 : 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.42),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-            ],
+          height: 136,
+          child: LayoutBuilder(
+            builder: (context, constraints) => buildCarouselBody(
+              constraints.maxHeight,
+              constraints.maxWidth,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CarouselArrowButton extends StatelessWidget {
+  const _CarouselArrowButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.48),
+        shape: CircleBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: Icon(icon, size: 18, color: Colors.white),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -457,7 +621,7 @@ class SponsorBannerCard extends StatelessWidget {
                               const SizedBox(height: 3),
                               Text(
                                 subtitle,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11.5,

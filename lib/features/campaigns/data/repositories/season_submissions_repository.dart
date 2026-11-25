@@ -101,11 +101,13 @@ class SeasonSubmissionsRepository implements SeasonSubmissionsDataSource {
     if (seasonId != null && seasonId.trim().isNotEmpty) {
       query = query.where('seasonId', isEqualTo: seasonId.trim());
     }
-    return query.orderBy('submittedAt', descending: true).snapshots().map(
-      (snap) => snap.docs
+    return query.snapshots().map((snap) {
+      final items = snap.docs
           .map((doc) => SeasonSubmission.fromMap(doc.id, doc.data()))
-          .toList(),
-    );
+          .toList();
+      items.sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+      return items;
+    });
   }
 
   @override

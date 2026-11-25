@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/step_wizard_sheet.dart';
 import '../../data/datasources/campaigns_store.dart';
 import '../../domain/entities/campaign.dart';
 import 'admin_season_review_page.dart';
@@ -26,29 +28,41 @@ class _SeasonalCampaignsManagementPageState
 
   @override
   Widget build(BuildContext context) {
+    final tokens = WizardThemeTokens.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: tokens.sheetBg,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Gestão de Temporadas',
           style: TextStyle(
             fontWeight: FontWeight.w800,
-            color: AppColors.darkTeal,
+            color: tokens.title,
           ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: tokens.headerBg,
+        foregroundColor: tokens.title,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFE2E8F0), height: 1),
+          child: Container(color: tokens.border, height: 1),
         ),
         actions: [
           IconButton(
+            tooltip: tokens.isDark ? 'Ativar tema claro' : 'Ativar tema escuro',
+            icon: Icon(
+              tokens.isDark
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+              color: tokens.brandGreen,
+            ),
+            onPressed: AppTheme.toggleThemeMode,
+          ),
+          IconButton(
             tooltip: 'Avaliar inscrições de lojistas',
-            icon: const Icon(
+            icon: Icon(
               Icons.fact_check_outlined,
-              color: AppColors.primaryGreen,
+              color: tokens.brandGreen,
             ),
             onPressed: () {
               Navigator.of(context).push(
@@ -61,7 +75,7 @@ class _SeasonalCampaignsManagementPageState
           ),
           IconButton(
             tooltip: 'Restaurar padrões',
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.darkTeal),
+            icon: Icon(Icons.refresh_rounded, color: tokens.title),
             onPressed: () => _confirmReset(context),
           ),
         ],
@@ -93,25 +107,36 @@ class _SeasonalCampaignsManagementPageState
                   child: InkWell(
                     onTap: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(
+                        MaterialPageRoute<void>(
                           builder: (_) => const SeasonalCampaignEditorPage(),
                         ),
                       );
                     },
                     borderRadius: BorderRadius.circular(18),
                     child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.add_circle_outline_rounded, color: Colors.white, size: 24),
+                          Icon(
+                            Icons.add_circle_outline_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                           SizedBox(width: 10),
-                          Text(
-                            'Criar Nova Temporada',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                          Flexible(
+                            child: Text(
+                              'Criar Nova Temporada',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],
@@ -126,20 +151,30 @@ class _SeasonalCampaignsManagementPageState
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Temporadas Cadastradas',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.darkTeal,
+                  Expanded(
+                    child: Text(
+                      'Temporadas Cadastradas',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: tokens.title,
+                      ),
                     ),
                   ),
-                  Text(
-                    '${campaigns.length} cadastradas • ${campaigns.where((c) => c.isActive).length} ativas',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF64748B),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${campaigns.length} cadastradas • ${campaigns.where((c) => c.isActive).length} ativas',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.muted,
+                      ),
                     ),
                   ),
                 ],
@@ -153,11 +188,18 @@ class _SeasonalCampaignsManagementPageState
                     padding: const EdgeInsets.all(32),
                     child: Column(
                       children: [
-                        const Icon(Icons.beach_access_rounded, size: 48, color: Color(0xFF94A3B8)),
+                        Icon(
+                          Icons.beach_access_rounded,
+                          size: 48,
+                          color: tokens.muted,
+                        ),
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           'Nenhuma temporada cadastrada.',
-                          style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            color: tokens.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         TextButton(
@@ -190,7 +232,7 @@ class _SeasonalCampaignsManagementPageState
                     },
                     onEdit: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(
+                        MaterialPageRoute<void>(
                           builder: (_) => SeasonalCampaignEditorPage(
                             initialCampaign: camp,
                           ),
@@ -208,18 +250,22 @@ class _SeasonalCampaignsManagementPageState
   }
 
   void _confirmDelete(BuildContext context, Campaign campaign) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Excluir Temporada?'),
-        content: Text('Tem certeza que deseja remover a temporada "${campaign.title}"?'),
+        content: Text(
+          'Tem certeza que deseja remover a temporada "${campaign.title}"?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE11D48)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE11D48),
+            ),
             onPressed: () {
               CampaignsStore.deleteCampaign(campaign.id);
               Navigator.pop(ctx);
@@ -239,7 +285,7 @@ class _SeasonalCampaignsManagementPageState
   }
 
   void _confirmReset(BuildContext context) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Restaurar Temporadas?'),
@@ -252,7 +298,9 @@ class _SeasonalCampaignsManagementPageState
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.primaryGreen),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primaryGreen,
+            ),
             onPressed: () {
               CampaignsStore.resetToDefaults();
               Navigator.pop(ctx);
@@ -284,23 +332,24 @@ class _CampaignManagementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = WizardThemeTokens.of(context);
     final lifecycle = campaign.effectiveLifecycleStatus();
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: tokens.cardBg,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: campaign.isActive
-              ? campaign.accentColor.withValues(alpha: 0.35)
-              : const Color(0xFFE2E8F0),
-          width: campaign.isActive ? 1.5 : 1,
+              ? tokens.brandGreen.withValues(alpha: 0.45)
+              : tokens.border,
+          width: campaign.isActive ? 1.4 : 1,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x06073B3A),
+            color: Colors.black.withValues(alpha: tokens.isDark ? 0.25 : 0.04),
             blurRadius: 8,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -309,18 +358,22 @@ class _CampaignManagementCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Linha Topo: Ícone + Título + Status Ativo/Inativo e Switch
             Row(
               children: [
                 Container(
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: campaign.backgroundColor,
+                    color: tokens.isDark
+                        ? tokens.softGreenBg
+                        : campaign.backgroundColor,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   alignment: Alignment.center,
-                  child: Text(campaign.iconEmoji, style: const TextStyle(fontSize: 22)),
+                  child: Text(
+                    campaign.iconEmoji,
+                    style: const TextStyle(fontSize: 22),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -334,20 +387,23 @@ class _CampaignManagementCard extends StatelessWidget {
                               campaign.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.darkTeal,
+                                color: tokens.title,
                               ),
                             ),
                           ),
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: campaign.isActive
-                                  ? const Color(0xFF22C55E).withValues(alpha: 0.15)
-                                  : const Color(0xFF94A3B8).withValues(alpha: 0.2),
+                              color: campaign.isPubliclyVisible()
+                                  ? tokens.softGreenBg
+                                  : tokens.subtleBg,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -356,8 +412,8 @@ class _CampaignManagementCard extends StatelessWidget {
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w800,
                                 color: campaign.isPubliclyVisible()
-                                    ? const Color(0xFF15803D)
-                                    : const Color(0xFF475569),
+                                    ? tokens.brandGreen
+                                    : tokens.muted,
                               ),
                             ),
                           ),
@@ -368,9 +424,9 @@ class _CampaignManagementCard extends StatelessWidget {
                         campaign.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF64748B),
+                          color: tokens.muted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -386,28 +442,47 @@ class _CampaignManagementCard extends StatelessWidget {
             ),
 
             const SizedBox(height: 12),
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            Divider(height: 1, color: tokens.border),
             const SizedBox(height: 10),
 
-            // Informações: Banner & Categorias
             Row(
               children: [
                 Icon(
-                  campaign.useBannerImage ? Icons.image_rounded : Icons.brush_rounded,
+                  campaign.useBannerImage
+                      ? Icons.image_rounded
+                      : Icons.brush_rounded,
                   size: 15,
-                  color: const Color(0xFF64748B),
+                  color: tokens.muted,
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  campaign.useBannerImage ? 'Banner com Imagem' : 'Banner Gradiente',
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                Flexible(
+                  child: Text(
+                    campaign.useBannerImage
+                        ? 'Banner com Imagem'
+                        : 'Banner Gradiente',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: tokens.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 14),
-                const Icon(Icons.category_rounded, size: 15, color: Color(0xFF64748B)),
+                Icon(Icons.category_rounded, size: 15, color: tokens.muted),
                 const SizedBox(width: 4),
-                Text(
-                  '${campaign.relatedCategories.length} categorias',
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                Flexible(
+                  child: Text(
+                    '${campaign.relatedCategories.length} categorias',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: tokens.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -419,14 +494,22 @@ class _CampaignManagementCard extends StatelessWidget {
                 runSpacing: 4,
                 children: campaign.relatedCategories.take(4).map((cat) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: tokens.subtleBg,
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: tokens.border),
                     ),
                     child: Text(
                       cat,
-                      style: const TextStyle(fontSize: 10.5, color: AppColors.darkTeal, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: tokens.body,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   );
                 }).toList(),
@@ -435,7 +518,6 @@ class _CampaignManagementCard extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            // Ações: Status, Avaliar, Editar e Excluir
             Wrap(
               alignment: WrapAlignment.end,
               spacing: 4,
@@ -457,18 +539,18 @@ class _CampaignManagementCard extends StatelessWidget {
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
+                      children: [
                         Icon(
                           Icons.swap_horiz_rounded,
                           size: 16,
-                          color: AppColors.primaryGreen,
+                          color: tokens.brandGreen,
                         ),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
                           'Status',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primaryGreen,
+                            color: tokens.brandGreen,
                           ),
                         ),
                       ],
@@ -477,6 +559,9 @@ class _CampaignManagementCard extends StatelessWidget {
                 ),
                 TextButton.icon(
                   onPressed: onReviewSubmissions,
+                  style: TextButton.styleFrom(
+                    foregroundColor: tokens.brandGreen,
+                  ),
                   icon: const Icon(Icons.fact_check_outlined, size: 16),
                   label: const Text(
                     'Inscrições',
@@ -490,9 +575,7 @@ class _CampaignManagementCard extends StatelessWidget {
                     'Editar',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.darkTeal,
-                  ),
+                  style: TextButton.styleFrom(foregroundColor: tokens.title),
                 ),
                 TextButton.icon(
                   onPressed: onDelete,
@@ -502,7 +585,9 @@ class _CampaignManagementCard extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFE11D48),
+                    foregroundColor: tokens.isDark
+                        ? const Color(0xFFFDA4AF)
+                        : const Color(0xFFE11D48),
                   ),
                 ),
               ],

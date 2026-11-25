@@ -23,6 +23,7 @@ import '../../../profile/presentation/widgets/product_publish_wizard_sheet.dart'
 import '../../data/datasources/cloudinary_image_uploader.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/store_profile.dart';
+import '../widgets/etem_top_bar.dart';
 import '../widgets/store_card_visual.dart';
 import '../widgets/store_profile_sections.dart';
 
@@ -33,6 +34,7 @@ class StoreProfilePage extends StatefulWidget {
     this.repository,
     this.isOwnerMode = false,
     this.showBackButton = true,
+    this.onOpenMenu,
     this.onEditProfile,
     this.onPublishProduct,
     this.urlLauncher,
@@ -46,6 +48,9 @@ class StoreProfilePage extends StatefulWidget {
 
   /// Exibe botão voltar na barra superior (oculto quando embutido na aba Vitrine).
   final bool showBackButton;
+
+  /// Callback para abrir o menu lateral quando embutido na aba Vitrine.
+  final VoidCallback? onOpenMenu;
 
   /// Callback chamado ao tocar "Editar vitrine" no modo lojista.
   final VoidCallback? onEditProfile;
@@ -1293,16 +1298,16 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                 ),
               ),
 
-            // Barra de navegação superior fixa e compacta (Voltar, Título, Pesquisar, Compartilhar)
+            // Barra de navegação superior fixa e compacta
             Container(
               decoration: BoxDecoration(
                 color: tokens.surfaceBg,
                 border: Border(bottom: BorderSide(color: tokens.dividerColor)),
               ),
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
               child: Row(
                 children: [
-                  if (widget.showBackButton)
+                  if (widget.showBackButton) ...[
                     IconButton(
                       tooltip: 'Voltar',
                       icon: const Icon(
@@ -1311,22 +1316,27 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
                       ),
                       color: tokens.titleColor,
                       onPressed: () => Navigator.of(context).pop(),
-                    )
-                  else
-                    const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Perfil da loja',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: tokens.titleColor,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Perfil da loja',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: tokens.titleColor,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
-                  ),
+                  ] else ...[
+                    EtemBrandMenuLeading(
+                      onOpenMenu: widget.onOpenMenu,
+                      compact: true,
+                    ),
+                    const Spacer(),
+                  ],
                   IconButton(
                     icon: const Icon(Icons.search_rounded, size: 22),
                     color: tokens.titleColor,

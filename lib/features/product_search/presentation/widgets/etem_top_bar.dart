@@ -5,6 +5,69 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../cart/data/cart_manager.dart';
 import '../../../cart/presentation/pages/cart_page.dart';
 
+/// Bloco reutilizável de menu lateral (ícone hambúrguer) + logo oficial + nome eTem
+/// para manter identidade visual consistente na parte superior das abas principais.
+class EtemBrandMenuLeading extends StatelessWidget {
+  const EtemBrandMenuLeading({
+    super.key,
+    this.onOpenMenu,
+    this.compact = false,
+  });
+
+  final VoidCallback? onOpenMenu;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fgColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final isCompact = compact || MediaQuery.sizeOf(context).width < 375;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onOpenMenu ?? () => Scaffold.maybeOf(context)?.openDrawer(),
+            borderRadius: BorderRadius.circular(12),
+            child: Tooltip(
+              message: 'Abrir menu lateral',
+              child: SizedBox(
+                width: isCompact ? 34 : 38,
+                height: isCompact ? 36 : 40,
+                child: Icon(
+                  Icons.menu_rounded,
+                  color: fgColor,
+                  size: isCompact ? 25 : 27,
+                ),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(width: isCompact ? 4 : 5),
+        Image.asset(
+          'assets/logo/etem-logo.png',
+          width: isCompact ? 30 : 34,
+          height: isCompact ? 30 : 34,
+          fit: BoxFit.contain,
+          semanticLabel: 'Logo eTem',
+        ),
+        const SizedBox(width: 5),
+        Text(
+          'eTem',
+          style: TextStyle(
+            fontSize: isCompact ? 18.5 : 21.0,
+            fontWeight: FontWeight.w900,
+            color: fgColor,
+            letterSpacing: -0.7,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class EtemTopBar extends StatelessWidget {
   const EtemTopBar({
     super.key,

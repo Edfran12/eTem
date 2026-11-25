@@ -498,302 +498,356 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
 
               Divider(height: 1, color: dividerColor),
 
-              // 3. Navegação Inteligente em Acordeão (apenas 1 seção aberta por vez)
+              // 3. Navegação Inteligente em Acordeão + Patrocinadores com redistribuição automática de espaço
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  children: [
-                    _DrawerAccordionSection(
-                      title: 'EXPLORAR',
-                      icon: Icons.explore_outlined,
-                      isExpanded: _activeSection == _DrawerSection.explore,
-                      onToggle: () => _toggleSection(_DrawerSection.explore),
-                      children: [
-                        _DrawerNavItem(
-                          icon: Icons.home_outlined,
-                          label: 'Início',
-                          onTap: () => _closeAndRun(widget.onNavigateToHome),
-                        ),
-                        _DrawerNavItem(
-                          icon: Icons.explore_outlined,
-                          label: 'Explorar produtos',
-                          onTap: () => _closeAndRun(widget.onNavigateToExplore),
-                        ),
-                        _DrawerNavItem(
-                          icon: Icons.grid_view_outlined,
-                          label: 'Categorias',
-                          onTap: () => _closeAndRun(
-                            widget.onNavigateToCategories ??
-                                widget.onNavigateToExplore,
-                          ),
-                        ),
-                        _DrawerNavItem(
-                          icon: Icons.storefront_outlined,
-                          label: 'Lojas próximas',
-                          onTap: () => _closeAndRun(widget.onNavigateToStores),
-                        ),
-                        if (isAdmin || isMerchant)
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final navSections = <Widget>[
+                      _DrawerAccordionSection(
+                        title: 'EXPLORAR',
+                        icon: Icons.explore_outlined,
+                        isExpanded: _activeSection == _DrawerSection.explore,
+                        onToggle: () => _toggleSection(_DrawerSection.explore),
+                        children: [
                           _DrawerNavItem(
-                            icon: Icons.local_shipping_outlined,
-                            label: 'Fornecedores',
-                            onTap: () =>
-                                _closeAndRun(widget.onNavigateToSuppliers),
+                            icon: Icons.home_outlined,
+                            label: 'Início',
+                            onTap: () => _closeAndRun(widget.onNavigateToHome),
                           ),
-                        _DrawerNavItem(
-                          icon: Icons.auto_awesome_outlined,
-                          label: 'Temporada em Destaque',
-                          onTap: () =>
-                              _closeAndRun(widget.onNavigateToFeaturedSeason),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    ListenableBuilder(
-                      listenable: CartManager.instance,
-                      builder: (context, _) {
-                        final cartBadge = isSponsor
-                            ? 0
-                            : CartManager.instance.totalItemsCount;
-                        return _DrawerAccordionSection(
-                          title: 'MINHA CONTA & ATIVIDADE',
-                          icon: Icons.person_outline_rounded,
-                          isExpanded: _activeSection == _DrawerSection.account,
-                          badgeCount: cartBadge,
-                          onToggle: () =>
-                              _toggleSection(_DrawerSection.account),
-                          children: [
-                            if (!isSponsor)
-                              _DrawerNavItem(
-                                icon: Icons.shopping_cart_outlined,
-                                label: 'Meu carrinho',
-                                badgeCount: cartBadge,
-                                onTap: () => _closeAndRun(
-                                  widget.onNavigateToCart ??
-                                      () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => const CartPage(),
-                                        ),
-                                      ),
-                                ),
-                              ),
-                            ListenableBuilder(
-                              listenable: FavoritesManager.instance,
-                              builder: (context, _) => _DrawerNavItem(
-                                icon: Icons.favorite_border_rounded,
-                                label: 'Favoritos',
-                                badgeCount:
-                                    FavoritesManager.instance.items.length,
-                                onTap: () =>
-                                    _closeAndRun(widget.onNavigateToFavorites),
-                              ),
+                          _DrawerNavItem(
+                            icon: Icons.explore_outlined,
+                            label: 'Explorar produtos',
+                            onTap: () =>
+                                _closeAndRun(widget.onNavigateToExplore),
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.grid_view_outlined,
+                            label: 'Categorias',
+                            onTap: () => _closeAndRun(
+                              widget.onNavigateToCategories ??
+                                  widget.onNavigateToExplore,
                             ),
-                            if (!isSponsor)
-                              ListenableBuilder(
-                                listenable: ComparisonsManager.instance,
-                                builder: (context, _) => _DrawerNavItem(
-                                  icon: Icons.compare_arrows_rounded,
-                                  label: 'Comparações salvas',
-                                  badgeCount:
-                                      ComparisonsManager.instance.items.length,
+                          ),
+                          _DrawerNavItem(
+                            icon: Icons.storefront_outlined,
+                            label: 'Lojas próximas',
+                            onTap: () =>
+                                _closeAndRun(widget.onNavigateToStores),
+                          ),
+                          if (isAdmin || isMerchant)
+                            _DrawerNavItem(
+                              icon: Icons.local_shipping_outlined,
+                              label: 'Fornecedores',
+                              onTap: () =>
+                                  _closeAndRun(widget.onNavigateToSuppliers),
+                            ),
+                          _DrawerNavItem(
+                            icon: Icons.auto_awesome_outlined,
+                            label: 'Temporada em Destaque',
+                            onTap: () => _closeAndRun(
+                              widget.onNavigateToFeaturedSeason,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      ListenableBuilder(
+                        listenable: CartManager.instance,
+                        builder: (context, _) {
+                          final cartBadge = isSponsor
+                              ? 0
+                              : CartManager.instance.totalItemsCount;
+                          return _DrawerAccordionSection(
+                            title: 'MINHA CONTA & ATIVIDADE',
+                            icon: Icons.person_outline_rounded,
+                            isExpanded:
+                                _activeSection == _DrawerSection.account,
+                            badgeCount: cartBadge,
+                            onToggle: () =>
+                                _toggleSection(_DrawerSection.account),
+                            children: [
+                              if (!isSponsor)
+                                _DrawerNavItem(
+                                  icon: Icons.shopping_cart_outlined,
+                                  label: 'Meu carrinho',
+                                  badgeCount: cartBadge,
                                   onTap: () => _closeAndRun(
-                                    widget.onNavigateToComparisons,
+                                    widget.onNavigateToCart ??
+                                        () => Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => const CartPage(),
+                                          ),
+                                        ),
+                                  ),
+                                ),
+                              ListenableBuilder(
+                                listenable: FavoritesManager.instance,
+                                builder: (context, _) => _DrawerNavItem(
+                                  icon: Icons.favorite_border_rounded,
+                                  label: 'Favoritos',
+                                  badgeCount:
+                                      FavoritesManager.instance.items.length,
+                                  onTap: () => _closeAndRun(
+                                    widget.onNavigateToFavorites,
                                   ),
                                 ),
                               ),
-                            StreamBuilder<int>(
-                              stream: _chatRepo.watchUnreadMessagesCount(
-                                currentUid,
+                              if (!isSponsor)
+                                ListenableBuilder(
+                                  listenable: ComparisonsManager.instance,
+                                  builder: (context, _) => _DrawerNavItem(
+                                    icon: Icons.compare_arrows_rounded,
+                                    label: 'Comparações salvas',
+                                    badgeCount: ComparisonsManager
+                                        .instance
+                                        .items
+                                        .length,
+                                    onTap: () => _closeAndRun(
+                                      widget.onNavigateToComparisons,
+                                    ),
+                                  ),
+                                ),
+                              StreamBuilder<int>(
+                                stream: _chatRepo.watchUnreadMessagesCount(
+                                  currentUid,
+                                ),
+                                builder: (context, snap) => _DrawerNavItem(
+                                  icon: Icons.chat_bubble_outline_rounded,
+                                  label: 'Mensagens',
+                                  badgeCount: snap.data ?? 0,
+                                  onTap: () => _closeAndRun(
+                                    widget.onNavigateToMessages,
+                                  ),
+                                ),
                               ),
-                              builder: (context, snap) => _DrawerNavItem(
-                                icon: Icons.chat_bubble_outline_rounded,
-                                label: 'Mensagens',
-                                badgeCount: snap.data ?? 0,
+                              StreamBuilder<int>(
+                                stream: _commRepo.watchUnreadNotificationsCount(
+                                  currentUid,
+                                ),
+                                builder: (context, snap) {
+                                  final count =
+                                      snap.data ??
+                                      (currentUid.isEmpty
+                                          ? widget.priceAlertsCount
+                                          : 0);
+                                  return _DrawerNavItem(
+                                    icon: Icons.notifications_none_rounded,
+                                    label: 'Notificações',
+                                    badgeCount: count,
+                                    onTap: () =>
+                                        _closeAndRun(widget.onNavigateToAlerts),
+                                  );
+                                },
+                              ),
+                              _DrawerNavItem(
+                                icon: Icons.person_outline_rounded,
+                                label: 'Minha conta',
                                 onTap: () =>
-                                    _closeAndRun(widget.onNavigateToMessages),
+                                    _closeAndRun(widget.onNavigateToAccount),
+                              ),
+                              _DrawerNavItem(
+                                icon: Icons.help_outline_rounded,
+                                label: 'Suporte',
+                                onTap: () =>
+                                    _closeAndRun(widget.onNavigateToSupport),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+
+                      if (isMerchant) ...[
+                        const SizedBox(height: 6),
+                        _DrawerAccordionSection(
+                          title: 'ÁREA DO LOJISTA',
+                          icon: Icons.store_mall_directory_outlined,
+                          isExpanded: _activeSection == _DrawerSection.merchant,
+                          onToggle: () =>
+                              _toggleSection(_DrawerSection.merchant),
+                          children: [
+                            _DrawerNavItem(
+                              icon: Icons.add_box_outlined,
+                              label: 'Publicar produto',
+                              onTap: () => _closeAndRun(
+                                widget.onOpenMerchantPublishProduct ??
+                                    widget.onOpenMerchantStore,
                               ),
                             ),
-                            StreamBuilder<int>(
-                              stream: _commRepo.watchUnreadNotificationsCount(
-                                currentUid,
+                            _DrawerNavItem(
+                              icon: Icons.inventory_2_outlined,
+                              label: 'Gerenciar loja e produtos',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenMerchantStore),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.calendar_month_outlined,
+                              label: 'Participar de temporadas',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenMerchantSeasons),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.forum_outlined,
+                              label: 'Mensagens dos clientes',
+                              onTap: () => _closeAndRun(
+                                widget.onOpenMerchantMessages ??
+                                    widget.onNavigateToMessages,
                               ),
-                              builder: (context, snap) {
-                                final count =
-                                    snap.data ??
-                                    (currentUid.isEmpty
-                                        ? widget.priceAlertsCount
-                                        : 0);
-                                return _DrawerNavItem(
-                                  icon: Icons.notifications_none_rounded,
-                                  label: 'Notificações',
-                                  badgeCount: count,
-                                  onTap: () =>
-                                      _closeAndRun(widget.onNavigateToAlerts),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.campaign_outlined,
+                              label: 'Comunicados e avisos',
+                              onTap: () =>
+                                  _closeAndRun(widget.onNavigateToAlerts),
+                            ),
+                          ],
+                        ),
+                      ],
+
+                      if (isSponsor && currentUid.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        _DrawerAccordionSection(
+                          title: 'ÁREA DO PATROCINADOR',
+                          icon: Icons.workspace_premium_outlined,
+                          isExpanded: _activeSection == _DrawerSection.sponsor,
+                          onToggle: () =>
+                              _toggleSection(_DrawerSection.sponsor),
+                          children: [
+                            _DrawerNavItem(
+                              icon: Icons.workspace_premium_outlined,
+                              label: 'Meu perfil de patrocinador',
+                              onTap: () {
+                                final nav = Navigator.of(context);
+                                nav.maybePop();
+                                nav.push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => AdminSponsorsPage(
+                                      sponsorOwnerUid: currentUid,
+                                    ),
+                                  ),
                                 );
                               },
                             ),
                             _DrawerNavItem(
-                              icon: Icons.person_outline_rounded,
-                              label: 'Minha conta',
-                              onTap: () =>
-                                  _closeAndRun(widget.onNavigateToAccount),
-                            ),
-                            _DrawerNavItem(
-                              icon: Icons.help_outline_rounded,
-                              label: 'Suporte',
-                              onTap: () =>
-                                  _closeAndRun(widget.onNavigateToSupport),
+                              icon: Icons.groups_outlined,
+                              label: 'Patrocinadores do eTem',
+                              onTap: () => _closeAndRun(
+                                () => widget.onOpenSponsorsProfile?.call(null),
+                              ),
                             ),
                           ],
+                        ),
+                      ],
+
+                      if (isAdmin) ...[
+                        const SizedBox(height: 6),
+                        _DrawerAccordionSection(
+                          title: 'ADMINISTRAÇÃO',
+                          icon: Icons.admin_panel_settings_outlined,
+                          isExpanded: _activeSection == _DrawerSection.admin,
+                          onToggle: () => _toggleSection(_DrawerSection.admin),
+                          children: [
+                            _DrawerNavItem(
+                              icon: Icons.event_note_outlined,
+                              label: 'Gestão de Temporadas',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenAdminSeasons),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.fact_check_outlined,
+                              label: 'Avaliar inscrições',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenAdminReview),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.workspace_premium_outlined,
+                              label: 'Patrocinadores',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenAdminSponsors),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.factory_outlined,
+                              label: 'Gestão de Fornecedores',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenAdminSuppliers),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.campaign_outlined,
+                              label: 'Central de Comunicados',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenAdminAnnouncements),
+                            ),
+                            _DrawerNavItem(
+                              icon: Icons.admin_panel_settings_outlined,
+                              label: 'Usuários e lojas',
+                              onTap: () =>
+                                  _closeAndRun(widget.onOpenAdminUsers),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ];
+
+                    if (isShortScreen || constraints.maxHeight < 360) {
+                      return ListView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        children: [
+                          ...navSections,
+                          const SizedBox(height: 10),
+                          _buildSponsorsArea(isAdmin),
+                        ],
+                      );
+                    }
+
+                    const minSponsorsHeight = 182.0;
+                    final maxNavHeight =
+                        (constraints.maxHeight - minSponsorsHeight).clamp(
+                          140.0,
+                          constraints.maxHeight,
                         );
-                      },
-                    ),
 
-                    if (isMerchant) ...[
-                      const SizedBox(height: 6),
-                      _DrawerAccordionSection(
-                        title: 'ÁREA DO LOJISTA',
-                        icon: Icons.store_mall_directory_outlined,
-                        isExpanded: _activeSection == _DrawerSection.merchant,
-                        onToggle: () => _toggleSection(_DrawerSection.merchant),
-                        children: [
-                          _DrawerNavItem(
-                            icon: Icons.add_box_outlined,
-                            label: 'Publicar produto',
-                            onTap: () => _closeAndRun(
-                              widget.onOpenMerchantPublishProduct ??
-                                  widget.onOpenMerchantStore,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Flexible(
+                          flex: 0,
+                          fit: FlexFit.loose,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: maxNavHeight,
+                            ),
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: navSections,
+                              ),
                             ),
                           ),
-                          _DrawerNavItem(
-                            icon: Icons.inventory_2_outlined,
-                            label: 'Gerenciar loja e produtos',
-                            onTap: () =>
-                                _closeAndRun(widget.onOpenMerchantStore),
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.calendar_month_outlined,
-                            label: 'Participar de temporadas',
-                            onTap: () =>
-                                _closeAndRun(widget.onOpenMerchantSeasons),
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.forum_outlined,
-                            label: 'Mensagens dos clientes',
-                            onTap: () => _closeAndRun(
-                              widget.onOpenMerchantMessages ??
-                                  widget.onNavigateToMessages,
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4, bottom: 10),
+                            child: _buildSponsorsArea(
+                              isAdmin,
+                              expandToFill: widget.sponsoredAd == null,
                             ),
                           ),
-                          _DrawerNavItem(
-                            icon: Icons.campaign_outlined,
-                            label: 'Comunicados e avisos',
-                            onTap: () =>
-                                _closeAndRun(widget.onNavigateToAlerts),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    if (isSponsor && currentUid.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      _DrawerAccordionSection(
-                        title: 'ÁREA DO PATROCINADOR',
-                        icon: Icons.workspace_premium_outlined,
-                        isExpanded: _activeSection == _DrawerSection.sponsor,
-                        onToggle: () => _toggleSection(_DrawerSection.sponsor),
-                        children: [
-                          _DrawerNavItem(
-                            icon: Icons.workspace_premium_outlined,
-                            label: 'Meu perfil de patrocinador',
-                            onTap: () {
-                              final nav = Navigator.of(context);
-                              nav.maybePop();
-                              nav.push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => AdminSponsorsPage(
-                                    sponsorOwnerUid: currentUid,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.groups_outlined,
-                            label: 'Patrocinadores do eTem',
-                            onTap: () => _closeAndRun(
-                              () => widget.onOpenSponsorsProfile?.call(null),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    if (isAdmin) ...[
-                      const SizedBox(height: 6),
-                      _DrawerAccordionSection(
-                        title: 'ADMINISTRAÇÃO',
-                        icon: Icons.admin_panel_settings_outlined,
-                        isExpanded: _activeSection == _DrawerSection.admin,
-                        onToggle: () => _toggleSection(_DrawerSection.admin),
-                        children: [
-                          _DrawerNavItem(
-                            icon: Icons.event_note_outlined,
-                            label: 'Gestão de Temporadas',
-                            onTap: () =>
-                                _closeAndRun(widget.onOpenAdminSeasons),
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.fact_check_outlined,
-                            label: 'Avaliar inscrições',
-                            onTap: () => _closeAndRun(widget.onOpenAdminReview),
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.workspace_premium_outlined,
-                            label: 'Patrocinadores',
-                            onTap: () =>
-                                _closeAndRun(widget.onOpenAdminSponsors),
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.factory_outlined,
-                            label: 'Gestão de Fornecedores',
-                            onTap: () =>
-                                _closeAndRun(widget.onOpenAdminSuppliers),
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.campaign_outlined,
-                            label: 'Central de Comunicados',
-                            onTap: () =>
-                                _closeAndRun(widget.onOpenAdminAnnouncements),
-                          ),
-                          _DrawerNavItem(
-                            icon: Icons.admin_panel_settings_outlined,
-                            label: 'Usuários e lojas',
-                            onTap: () => _closeAndRun(widget.onOpenAdminUsers),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    if (isShortScreen) ...[
-                      const SizedBox(height: 10),
-                      _buildSponsorsArea(isAdmin),
-                    ],
-                  ],
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
-
-              if (!isShortScreen) ...[
-                Divider(height: 1, color: dividerColor),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 10),
-                  child: _buildSponsorsArea(isAdmin),
-                ),
-              ],
             ],
           ),
         ),
@@ -801,7 +855,7 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
     );
   }
 
-  Widget _buildSponsorsArea(bool isAdmin) {
+  Widget _buildSponsorsArea(bool isAdmin, {bool expandToFill = false}) {
     final legacyAd = widget.sponsoredAd;
     if (legacyAd != null) {
       return _LegacySponsorCard(
@@ -823,6 +877,7 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
         return SideMenuSponsorsCarousel(
           sponsors: sponsors,
           isAdmin: isAdmin,
+          expandToFill: expandToFill,
           onManageSponsors: () => _closeAndRun(widget.onOpenAdminSponsors),
           onOpenSponsorsProfile: (currentSponsor) {
             Navigator.of(context).maybePop();

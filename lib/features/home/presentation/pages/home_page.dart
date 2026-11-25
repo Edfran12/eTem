@@ -35,10 +35,15 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final GlobalKey<MainPageState> _mainPageKey = GlobalKey<MainPageState>();
   late int _currentIndex;
   late final List<Widget> _pages;
 
   bool get _isMerchant => widget.userRole == 'advertiser';
+
+  void _openSharedSideMenu() {
+    _mainPageKey.currentState?.openSideMenu();
+  }
 
   @override
   void initState() {
@@ -51,9 +56,11 @@ class _HomePageState extends State<HomePage> {
         : 'Minha Loja';
     _pages = [
       MainPage(
+        key: _mainPageKey,
         loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
         user: widget.user,
         userRole: widget.userRole,
+        onNavigateToHome: () => setState(() => _currentIndex = 0),
         onNavigateToSearch: () => setState(() => _currentIndex = 1),
         onNavigateToCategories: () => setState(() => _currentIndex = 1),
         onNavigateToFavorites: () => setState(() => _currentIndex = 2),
@@ -66,6 +73,7 @@ class _HomePageState extends State<HomePage> {
       SearchExplorePage(
         initialCategory: widget.initialSearchCategory,
         loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
+        onOpenMenu: _openSharedSideMenu,
         onBackToHome: () => setState(() => _currentIndex = 0),
         onNavigateToFavorites: () => setState(() => _currentIndex = 2),
         onNavigateToProfile: () => setState(() => _currentIndex = 4),
@@ -76,17 +84,20 @@ class _HomePageState extends State<HomePage> {
           accountName: merchantName,
           repository: widget.storeRepository,
           embeddedInTab: true,
+          onOpenMenu: _openSharedSideMenu,
         )
       else
         const FavoritesPage(),
       OffersPage(
         loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
         onOpenCategories: () => setState(() => _currentIndex = 1),
+        onOpenMenu: _openSharedSideMenu,
       ),
       ProfilePage(
         authGateway: widget.authGateway,
         user: widget.user,
         userRole: widget.userRole,
+        onOpenMenu: _openSharedSideMenu,
       ),
     ];
   }

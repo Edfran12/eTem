@@ -11,6 +11,7 @@ import '../../../chat/presentation/pages/conversations_list_page.dart';
 import '../../../communication/presentation/pages/admin_announcements_page.dart';
 import '../../../communication/presentation/pages/notifications_center_page.dart';
 import '../../../product_search/data/datasources/cloudinary_image_uploader.dart';
+import '../../../product_search/presentation/widgets/etem_top_bar.dart';
 import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
 import '../../../sponsors/presentation/pages/sponsor_profile_page.dart';
 import '../../../suppliers/presentation/pages/admin_suppliers_page.dart';
@@ -24,11 +25,13 @@ class ProfilePage extends StatefulWidget {
     this.authGateway,
     this.user,
     this.userRole = 'customer',
+    this.onOpenMenu,
   });
 
   final AuthGateway? authGateway;
   final AuthenticatedUser? user;
   final String userRole;
+  final VoidCallback? onOpenMenu;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -147,13 +150,26 @@ class _ProfilePageState extends State<ProfilePage> {
         return Scaffold(
           backgroundColor: scaffoldBg,
           appBar: AppBar(
-            title: Text(
-              'Meu Perfil',
-              style: TextStyle(
-                color: titleColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 20,
-              ),
+            automaticallyImplyLeading: false,
+            titleSpacing: 10,
+            title: Row(
+              children: [
+                EtemBrandMenuLeading(onOpenMenu: widget.onOpenMenu),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Meu Perfil',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      color: mutedColor,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
             ),
             centerTitle: false,
             backgroundColor: surfaceBg,

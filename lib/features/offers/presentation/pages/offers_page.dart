@@ -11,6 +11,7 @@ import '../../../product_search/data/services/cep_location_service.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../../product_search/domain/entities/store_profile.dart';
 import '../../../product_search/presentation/pages/product_detail_page.dart';
+import '../../../product_search/presentation/widgets/etem_top_bar.dart';
 import '../../../product_search/presentation/widgets/location_filter_sheet.dart';
 import '../../../product_search/presentation/widgets/product_card.dart';
 import '../../../profile/data/repositories/store_repository.dart';
@@ -25,11 +26,13 @@ class OffersPage extends StatefulWidget {
     this.loadPublishedProducts = false,
     this.initialProducts,
     this.onOpenCategories,
+    this.onOpenMenu,
   });
 
   final bool loadPublishedProducts;
   final List<Product>? initialProducts;
   final VoidCallback? onOpenCategories;
+  final VoidCallback? onOpenMenu;
 
   static int effectiveDiscountPercent(Product product) {
     if (product.discount > 0) return product.discount;
@@ -336,64 +339,71 @@ class _OffersPageState extends State<OffersPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Cabeçalho exclusivo da aba Ofertas
+            // Cabeçalho exclusivo da aba Ofertas com menu lateral e marca eTem
             Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              padding: const EdgeInsets.fromLTRB(12, 8, 14, 10),
               decoration: BoxDecoration(
                 color: surfaceBg,
                 border: Border(
                   bottom: BorderSide(color: borderColor, width: 1.2),
                 ),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: promoHighlight.withValues(
-                        alpha: isDark ? 0.22 : 0.14,
-                      ),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.local_offer_rounded,
-                      color: promoHighlight,
-                      size: 19,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Ofertas',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: titleColor,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18,
-                            letterSpacing: -0.3,
-                          ),
+                  Row(
+                    children: [
+                      EtemBrandMenuLeading(onOpenMenu: widget.onOpenMenu),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
                         ),
-                        Text(
+                        decoration: BoxDecoration(
+                          color: promoHighlight.withValues(
+                            alpha: isDark ? 0.22 : 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.local_offer_rounded,
+                              color: promoHighlight,
+                              size: 13,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'Ofertas',
+                              style: TextStyle(
+                                color: promoHighlight,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
                           'Descontos reais em $cityLabel',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: mutedColor,
-                            fontSize: 11,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
+                      ),
+                      const SizedBox(width: 6),
                   InkWell(
                     onTap: _openLocationFilters,
                     borderRadius: BorderRadius.circular(18),
@@ -465,6 +475,8 @@ class _OffersPageState extends State<OffersPage> {
                     size: 34,
                     iconSize: 20,
                     iconColor: titleColor,
+                  ),
+                    ],
                   ),
                 ],
               ),

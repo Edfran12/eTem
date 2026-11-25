@@ -12,6 +12,17 @@ import '../../domain/entities/campaign.dart';
 import '../widgets/campaign_visual_style.dart';
 import 'black_awareness_campaign_layout.dart';
 
+enum _CampaignSortMode {
+  featured('Destaques', Icons.auto_awesome_rounded),
+  lowestPrice('Menor preço', Icons.arrow_downward_rounded),
+  highestDiscount('Maior desconto', Icons.local_offer_rounded);
+
+  const _CampaignSortMode(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
 class CampaignPage extends StatefulWidget {
   const CampaignPage({
     super.key,
@@ -37,7 +48,11 @@ class CampaignPage extends StatefulWidget {
 }
 
 class _CampaignPageState extends State<CampaignPage> {
+  final GlobalKey _offersSectionKey = GlobalKey();
+
   String? _selectedCategoryFilter;
+  String? _selectedStoreFilter;
+  _CampaignSortMode _sortMode = _CampaignSortMode.featured;
   Stream<List<Product>>? _publishedProductsStream;
 
   @override
@@ -48,6 +63,88 @@ class _CampaignPageState extends State<CampaignPage> {
     } catch (_) {
       _publishedProductsStream = null;
     }
+  }
+
+  void _scrollToOffers() {
+    final targetContext = _offersSectionKey.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Explorando ofertas de ${widget.campaign.title}!'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.darkTeal,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  double _parsePrice(String raw) {
+    final cleaned = raw
+        .replaceAll(RegExp(r'[^0-9,.]'), '')
+        .replaceAll('.', '')
+        .replaceAll(',', '.');
+    return double.tryParse(cleaned) ?? double.infinity;
+  }
+
+  IconData _categoryIcon(String category) {
+    final n = category.toLowerCase();
+    if (n.contains('religios') ||
+        n.contains('terç') ||
+        n.contains('terc') ||
+        n.contains('fé') ||
+        n.contains('devoc') ||
+        n.contains('devoç')) {
+      return Icons.auto_awesome_rounded;
+    }
+    if (n.contains('present') || n.contains('lembran')) {
+      return Icons.card_giftcard_rounded;
+    }
+    if (n.contains('flor')) return Icons.local_florist_rounded;
+    if (n.contains('decora') || n.contains('casa') || n.contains('conforto')) {
+      return Icons.chair_outlined;
+    }
+    if (n.contains('moda') || n.contains('roupa') || n.contains('estilo')) {
+      return Icons.checkroom_rounded;
+    }
+    if (n.contains('calçad') || n.contains('calcad') || n.contains('tênis')) {
+      return Icons.hiking_rounded;
+    }
+    if (n.contains('beleza') || n.contains('cuidado') || n.contains('perfum')) {
+      return Icons.spa_outlined;
+    }
+    if (n.contains('eletrôn') ||
+        n.contains('eletron') ||
+        n.contains('tecnolog')) {
+      return Icons.devices_rounded;
+    }
+    if (n.contains('bebida') ||
+        n.contains('aliment') ||
+        n.contains('gastronom')) {
+      return Icons.restaurant_rounded;
+    }
+    if (n.contains('brinqued') || n.contains('infantil')) {
+      return Icons.toys_outlined;
+    }
+    if (n.contains('escolar') || n.contains('livro')) {
+      return Icons.menu_book_rounded;
+    }
+    if (n.contains('praia') || n.contains('lazer') || n.contains('sol')) {
+      return Icons.wb_sunny_outlined;
+    }
+    if (n.contains('ventil') || n.contains('aquec')) {
+      return Icons.air_rounded;
+    }
+    if (n.contains('artesan') || n.contains('cultur')) {
+      return Icons.palette_outlined;
+    }
+    return Icons.local_mall_outlined;
   }
 
   @override
@@ -100,7 +197,7 @@ class _CampaignPageState extends State<CampaignPage> {
           return Scaffold(
             backgroundColor: palette.scaffoldBg,
             body: Center(
-              child: CircularProgressIndicator(color: palette.accentOnSurface),
+              child: CircularProgressIndicator(color: palette.brandGreen),
             ),
           );
         }
@@ -160,30 +257,19 @@ class _CampaignPageState extends State<CampaignPage> {
         .where((store) => store.isNotEmpty)
         .toSet();
 
-    final filteredProducts = !isPubliclyLaunched
+    // Base de produtos pertencentes à campanha (antes dos filtros de categoria/loja)
+    final baseCampaignProducts = !isPubliclyLaunched
         ? const <Product>[]
         : publishedProducts.where((product) {
             if (product.ownerUid.trim().isEmpty) return false;
             if (approvedIds.isNotEmpty) {
-              if (!approvedIds.contains(product.id)) return false;
-              if (_selectedCategoryFilter != null) {
-                final category = _selectedCategoryFilter!.toLowerCase();
-                return product.category.toLowerCase().contains(category) ||
-                    product.name.toLowerCase().contains(category);
-              }
-              return true;
+              return approvedIds.contains(product.id);
             }
             if (participatingStores.isNotEmpty &&
                 !participatingStores.contains(
                   product.store.trim().toLowerCase(),
                 )) {
               return false;
-            }
-            if (_selectedCategoryFilter != null) {
-              final category = _selectedCategoryFilter!.toLowerCase();
-              return product.category.toLowerCase().contains(category) ||
-                  product.name.toLowerCase().contains(category) ||
-                  product.description.toLowerCase().contains(category);
             }
             if (campaign.relatedCategories.isEmpty) return true;
             return campaign.relatedCategories.any((category) {
@@ -195,28 +281,61 @@ class _CampaignPageState extends State<CampaignPage> {
                   product.description.toLowerCase().contains(normalizedCategory);
             });
           }).toList();
+
+    final filteredProducts = baseCampaignProducts.where((product) {
+      if (_selectedCategoryFilter != null) {
+        final category = _selectedCategoryFilter!.toLowerCase();
+        final matchesCategory =
+            product.category.toLowerCase().contains(category) ||
+            product.name.toLowerCase().contains(category) ||
+            product.description.toLowerCase().contains(category);
+        if (!matchesCategory) return false;
+      }
+      if (_selectedStoreFilter != null) {
+        if (product.store.trim().toLowerCase() !=
+            _selectedStoreFilter!.trim().toLowerCase()) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+
+    switch (_sortMode) {
+      case _CampaignSortMode.featured:
+        break;
+      case _CampaignSortMode.lowestPrice:
+        filteredProducts.sort(
+          (a, b) => _parsePrice(a.price).compareTo(_parsePrice(b.price)),
+        );
+      case _CampaignSortMode.highestDiscount:
+        filteredProducts.sort((a, b) => b.discount.compareTo(a.discount));
+    }
+
     final participatingStoreNames =
-        filteredProducts.map((product) => product.store).toSet().toList()
+        baseCampaignProducts.map((product) => product.store).toSet().toList()
           ..sort();
+
     final palette = CampaignVisualPalette.resolve(
       campaign,
       Theme.of(context).brightness,
     );
     final hasCallout = (campaign.calloutMessage ?? '').trim().isNotEmpty;
+    final hasActiveFilters =
+        _selectedCategoryFilter != null || _selectedStoreFilter != null;
 
     return Scaffold(
       backgroundColor: palette.scaffoldBg,
-      // 1. TOPO ADAPTATIVO COM LOGO eTem + ÍCONE TEMÁTICO + TEMA + LOCALIZAÇÃO
+      // 1. TOPO INSTITUCIONAL eTem (PRESERVA O VERDE ORIGINAL DA MARCA)
       appBar: AppBar(
         backgroundColor: palette.surfaceBg,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leadingWidth: 40,
+        leadingWidth: 42,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             color: palette.titleColor,
-            size: 20,
+            size: 19,
           ),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -239,12 +358,14 @@ class _CampaignPageState extends State<CampaignPage> {
                 style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w900,
-                  color: palette.titleColor,
+                  color: palette.isDark
+                      ? const Color(0xFFF1F8F7)
+                      : AppColors.darkTeal,
                   letterSpacing: -0.8,
                 ),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 6),
             _buildTopThematicIcon(campaign, palette),
           ],
         ),
@@ -294,7 +415,7 @@ class _CampaignPageState extends State<CampaignPage> {
                   Icon(
                     Icons.location_on,
                     size: 15,
-                    color: palette.accentOnSurface,
+                    color: palette.brandGreen,
                   ),
                   const SizedBox(width: 3),
                   Flexible(
@@ -320,153 +441,96 @@ class _CampaignPageState extends State<CampaignPage> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: const EdgeInsets.only(bottom: 36),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 2. BANNER TEMÁTICO ADAPTATIVO (CORES, FORMAS E TÍTULO DE RELEVÂNCIA)
-            _buildThematicBanner(campaign, palette),
+            // 2. BANNER TEMÁTICO PRINCIPAL VALORIZADO
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: _buildThematicBanner(
+                campaign,
+                palette,
+                offerCount: baseCampaignProducts.length,
+                storeCount: participatingStoreNames.length,
+              ),
+            ),
 
+            // 3. MENSAGEM DE DESTAQUE / MANIFESTO DA TEMPORADA
             if (hasCallout) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               _buildRelevanceCallout(campaign, palette),
             ],
 
-            const SizedBox(height: 20),
-
-            // Categorias Selecionadas para Esta Temporada
+            // 4. CATEGORIAS DA TEMPORADA (BOTÕES MODERNOS COM ÍCONES)
             if (campaign.relatedCategories.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: palette.subtleBg,
-                        shape: BoxShape.circle,
-                        border: palette.isDark
-                            ? Border.all(color: palette.borderColor)
-                            : null,
-                      ),
-                      child: Icon(
-                        campaign.iconData,
-                        size: 16,
-                        color: palette.accentOnSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Categorias da Temporada',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: palette.titleColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 22),
+              _buildSectionHeading(
+                title: 'Categorias da Temporada',
+                icon: Icons.grid_view_rounded,
+                palette: palette,
+                trailing: _selectedCategoryFilter != null
+                    ? _buildClearPill(
+                        label: 'Limpar',
+                        palette: palette,
+                        onTap: () =>
+                            setState(() => _selectedCategoryFilter = null),
+                      )
+                    : null,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               SizedBox(
-                height: 38,
+                height: 44,
                 child: ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
                   itemCount: campaign.relatedCategories.length + 1,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(width: 8),
+                  separatorBuilder: (_, _) => const SizedBox(width: 9),
                   itemBuilder: (context, index) {
-                    final selectedChipBg = palette.isDark
-                        ? palette.badgeBg
-                        : palette.bannerGradient.first;
-                    final selectedChipText = palette.isDark
-                        ? palette.badgeText
-                        : Colors.white;
                     if (index == 0) {
-                      final isAll = _selectedCategoryFilter == null;
-                      return ChoiceChip(
-                        selected: isAll,
-                        label: const Text('Todas'),
-                        showCheckmark: false,
-                        backgroundColor: palette.surfaceBg,
-                        selectedColor: selectedChipBg,
-                        side: BorderSide(
-                          color: isAll
-                              ? Colors.transparent
-                              : palette.borderColor,
-                        ),
-                        labelStyle: TextStyle(
-                          color: isAll ? selectedChipText : palette.titleColor,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                        onSelected: (_) =>
+                      return _buildCategoryPill(
+                        label: 'Todas',
+                        icon: Icons.auto_awesome_mosaic_rounded,
+                        isSelected: _selectedCategoryFilter == null,
+                        palette: palette,
+                        onTap: () =>
                             setState(() => _selectedCategoryFilter = null),
                       );
                     }
-                    final cat = campaign.relatedCategories[index - 1];
-                    final isSelected = _selectedCategoryFilter == cat;
-                    return ChoiceChip(
-                      selected: isSelected,
-                      label: Text(cat),
-                      showCheckmark: false,
-                      backgroundColor: palette.surfaceBg,
-                      selectedColor: selectedChipBg,
-                      side: BorderSide(
-                        color: isSelected
-                            ? Colors.transparent
-                            : palette.borderColor,
-                      ),
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? selectedChipText
-                            : palette.titleColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                      onSelected: (_) {
-                        setState(() {
-                          _selectedCategoryFilter = isSelected ? null : cat;
-                        });
-                      },
+                    final category = campaign.relatedCategories[index - 1];
+                    final isSelected = _selectedCategoryFilter == category;
+                    return _buildCategoryPill(
+                      label: category,
+                      icon: _categoryIcon(category),
+                      isSelected: isSelected,
+                      palette: palette,
+                      onTap: () => setState(() {
+                        _selectedCategoryFilter = isSelected ? null : category;
+                      }),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 20),
             ],
 
-            // Lojas Participantes
+            // 5. LOJAS PARTICIPANTES (INTERATIVAS PARA FILTRO RÁPIDO)
             if (participatingStoreNames.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.storefront_rounded,
-                      size: 20,
-                      color: palette.accentOnSurface,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Lojas Participantes',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: palette.titleColor,
-                        ),
+              const SizedBox(height: 22),
+              _buildSectionHeading(
+                title: 'Lojas Participantes',
+                icon: Icons.storefront_rounded,
+                palette: palette,
+                trailing: _selectedStoreFilter != null
+                    ? _buildClearPill(
+                        label: 'Todas as lojas',
+                        palette: palette,
+                        onTap: () =>
+                            setState(() => _selectedStoreFilter = null),
+                      )
+                    : _buildCountBadge(
+                        '${participatingStoreNames.length} ${participatingStoreNames.length == 1 ? 'loja' : 'lojas'}',
+                        palette: palette,
                       ),
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 10),
               SizedBox(
@@ -475,141 +539,601 @@ class _CampaignPageState extends State<CampaignPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
                   itemCount: participatingStoreNames.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(width: 10),
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
                   itemBuilder: (context, index) {
                     final store = participatingStoreNames[index];
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.surfaceBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: palette.borderColor),
-                        boxShadow: palette.isDark
-                            ? const []
-                            : const [
-                                BoxShadow(
-                                  color: Color(0x06073B3A),
-                                  blurRadius: 4,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundColor: palette.subtleBg,
-                            child: Text(
-                              store.substring(0, 1).toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: palette.accentOnSurface,
-                              ),
-                            ),
+                    final isSelected = _selectedStoreFilter == store;
+                    return _buildStoreChip(
+                      store: store,
+                      isSelected: isSelected,
+                      palette: palette,
+                      onTap: () => setState(() {
+                        _selectedStoreFilter = isSelected ? null : store;
+                      }),
+                    );
+                  },
+                ),
+              ),
+            ],
+
+            // 6. VITRINE DE OFERTAS DA TEMPORADA
+            const SizedBox(height: 24),
+            Padding(
+              key: _offersSectionKey,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          campaign.sectionTitle?.trim().isNotEmpty == true
+                              ? campaign.sectionTitle!.trim()
+                              : 'Ofertas da Temporada',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: palette.titleColor,
+                            letterSpacing: -0.3,
                           ),
-                          const SizedBox(width: 8),
+                        ),
+                        if (hasActiveFilters) ...[
+                          const SizedBox(height: 2),
                           Text(
-                            store,
+                            [
+                              ?_selectedCategoryFilter,
+                              ?_selectedStoreFilter,
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: palette.titleColor,
+                              fontWeight: FontWeight.w600,
+                              color: palette.accentOnSurface,
                             ),
                           ),
                         ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildCountBadge(
+                    filteredProducts.length == 1
+                        ? '1 oferta'
+                        : '${filteredProducts.length} ofertas',
+                    palette: palette,
+                    highlighted: filteredProducts.isNotEmpty,
+                  ),
+                ],
+              ),
+            ),
+
+            if (filteredProducts.length > 1) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 34,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _CampaignSortMode.values.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final mode = _CampaignSortMode.values[index];
+                    final selected = _sortMode == mode;
+                    return InkWell(
+                      onTap: () => setState(() => _sortMode = mode),
+                      borderRadius: BorderRadius.circular(999),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? palette.subtleBg : palette.surfaceBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: selected
+                                ? (palette.isSacredTheme
+                                      ? palette.goldAccent
+                                      : palette.accentOnSurface)
+                                : palette.borderColor,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              mode.icon,
+                              size: 13.5,
+                              color: selected
+                                  ? palette.accentOnSurface
+                                  : palette.mutedColor,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              mode.label,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: selected
+                                    ? palette.titleColor
+                                    : palette.mutedColor,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 24),
             ],
 
-            // Vitrine de Produtos da Temporada
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      campaign.sectionTitle ?? 'Produtos da Temporada',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: palette.titleColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      '${filteredProducts.length} itens encontrados',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: palette.mutedColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: filteredProducts.isEmpty
-                  ? Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        color: palette.surfaceBg,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: palette.borderColor),
-                      ),
-                      child: Text(
-                        !isPubliclyLaunched
-                            ? (campaign.effectiveLaunchDate != null
-                                  ? 'Esta temporada será lançada oficialmente em '
-                                        '${campaign.effectiveLaunchDate!.day.toString().padLeft(2, '0')}/'
-                                        '${campaign.effectiveLaunchDate!.month.toString().padLeft(2, '0')}/'
-                                        '${campaign.effectiveLaunchDate!.year}.'
-                                  : 'Esta temporada ainda está em preparação para lançamento público.')
-                            : 'As lojas participantes ainda não publicaram produtos nesta campanha.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: palette.mutedColor,
-                          fontSize: 13,
-                        ),
-                      ),
+                  ? _buildEmptyOffersState(
+                      campaign: campaign,
+                      palette: palette,
+                      isPubliclyLaunched: isPubliclyLaunched,
+                      hasActiveFilters: hasActiveFilters,
                     )
-                  : GridView.builder(
-                      physics: const NeverScrollableScrollPhysics(),
-                      shrinkWrap: true,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisExtent: 320,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                          ),
-                      itemCount: filteredProducts.length,
-                      itemBuilder: (context, index) {
-                        return ProductCard(product: filteredProducts[index]);
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final columns = constraints.maxWidth >= 760
+                            ? 3
+                            : 2;
+                        return GridView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          shrinkWrap: true,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisExtent: 324,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                              ),
+                          itemCount: filteredProducts.length,
+                          itemBuilder: (context, index) {
+                            return ProductCard(
+                              product: filteredProducts[index],
+                            );
+                          },
+                        );
                       },
                     ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeading({
+    required String title,
+    required IconData icon,
+    required CampaignVisualPalette palette,
+    Widget? trailing,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: palette.subtleBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: palette.isSacredTheme
+                    ? palette.goldAccent.withValues(alpha: 0.38)
+                    : palette.borderColor,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              icon,
+              size: 16,
+              color: palette.isSacredTheme
+                  ? palette.goldAccent
+                  : palette.accentOnSurface,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: palette.titleColor,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing,
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCountBadge(
+    String label, {
+    required CampaignVisualPalette palette,
+    bool highlighted = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: highlighted ? palette.subtleBg : palette.surfaceBg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: highlighted && palette.isSacredTheme
+              ? palette.goldAccent.withValues(alpha: 0.45)
+              : palette.borderColor,
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: highlighted ? palette.accentOnSurface : palette.mutedColor,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildClearPill({
+    required String label,
+    required CampaignVisualPalette palette,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: palette.subtleBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: palette.borderColor),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.close_rounded, size: 13, color: palette.accentOnSurface),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: palette.accentOnSurface,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryPill({
+    required String label,
+    required IconData icon,
+    required bool isSelected,
+    required CampaignVisualPalette palette,
+    required VoidCallback onTap,
+  }) {
+    final selectedBg = palette.isSacredTheme
+        ? const Color(0xFF1E2B7A)
+        : (palette.isDark ? palette.badgeBg : palette.bannerGradient.first);
+    final selectedText = palette.isSacredTheme
+        ? Colors.white
+        : (palette.isDark ? palette.badgeText : Colors.white);
+    final selectedIconColor = palette.isSacredTheme
+        ? const Color(0xFFF6D365)
+        : selectedText;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? selectedBg : palette.surfaceBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? (palette.isSacredTheme
+                        ? const Color(0xFFF6D365)
+                        : Colors.transparent)
+                  : palette.borderColor,
+              width: isSelected ? 1.3 : 1.0,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: selectedBg.withValues(
+                        alpha: palette.isDark ? 0.35 : 0.22,
+                      ),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isSelected
+                    ? selectedIconColor
+                    : (palette.isSacredTheme
+                          ? palette.goldAccent
+                          : palette.accentOnSurface),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  color: isSelected ? selectedText : palette.titleColor,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoreChip({
+    required String store,
+    required bool isSelected,
+    required CampaignVisualPalette palette,
+    required VoidCallback onTap,
+  }) {
+    final selectedBg = palette.isSacredTheme
+        ? const Color(0xFF1E2B7A)
+        : palette.bannerGradient.first;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? selectedBg : palette.surfaceBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? (palette.isSacredTheme
+                        ? const Color(0xFFF6D365)
+                        : palette.headlineAccent)
+                  : palette.borderColor,
+            ),
+            boxShadow: palette.isDark || isSelected
+                ? const []
+                : const [
+                    BoxShadow(
+                      color: Color(0x07073B3A),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 13,
+                backgroundColor: isSelected
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : palette.subtleBg,
+                child: Text(
+                  store.substring(0, 1).toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: isSelected
+                        ? (palette.isSacredTheme
+                              ? const Color(0xFFF6D365)
+                              : Colors.white)
+                        : palette.accentOnSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                store,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : palette.titleColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Estado vazio elegante e temático com ilustração sutil e ação contextual.
+  Widget _buildEmptyOffersState({
+    required Campaign campaign,
+    required CampaignVisualPalette palette,
+    required bool isPubliclyLaunched,
+    required bool hasActiveFilters,
+  }) {
+    final String title;
+    final String subtitle;
+    if (hasActiveFilters) {
+      title = 'Nenhuma oferta neste filtro';
+      subtitle =
+          'Experimente limpar os filtros de categoria ou loja para ver todas as ofertas disponíveis nesta temporada.';
+    } else if (!isPubliclyLaunched) {
+      title = 'Temporada em preparação';
+      subtitle = campaign.effectiveLaunchDate != null
+          ? 'Esta temporada será lançada oficialmente em '
+                '${campaign.effectiveLaunchDate!.day.toString().padLeft(2, '0')}/'
+                '${campaign.effectiveLaunchDate!.month.toString().padLeft(2, '0')}/'
+                '${campaign.effectiveLaunchDate!.year}. Os lojistas locais estão selecionando suas melhores ofertas.'
+          : 'As lojas participantes estão enviando seus produtos para curadoria. Em breve a vitrine estará disponível.';
+    } else {
+      title = 'Ofertas especiais chegando em breve';
+      subtitle =
+          'Os lojistas locais ainda estão finalizando a curadoria de produtos para ${campaign.title}. Volte em breve para conferir as novidades.';
+    }
+
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: palette.calloutGradient,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: palette.isSacredTheme
+              ? palette.goldAccent.withValues(alpha: 0.36)
+              : palette.borderColor,
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: palette.isDark ? 0.55 : 0.72,
+                child: CampaignShapesBackdrop(
+                  shape: campaign.effectiveVisualShape,
+                  primaryColor: palette.goldAccent,
+                  secondaryColor: palette.accentOnSurface,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Medalhão temático ilustrado
+                Container(
+                  width: 66,
+                  height: 66,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: palette.bannerGradient,
+                    ),
+                    border: Border.all(
+                      color: palette.headlineAccent.withValues(alpha: 0.75),
+                      width: 1.6,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: palette.bannerGradient.first.withValues(
+                          alpha: 0.28,
+                        ),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    hasActiveFilters
+                        ? Icons.filter_alt_off_rounded
+                        : (palette.isSacredTheme
+                              ? Icons.auto_awesome_rounded
+                              : campaign.iconData),
+                    size: 28,
+                    color: palette.headlineAccent,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: palette.titleColor,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: palette.mutedColor,
+                      fontSize: 13,
+                      height: 1.42,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (hasActiveFilters) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: palette.brandGreen,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                    ),
+                    onPressed: () => setState(() {
+                      _selectedCategoryFilter = null;
+                      _selectedStoreFilter = null;
+                    }),
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: const Text(
+                      'Ver todas as ofertas',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -620,6 +1144,23 @@ class _CampaignPageState extends State<CampaignPage> {
     CampaignVisualPalette palette,
   ) {
     final normalized = '${campaign.id} ${campaign.title}'.toLowerCase();
+    if (palette.isSacredTheme) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: palette.subtleBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: palette.goldAccent.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Icon(
+          Icons.auto_awesome_rounded,
+          size: 13,
+          color: palette.goldAccent,
+        ),
+      );
+    }
     if (normalized.contains('inverno') ||
         normalized.contains('verao') ||
         normalized.contains('verão') ||
@@ -683,10 +1224,15 @@ class _CampaignPageState extends State<CampaignPage> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: CampaignShapesBackdrop(
-                shape: campaign.effectiveVisualShape,
-                primaryColor: palette.headlineAccent,
-                secondaryColor: palette.calloutBorder,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.65,
+                  child: CampaignShapesBackdrop(
+                    shape: campaign.effectiveVisualShape,
+                    primaryColor: palette.goldAccent,
+                    secondaryColor: palette.calloutBorder,
+                  ),
+                ),
               ),
             ),
             Padding(
@@ -694,23 +1240,29 @@ class _CampaignPageState extends State<CampaignPage> {
               child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       color: palette.surfaceBg,
                       shape: BoxShape.circle,
                       border: Border.all(color: palette.calloutBorder),
                     ),
                     alignment: Alignment.center,
-                    child: campaign.iconEmoji.trim().isNotEmpty
+                    child: palette.isSacredTheme
+                        ? Icon(
+                            Icons.auto_awesome_rounded,
+                            color: palette.goldAccent,
+                            size: 20,
+                          )
+                        : campaign.iconEmoji.trim().isNotEmpty
                         ? Text(
                             campaign.iconEmoji,
-                            style: const TextStyle(fontSize: 20),
+                            style: const TextStyle(fontSize: 19),
                           )
                         : Icon(
                             campaign.iconData,
                             color: palette.accentOnSurface,
-                            size: 22,
+                            size: 20,
                           ),
                   ),
                   const SizedBox(width: 12),
@@ -719,9 +1271,9 @@ class _CampaignPageState extends State<CampaignPage> {
                       message,
                       style: TextStyle(
                         color: palette.calloutTitleColor,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        height: 1.3,
+                        fontSize: 13.2,
+                        fontWeight: FontWeight.w700,
+                        height: 1.35,
                       ),
                     ),
                   ),
@@ -734,16 +1286,40 @@ class _CampaignPageState extends State<CampaignPage> {
     );
   }
 
-  /// Constrói o banner temático com paleta, título de relevância em destaque e formas exclusivas.
+  String? _campaignPeriodBadge(Campaign campaign) {
+    final start = campaign.startDate;
+    final end = campaign.endDate;
+    String fmt(DateTime d) =>
+        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    if (start != null && end != null) return '${fmt(start)} a ${fmt(end)}';
+    if (end != null) return 'Até ${fmt(end)}';
+    if (campaign.isOpenForRegistrations()) return 'Inscrições abertas';
+    return null;
+  }
+
+  /// Constrói o banner temático principal com imagem valorizada, degradê elegante,
+  /// detalhes dourados discretos e hierarquia editorial clara.
   Widget _buildThematicBanner(
     Campaign campaign,
-    CampaignVisualPalette palette,
-  ) {
+    CampaignVisualPalette palette, {
+    required int offerCount,
+    required int storeCount,
+  }) {
     final backgroundImage = _buildBannerBackgroundImage(campaign);
-    final pillBg = palette.isDark ? palette.surfaceBg : Colors.white;
-    final pillTextColor = palette.isDark
-        ? palette.headlineAccent
-        : palette.bannerGradient.first;
+    final periodLabel = _campaignPeriodBadge(campaign);
+    final rawHeadline = campaign.headline.trim().isNotEmpty
+        ? campaign.headline.trim()
+        : campaign.title.trim();
+    final description = campaign.description.trim();
+
+    final ctaBg = palette.isSacredTheme
+        ? const Color(0xFFF6D365)
+        : (palette.isDark ? palette.surfaceBg : Colors.white);
+    final ctaText = palette.isSacredTheme
+        ? const Color(0xFF0B1540)
+        : (palette.isDark
+              ? palette.headlineAccent
+              : palette.bannerGradient.first);
 
     return Container(
       width: double.infinity,
@@ -753,20 +1329,26 @@ class _CampaignPageState extends State<CampaignPage> {
           end: Alignment.bottomRight,
           colors: palette.bannerGradient,
         ),
-        border: palette.isDark
-            ? Border(
-                bottom: BorderSide(color: palette.borderColor),
-              )
-            : null,
-        boxShadow: palette.isDark
-            ? const []
-            : const [
-                BoxShadow(
-                  color: Color(0x18073B3A),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: palette.isSacredTheme
+              ? palette.goldAccent.withValues(
+                  alpha: palette.isDark ? 0.55 : 0.45,
+                )
+              : palette.isDark
+              ? palette.borderColor
+              : Colors.white.withValues(alpha: 0.18),
+          width: palette.isSacredTheme ? 1.25 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: palette.bannerGradient.first.withValues(
+              alpha: palette.isDark ? 0.42 : 0.24,
+            ),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -779,160 +1361,276 @@ class _CampaignPageState extends State<CampaignPage> {
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    colors: [
-                      palette.bannerGradient.first.withValues(alpha: 0.92),
-                      palette.bannerGradient.first.withValues(alpha: 0.72),
-                      palette.bannerGradient.last.withValues(alpha: 0.42),
-                    ],
+                    colors: palette.isSacredTheme
+                        ? [
+                            palette.bannerGradient.first.withValues(alpha: 0.94),
+                            palette.bannerGradient[1].withValues(alpha: 0.78),
+                            palette.bannerGradient.last.withValues(alpha: 0.34),
+                            Colors.transparent,
+                          ]
+                        : [
+                            palette.bannerGradient.first.withValues(alpha: 0.92),
+                            palette.bannerGradient.first.withValues(alpha: 0.68),
+                            palette.bannerGradient.last.withValues(alpha: 0.28),
+                            Colors.transparent,
+                          ],
+                    stops: const [0.0, 0.44, 0.76, 1.0],
                   ),
                 ),
               ),
             ),
           ],
 
+          // Elementos decorativos sutis (estrelas, brilhos, arabescos e florais)
           Positioned.fill(
-            child: CampaignShapesBackdrop(
-              shape: campaign.effectiveVisualShape,
-              primaryColor: palette.headlineAccent,
-              secondaryColor: Colors.white,
-            ),
-          ),
-
-          Positioned(
-            right: 14,
-            bottom: 12,
             child: IgnorePointer(
-              child: Icon(
-                campaign.iconData,
-                size: 74,
-                color: palette.headlineAccent.withValues(alpha: 0.24),
+              child: CampaignShapesBackdrop(
+                shape: campaign.effectiveVisualShape,
+                primaryColor: palette.headlineAccent,
+                secondaryColor: Colors.white,
               ),
             ),
           ),
 
+          // Filete dourado sutil no topo para campanhas especiais
+          if (palette.isSacredTheme)
+            Positioned(
+              top: 0,
+              left: 24,
+              right: 24,
+              child: Container(
+                height: 2,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      const Color(0xFFF6D365).withValues(alpha: 0.78),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (campaign.tag.trim().isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.badgeBg,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      campaign.tag.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.badgeText,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (campaign.tag.trim().isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.badgeBg.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: palette.isSacredTheme
+                                ? const Color(0xFFF6D365).withValues(alpha: 0.65)
+                                : Colors.white.withValues(alpha: 0.26),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              palette.isSacredTheme
+                                  ? Icons.auto_awesome_rounded
+                                  : campaign.iconData,
+                              size: 12,
+                              color: palette.badgeText,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              campaign.tag.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: palette.badgeText,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-
-                CampaignStyledHeadline(
-                  text: campaign.headline,
-                  highlightColor: palette.headlineAccent,
-                  baseColor: Colors.white,
-                  baseFontSize: 22,
-                  accentFontSize: 24,
-                  splitTwoWordsOnNewLine: false,
-                  maxLines: 3,
-                ),
-
-                const SizedBox(height: 8),
-
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Text(
-                    campaign.description,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      fontSize: 12.5,
-                      height: 1.35,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                    if (periodLabel != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_today_rounded,
+                              size: 11,
+                              color: Colors.white.withValues(alpha: 0.90),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              periodLabel,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.94),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
 
                 const SizedBox(height: 14),
 
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Explorando ofertas da ${campaign.title}!',
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                          backgroundColor: AppColors.darkTeal,
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(24),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 9,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: CampaignStyledHeadline(
+                    text: rawHeadline,
+                    highlightColor: palette.headlineAccent,
+                    baseColor: Colors.white,
+                    baseFontSize: 23,
+                    accentFontSize: 25,
+                    splitTwoWordsOnNewLine: false,
+                    maxLines: 3,
+                    shadows: const [
+                      Shadow(
+                        color: Color(0x66000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 2),
                       ),
-                      decoration: BoxDecoration(
-                        color: pillBg,
-                        borderRadius: BorderRadius.circular(24),
-                        border: palette.isDark
-                            ? Border.all(
-                                color: palette.headlineAccent.withValues(
-                                  alpha: 0.55,
-                                ),
-                              )
-                            : null,
-                        boxShadow: palette.isDark
-                            ? const []
-                            : const [
-                                BoxShadow(
-                                  color: Color(0x22000000),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 3),
-                                ),
-                              ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              campaign.actionLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: pillTextColor,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 15,
-                            color: pillTextColor,
+                    ],
+                  ),
+                ),
+
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 310),
+                    child: Text(
+                      description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        fontSize: 13,
+                        height: 1.38,
+                        fontWeight: FontWeight.w500,
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x55000000),
+                            blurRadius: 6,
+                            offset: Offset(0, 1),
                           ),
                         ],
                       ),
                     ),
                   ),
+                ],
+
+                const SizedBox(height: 16),
+
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: _scrollToOffers,
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ctaBg,
+                            borderRadius: BorderRadius.circular(999),
+                            border: !palette.isSacredTheme && palette.isDark
+                                ? Border.all(
+                                    color: palette.headlineAccent.withValues(
+                                      alpha: 0.55,
+                                    ),
+                                  )
+                                : null,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.22),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                campaign.actionLabel.trim().isNotEmpty
+                                    ? campaign.actionLabel.trim()
+                                    : 'Ver ofertas',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: ctaText,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.arrow_downward_rounded,
+                                size: 15,
+                                color: ctaText,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (offerCount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Text(
+                          storeCount > 0
+                              ? '$offerCount ofertas · $storeCount lojas'
+                              : '$offerCount ofertas',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),

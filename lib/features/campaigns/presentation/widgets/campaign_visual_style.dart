@@ -66,6 +66,9 @@ Widget buildCampaignSourceImage(
 class CampaignVisualPalette {
   const CampaignVisualPalette({
     required this.isDark,
+    required this.isSacredTheme,
+    required this.brandGreen,
+    required this.goldAccent,
     required this.scaffoldBg,
     required this.surfaceBg,
     required this.subtleBg,
@@ -85,6 +88,9 @@ class CampaignVisualPalette {
   });
 
   final bool isDark;
+  final bool isSacredTheme;
+  final Color brandGreen;
+  final Color goldAccent;
   final Color scaffoldBg;
   final Color surfaceBg;
   final Color subtleBg;
@@ -102,31 +108,68 @@ class CampaignVisualPalette {
   final Color calloutSubtitleColor;
   final Color shapeTint;
 
+  static bool isReligiousCampaign(Campaign campaign) {
+    final text = '${campaign.id} ${campaign.title} ${campaign.tag}'
+        .toLowerCase();
+    return text.contains('aparecida') ||
+        text.contains('nossa senhora') ||
+        text.contains('padroeira') ||
+        text.contains('religios') ||
+        text.contains('fé');
+  }
+
   static CampaignVisualPalette resolve(
     Campaign campaign,
     Brightness brightness,
   ) {
     final isDark = brightness == Brightness.dark;
-    final idAndTitle = '${campaign.id} ${campaign.title}'.toLowerCase();
+    final idAndTitle = '${campaign.id} ${campaign.title} ${campaign.tag}'
+        .toLowerCase();
+    final isSacred = isReligiousCampaign(campaign);
     final isBlackAwareness =
         idAndTitle.contains('consciência') ||
         idAndTitle.contains('consciencia');
     final isInverno = idAndTitle.contains('inverno');
     final isVerao = idAndTitle.contains('verão') || idAndTitle.contains('verao');
     final isNatal = idAndTitle.contains('natal');
+    final isSaoJoao =
+        idAndTitle.contains('são joão') ||
+        idAndTitle.contains('sao joao') ||
+        idAndTitle.contains('junin');
+    final isDiaDasMaes =
+        idAndTitle.contains('mães') || idAndTitle.contains('maes');
 
     final rawAccent = campaign.accentColor;
     final accentHsl = HSLColor.fromColor(rawAccent);
     final isNeutralDark = accentHsl.saturation < 0.14 && accentHsl.lightness < 0.25;
 
+    final brandGreen = isDark
+        ? const Color(0xFF00E699)
+        : AppColors.primaryGreen;
+
+    final Color goldAccent;
+    if (isSacred) {
+      goldAccent = isDark ? const Color(0xFFF6D365) : const Color(0xFFC8921E);
+    } else if (isNatal || isSaoJoao) {
+      goldAccent = isDark ? const Color(0xFFFDE047) : const Color(0xFFD97706);
+    } else {
+      goldAccent = isDark ? const Color(0xFFF5D06B) : const Color(0xFFD49A2A);
+    }
+
     // Cor de relevância no banner/título de destaque (brilha sobre degradê escuro)
     final Color headlineAccent;
-    if (isBlackAwareness) {
+    if (isSacred) {
+      headlineAccent = const Color(0xFFF6D365);
+    } else if (isBlackAwareness) {
       headlineAccent = const Color(0xFF00F090);
     } else if (isVerao) {
       headlineAccent = const Color(0xFFFFC928);
     } else if (isNatal) {
       headlineAccent = const Color(0xFFFDE047);
+    } else if (isSaoJoao) {
+      headlineAccent = const Color(0xFFFCD34D);
+    } else if (isDiaDasMaes) {
+      headlineAccent = const Color(0xFFF9A8D4);
     } else if (isInverno) {
       headlineAccent = const Color(0xFF7DD3FC);
     } else if (isNeutralDark) {
@@ -140,7 +183,13 @@ class CampaignVisualPalette {
 
     // Gradiente hero próprio por campanha (profundo e contrastado)
     final List<Color> bannerGradient;
-    if (isBlackAwareness) {
+    if (isSacred) {
+      bannerGradient = const [
+        Color(0xFF0B1540),
+        Color(0xFF1E2B7A),
+        Color(0xFF4C1D95),
+      ];
+    } else if (isBlackAwareness) {
       bannerGradient = const [
         Color(0xFF022017),
         Color(0xFF05422F),
@@ -163,6 +212,18 @@ class CampaignVisualPalette {
         Color(0xFF4C0D19),
         Color(0xFF881337),
         Color(0xFFB45309),
+      ];
+    } else if (isSaoJoao) {
+      bannerGradient = const [
+        Color(0xFF5C1D0C),
+        Color(0xFF9A3412),
+        Color(0xFFD97706),
+      ];
+    } else if (isDiaDasMaes) {
+      bannerGradient = const [
+        Color(0xFF500724),
+        Color(0xFF9D174D),
+        Color(0xFFBE185D),
       ];
     } else if (isNeutralDark) {
       bannerGradient = const [
@@ -188,7 +249,11 @@ class CampaignVisualPalette {
 
     // Cor legível sobre cards e cabeçalhos no tema ativo
     final Color accentOnSurface;
-    if (isNeutralDark) {
+    if (isSacred) {
+      accentOnSurface = isDark
+          ? const Color(0xFFF6D365)
+          : const Color(0xFF1E2B7A);
+    } else if (isNeutralDark) {
       accentOnSurface = isDark
           ? const Color(0xFFFBBF24)
           : const Color(0xFF0F172A);
@@ -203,35 +268,53 @@ class CampaignVisualPalette {
           : rawAccent;
     }
 
-    final Color tintBase = isNeutralDark
+    final Color tintBase = isSacred
+        ? const Color(0xFF283593)
+        : isNeutralDark
         ? (isDark ? const Color(0xFF10B981) : const Color(0xFF0F172A))
         : rawAccent;
 
-    final scaffoldBg = isDark
+    final scaffoldBg = isSacred
+        ? (isDark ? const Color(0xFF090F26) : const Color(0xFFF6F7FC))
+        : isDark
         ? Color.lerp(const Color(0xFF051F20), tintBase, 0.09)!
         : Color.lerp(const Color(0xFFF7FAF9), tintBase, 0.045)!;
 
-    final surfaceBg = isDark
+    final surfaceBg = isSacred
+        ? (isDark ? const Color(0xFF111A3A) : Colors.white)
+        : isDark
         ? Color.lerp(const Color(0xFF0B2A2D), tintBase, 0.10)!
         : Colors.white;
 
-    final subtleBg = isDark
+    final subtleBg = isSacred
+        ? (isDark ? const Color(0xFF19244D) : const Color(0xFFEEF1FA))
+        : isDark
         ? Color.lerp(const Color(0xFF103539), tintBase, 0.16)!
         : Color.lerp(const Color(0xFFF1F5F4), tintBase, 0.10)!;
 
-    final borderColor = isDark
+    final borderColor = isSacred
+        ? (isDark
+              ? const Color(0xFF2D3A6E)
+              : const Color(0xFFDDE3F4))
+        : isDark
         ? Color.lerp(const Color(0xFF19494E), tintBase, 0.24)!
         : Color.lerp(const Color(0xFFE2E8F0), tintBase, 0.22)!;
 
-    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkTeal;
+    final titleColor = isDark
+        ? const Color(0xFFF4F7FB)
+        : (isSacred ? const Color(0xFF131D47) : AppColors.darkTeal);
     final mutedColor = isDark
-        ? const Color(0xFF9BB8B8)
-        : const Color(0xFF64748B);
+        ? (isSacred ? const Color(0xFFA5B1D4) : const Color(0xFF9BB8B8))
+        : (isSacred ? const Color(0xFF5A658A) : const Color(0xFF64748B));
 
-    final badgeBg = isBlackAwareness
+    final badgeBg = isSacred
+        ? const Color(0xFF1D2B6E)
+        : isBlackAwareness
         ? const Color(0xFF086948)
         : (isNeutralDark ? const Color(0xFFD97706) : rawAccent);
-    final badgeText = badgeBg.computeLuminance() > 0.55
+    final badgeText = isSacred
+        ? const Color(0xFFFCE38A)
+        : badgeBg.computeLuminance() > 0.55
         ? const Color(0xFF072527)
         : Colors.white;
 
@@ -240,7 +323,18 @@ class CampaignVisualPalette {
     final Color calloutBorder;
     final Color calloutTitleColor;
     final Color calloutSubtitleColor;
-    if (isBlackAwareness) {
+    if (isSacred) {
+      calloutGradient = isDark
+          ? const [Color(0xFF141D45), Color(0xFF23194D)]
+          : const [Color(0xFFF3F4FC), Color(0xFFFCF7E8)];
+      calloutBorder = isDark
+          ? const Color(0xFFF6D365).withValues(alpha: 0.34)
+          : const Color(0xFFC8921E).withValues(alpha: 0.32);
+      calloutTitleColor = isDark
+          ? const Color(0xFFF8FAFC)
+          : const Color(0xFF16214E);
+      calloutSubtitleColor = goldAccent;
+    } else if (isBlackAwareness) {
       calloutGradient = isDark
           ? const [Color(0xFF1D2212), Color(0xFF2B2410)]
           : const [Color(0xFFFFF0CD), Color(0xFFFFE3A1)];
@@ -270,12 +364,17 @@ class CampaignVisualPalette {
       calloutSubtitleColor = accentOnSurface;
     }
 
-    final shapeTint = isDark
+    final shapeTint = isSacred
+        ? const Color(0xFFF6D365).withValues(alpha: isDark ? 0.26 : 0.24)
+        : isDark
         ? headlineAccent.withValues(alpha: 0.24)
         : Colors.white.withValues(alpha: 0.20);
 
     return CampaignVisualPalette(
       isDark: isDark,
+      isSacredTheme: isSacred,
+      brandGreen: brandGreen,
+      goldAccent: goldAccent,
       scaffoldBg: scaffoldBg,
       surfaceBg: surfaceBg,
       subtleBg: subtleBg,
@@ -543,7 +642,173 @@ class _CampaignShapesPainter extends CustomPainter {
             size.height * 0.30,
           );
         canvas.drawPath(linePath, linePaint);
+      case CampaignVisualShape.sacredOrnament:
+        // Halo suave dourado no quadrante superior direito
+        final haloRect = Rect.fromCircle(
+          center: Offset(size.width * 0.86, size.height * 0.22),
+          radius: size.height * 0.62,
+        );
+        final haloPaint = Paint()
+          ..shader = RadialGradient(
+            colors: [
+              primaryColor.withValues(alpha: 0.20),
+              primaryColor.withValues(alpha: 0.04),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ).createShader(haloRect);
+        canvas.drawCircle(
+          Offset(size.width * 0.86, size.height * 0.22),
+          size.height * 0.62,
+          haloPaint,
+        );
+
+        // Arabescos fluidos em traço fino translúcido
+        final arabesquePaint = Paint()
+          ..color = primaryColor.withValues(alpha: 0.24)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.35
+          ..strokeCap = StrokeCap.round;
+
+        final arcOuter = Path()
+          ..moveTo(size.width * 0.52, size.height * 1.04)
+          ..cubicTo(
+            size.width * 0.62,
+            size.height * 0.56,
+            size.width * 0.84,
+            size.height * 0.62,
+            size.width * 1.02,
+            size.height * 0.16,
+          );
+        canvas.drawPath(arcOuter, arabesquePaint);
+
+        final arcInner = Path()
+          ..moveTo(size.width * 0.60, size.height * 1.04)
+          ..cubicTo(
+            size.width * 0.70,
+            size.height * 0.66,
+            size.width * 0.88,
+            size.height * 0.70,
+            size.width * 1.02,
+            size.height * 0.32,
+          );
+        canvas.drawPath(
+          arcInner,
+          arabesquePaint..color = secondaryColor.withValues(alpha: 0.15),
+        );
+
+        // Pequeno detalhe floral de 5 pétalas sutis
+        _drawSubtleFlower(
+          canvas,
+          center: Offset(size.width * 0.90, size.height * 0.78),
+          petalRadius: (size.height * 0.085).clamp(8.0, 16.0),
+          color: primaryColor.withValues(alpha: 0.18),
+        );
+        _drawSubtleFlower(
+          canvas,
+          center: Offset(size.width * 0.74, size.height * 0.18),
+          petalRadius: (size.height * 0.055).clamp(5.5, 10.5),
+          color: secondaryColor.withValues(alpha: 0.14),
+        );
+
+        // Estrelas/brilhos sutis de 4 pontas + pontinhos de luz
+        _drawSparkle(
+          canvas,
+          center: Offset(size.width * 0.84, size.height * 0.22),
+          radius: 9.0,
+          color: primaryColor.withValues(alpha: 0.58),
+        );
+        _drawSparkle(
+          canvas,
+          center: Offset(size.width * 0.68, size.height * 0.30),
+          radius: 6.0,
+          color: secondaryColor.withValues(alpha: 0.42),
+        );
+        _drawSparkle(
+          canvas,
+          center: Offset(size.width * 0.78, size.height * 0.72),
+          radius: 5.5,
+          color: primaryColor.withValues(alpha: 0.44),
+        );
+        _drawSparkle(
+          canvas,
+          center: Offset(size.width * 0.56, size.height * 0.16),
+          radius: 4.5,
+          color: primaryColor.withValues(alpha: 0.34),
+        );
+
+        final dotPaint = Paint()..color = primaryColor.withValues(alpha: 0.32);
+        for (final pt in [
+          Offset(size.width * 0.74, size.height * 0.44),
+          Offset(size.width * 0.92, size.height * 0.48),
+          Offset(size.width * 0.62, size.height * 0.78),
+          Offset(size.width * 0.88, size.height * 0.12),
+        ]) {
+          canvas.drawCircle(pt, 1.8, dotPaint);
+        }
     }
+  }
+
+  void _drawSparkle(
+    Canvas canvas, {
+    required Offset center,
+    required double radius,
+    required Color color,
+  }) {
+    final inner = radius * 0.24;
+    final path = Path()
+      ..moveTo(center.dx, center.dy - radius)
+      ..quadraticBezierTo(
+        center.dx + inner * 0.4,
+        center.dy - inner * 0.4,
+        center.dx + radius,
+        center.dy,
+      )
+      ..quadraticBezierTo(
+        center.dx + inner * 0.4,
+        center.dy + inner * 0.4,
+        center.dx,
+        center.dy + radius,
+      )
+      ..quadraticBezierTo(
+        center.dx - inner * 0.4,
+        center.dy + inner * 0.4,
+        center.dx - radius,
+        center.dy,
+      )
+      ..quadraticBezierTo(
+        center.dx - inner * 0.4,
+        center.dy - inner * 0.4,
+        center.dx,
+        center.dy - radius,
+      )
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  void _drawSubtleFlower(
+    Canvas canvas, {
+    required Offset center,
+    required double petalRadius,
+    required Color color,
+  }) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    for (var i = 0; i < 5; i++) {
+      final angle = (math.pi * 2 / 5) * i - math.pi / 2;
+      final petalCenter = Offset(
+        center.dx + math.cos(angle) * petalRadius * 0.72,
+        center.dy + math.sin(angle) * petalRadius * 0.72,
+      );
+      canvas.drawCircle(petalCenter, petalRadius * 0.55, paint);
+    }
+    canvas.drawCircle(
+      center,
+      petalRadius * 0.26,
+      Paint()..color = color.withValues(alpha: 0.35),
+    );
   }
 
   @override

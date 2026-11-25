@@ -5,11 +5,34 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/step_wizard_sheet.dart';
 import '../../data/datasources/campaigns_store.dart';
 import '../../domain/entities/campaign.dart';
 import '../widgets/campaign_hero_banner.dart';
-import '../widgets/campaign_visual_style.dart';
 import '../widgets/seasonal_campaigns_section.dart';
+
+class _SeasonQuickTemplate {
+  const _SeasonQuickTemplate({
+    required this.label,
+    required this.title,
+    required this.subtitle,
+    required this.tag,
+    required this.emoji,
+    required this.color,
+    required this.shape,
+    required this.categories,
+  });
+
+  final String label;
+  final String title;
+  final String subtitle;
+  final String tag;
+  final String emoji;
+  final Color color;
+  final CampaignVisualShape shape;
+  final List<String> categories;
+}
 
 class SeasonalCampaignEditorPage extends StatefulWidget {
   const SeasonalCampaignEditorPage({super.key, this.initialCampaign});
@@ -23,7 +46,8 @@ class SeasonalCampaignEditorPage extends StatefulWidget {
 
 class _SeasonalCampaignEditorPageState
     extends State<SeasonalCampaignEditorPage> {
-  final _formKey = GlobalKey<FormState>();
+  final _step0FormKey = GlobalKey<FormState>();
+  final ScrollController _scrollController = ScrollController();
 
   late final TextEditingController _titleController;
   late final TextEditingController _subtitleController;
@@ -48,50 +72,146 @@ class _SeasonalCampaignEditorPageState
   DateTime? _startDate;
   DateTime? _endDate;
 
-  // Bytes das imagens selecionadas pelo device picker
   Uint8List? _bannerImageBytes;
   Uint8List? _cardImageBytes;
-
-  // Base64 das imagens selecionadas (cache para prévia/salvar, evitando
-  // reencodar a cada rebuild da prévia).
   String? _bannerImageData;
   String? _cardImageData;
-
-  // URL de rede da imagem já publicada (Cloudinary), usada como prévia
-  // quando não há bytes locais selecionados.
   String? _bannerImageUrl;
   String? _cardImageUrl;
 
+  int _currentStep = 0;
+  bool _previewAsCard = false;
+  bool _showAdvancedTexts = false;
+  bool _showCardImagePicker = false;
+  bool _showScheduleOptions = false;
   bool _saving = false;
 
-  // Limite: ~700 KB por imagem (compatível com PromoBannerSettings)
   static const int _maxImageBytes = 700 * 1024;
+
+  static const List<({String shortLabel, String title, IconData icon})> _steps =
+      [
+        (
+          shortLabel: 'Identidade',
+          title: 'Modelo & Identidade',
+          icon: Icons.auto_awesome_rounded,
+        ),
+        (
+          shortLabel: 'Visual',
+          title: 'Visual, Cores & Foto',
+          icon: Icons.palette_outlined,
+        ),
+        (
+          shortLabel: 'Publicar',
+          title: 'Categorias & Publicação',
+          icon: Icons.rocket_launch_outlined,
+        ),
+      ];
+
+  static const List<_SeasonQuickTemplate> _quickTemplates = [
+    _SeasonQuickTemplate(
+      label: '✨ N. Sra. Aparecida',
+      title: 'Nossa Senhora Aparecida',
+      subtitle: 'Fé, devoção e presentes especiais no comércio local',
+      tag: 'Temporada Especial',
+      emoji: '✨',
+      color: Color(0xFF1E2B7A),
+      shape: CampaignVisualShape.sacredOrnament,
+      categories: [
+        'Artigos Religiosos',
+        'Presentes',
+        'Decoração',
+        'Moda & Estilo',
+      ],
+    ),
+    _SeasonQuickTemplate(
+      label: '⚡ Black Friday',
+      title: 'Black Friday',
+      subtitle: 'Maiores descontos do ano no comércio local',
+      tag: 'Super Ofertas',
+      emoji: '⚡',
+      color: Color(0xFF111111),
+      shape: CampaignVisualShape.facetedRays,
+      categories: ['Eletrônicos', 'Calçados', 'Tecnologia', 'Casa & Conforto'],
+    ),
+    _SeasonQuickTemplate(
+      label: '❤️ Dia das Mães',
+      title: 'Dia das Mães',
+      subtitle: 'Presentes especiais com entrega rápida',
+      tag: 'Especial Mães',
+      emoji: '❤️',
+      color: Color(0xFFEC4899),
+      shape: CampaignVisualShape.softWaves,
+      categories: ['Presentes', 'Beleza & Cuidados', 'Calçados', 'Decoração'],
+    ),
+    _SeasonQuickTemplate(
+      label: '🔥 São João',
+      title: 'São João',
+      subtitle: 'Moda junina, comidas típicas e festa na cidade',
+      tag: 'Temporada Junina',
+      emoji: '🔥',
+      color: Color(0xFFF97316),
+      shape: CampaignVisualShape.diagonalBands,
+      categories: ['Moda Inverno', 'Calçados', 'Bebidas & Lazer', 'Decoração'],
+    ),
+    _SeasonQuickTemplate(
+      label: '🛍️ Liquida Feira',
+      title: 'Liquida Feira',
+      subtitle: 'Ofertas relâmpago nas lojas participantes',
+      tag: 'Liquidação',
+      emoji: '🛍️',
+      color: Color(0xFF00A86B),
+      shape: CampaignVisualShape.organicCircles,
+      categories: ['Calçados', 'Eletrônicos', 'Casa & Conforto', 'Presentes'],
+    ),
+    _SeasonQuickTemplate(
+      label: '🎒 Volta às Aulas',
+      title: 'Volta às Aulas',
+      subtitle: 'Mochilas, cadernos e uniformes com desconto',
+      tag: 'Escolar',
+      emoji: '🎒',
+      color: Color(0xFF0284C7),
+      shape: CampaignVisualShape.diagonalBands,
+      categories: ['Material Escolar', 'Tecnologia', 'Calçados'],
+    ),
+    _SeasonQuickTemplate(
+      label: '☀️ Verão',
+      title: 'Verão',
+      subtitle: 'Sol, lazer, moda praia e ventilação',
+      tag: 'Temporada de Verão',
+      emoji: '☀️',
+      color: Color(0xFFF59E0B),
+      shape: CampaignVisualShape.softWaves,
+      categories: ['Moda Praia', 'Ventilação', 'Lazer & Praia', 'Bebidas & Lazer'],
+    ),
+  ];
 
   static const List<String> _availableEmojis = [
     '☀️',
     '❄️',
     '🎁',
-    '🎒',
-    '🌸',
+    '🔥',
     '⚡',
     '🛍️',
     '❤️',
+    '🎒',
+    '🌸',
+    '✨',
     '🌴',
-    '🍂',
-    '🏖',
     '🎨',
   ];
 
   static const List<Color> _availableColors = [
-    Color(0xFF00A86B), // Verde eTem
-    Color(0xFFF59E0B), // Âmbar / Verão
-    Color(0xFF0284C7), // Azul / Inverno
-    Color(0xFFE11D48), // Vermelho / Natal
-    Color(0xFF8B5CF6), // Roxo
-    Color(0xFFEC4899), // Rosa
-    Color(0xFF0D9488), // Petróleo
-    Color(0xFFF97316), // Laranja
-    Color(0xFF111111), // Preto
+    Color(0xFF00A86B),
+    Color(0xFF1E2B7A),
+    Color(0xFF5B21B6),
+    Color(0xFFF59E0B),
+    Color(0xFF0284C7),
+    Color(0xFFE11D48),
+    Color(0xFF8B5CF6),
+    Color(0xFFEC4899),
+    Color(0xFF0D9488),
+    Color(0xFFF97316),
+    Color(0xFF111111),
   ];
 
   static const List<String> _suggestedCategories = [
@@ -127,7 +247,6 @@ class _SeasonalCampaignEditorPageState
     _newCategoryController = TextEditingController();
     _rulesController = TextEditingController(text: c?.rules ?? '');
 
-    // Atualiza a prévia em tempo real conforme os textos são editados.
     _titleController.addListener(_onFormChanged);
     _subtitleController.addListener(_onFormChanged);
     _descriptionController.addListener(_onFormChanged);
@@ -135,13 +254,15 @@ class _SeasonalCampaignEditorPageState
     _headlineController.addListener(_onFormChanged);
     _actionLabelController.addListener(_onFormChanged);
 
-    _selectedEmoji = c?.iconEmoji ?? '☀️';
+    _selectedEmoji = c?.iconEmoji ?? '✨';
     _selectedColor = c?.accentColor ?? const Color(0xFF00A86B);
     _useBannerImage = c?.useBannerImage ?? true;
     _isActive = c?.isActive ?? true;
-    _lifecycleStatus = c?.effectiveLifecycleStatus() ?? SeasonLifecycleStatus.planned;
+    // Ao criar nova temporada, começa como Publicada para já ficar visível e aberta a inscrições
+    _lifecycleStatus =
+        c?.effectiveLifecycleStatus() ?? SeasonLifecycleStatus.published;
     _selectedCategories = List<String>.from(
-      c?.relatedCategories ?? ['Moda Praia', 'Lazer & Praia'],
+      c?.relatedCategories ?? ['Presentes', 'Calçados', 'Eletrônicos'],
     );
     _bannerImageLayout = c?.bannerImageLayout ?? CampaignImageLayout.full;
     _cardImageLayout = c?.cardImageLayout ?? CampaignImageLayout.full;
@@ -151,8 +272,13 @@ class _SeasonalCampaignEditorPageState
     _registrationEndDate = c?.registrationEndDate;
     _startDate = c?.effectiveLaunchDate;
     _endDate = c?.endDate;
+    _showScheduleOptions =
+        _registrationStartDate != null ||
+        _registrationEndDate != null ||
+        _startDate != null ||
+        _endDate != null ||
+        (c?.rules.trim().isNotEmpty ?? false);
 
-    // Inicializar bytes das imagens persistidas anteriormente
     if (c?.bannerImageData != null) {
       _bannerImageBytes = base64Decode(c!.bannerImageData!);
       _bannerImageData = c.bannerImageData;
@@ -162,7 +288,6 @@ class _SeasonalCampaignEditorPageState
       _cardImageData = c.cardImageData;
     }
 
-    // Prévia das imagens já publicadas no Cloudinary (sem bytes locais).
     _bannerImageUrl = (c?.bannerImageUrl.isNotEmpty ?? false)
         ? c!.bannerImageUrl
         : null;
@@ -173,6 +298,65 @@ class _SeasonalCampaignEditorPageState
 
   void _onFormChanged() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _titleController.dispose();
+    _subtitleController.dispose();
+    _descriptionController.dispose();
+    _tagController.dispose();
+    _headlineController.dispose();
+    _actionLabelController.dispose();
+    _newCategoryController.dispose();
+    _rulesController.dispose();
+    super.dispose();
+  }
+
+  void _applyTemplate(_SeasonQuickTemplate template) {
+    setState(() {
+      _titleController.text = template.title;
+      _subtitleController.text = template.subtitle;
+      _tagController.text = template.tag;
+      _headlineController.text = template.title;
+      _selectedEmoji = template.emoji;
+      _selectedColor = template.color;
+      _selectedShape = template.shape;
+      _selectedCategories = List<String>.from(template.categories);
+    });
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _goToStep(int step) {
+    if (step == _currentStep) return;
+    if (step > 0 && _currentStep == 0) {
+      if (!(_step0FormKey.currentState?.validate() ?? true)) return;
+    }
+    setState(() => _currentStep = step.clamp(0, _steps.length - 1));
+    _scrollToTop();
+  }
+
+  void _handleNext() {
+    if (_currentStep == 0 &&
+        !(_step0FormKey.currentState?.validate() ?? true)) {
+      return;
+    }
+    if (_currentStep < _steps.length - 1) {
+      setState(() => _currentStep += 1);
+      _scrollToTop();
+    } else {
+      _saveCampaign();
+    }
   }
 
   Future<void> _pickAnyDate({
@@ -223,93 +407,6 @@ class _SeasonalCampaignEditorPageState
   String _formatEditorDate(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/'
       '${date.month.toString().padLeft(2, '0')}/${date.year}';
-
-  Widget _buildCampaignDateField({
-    required String label,
-    required DateTime? date,
-    required VoidCallback onTap,
-    required VoidCallback onClear,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.calendar_month_rounded,
-                color: AppColors.primaryGreen,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      date == null
-                          ? 'Selecionar data'
-                          : _formatEditorDate(date),
-                      style: TextStyle(
-                        color: date == null
-                            ? const Color(0xFF94A3B8)
-                            : AppColors.darkTeal,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (date != null)
-                IconButton(
-                  onPressed: onClear,
-                  tooltip: 'Remover data',
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    size: 17,
-                    color: Color(0xFF64748B),
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _subtitleController.dispose();
-    _descriptionController.dispose();
-    _tagController.dispose();
-    _headlineController.dispose();
-    _actionLabelController.dispose();
-    _newCategoryController.dispose();
-    _rulesController.dispose();
-    super.dispose();
-  }
-
-  // ─── Picker de imagem ───────────────────────────────────────────────────────
 
   Future<void> _pickBannerImage() async {
     await _pickImage(
@@ -371,11 +468,16 @@ class _SeasonalCampaignEditorPageState
     }
   }
 
-  // ─── Salvar ─────────────────────────────────────────────────────────────────
-
   Future<void> _saveCampaign() async {
     if (_saving) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (_titleController.text.trim().isEmpty) {
+      setState(() => _currentStep = 0);
+      _scrollToTop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _step0FormKey.currentState?.validate();
+      });
+      return;
+    }
     if (_selectedCategories.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -396,25 +498,24 @@ class _SeasonalCampaignEditorPageState
     final title = _titleController.text.trim();
     final headline = _headlineController.text.trim();
     final actionLabel = _actionLabelController.text.trim();
-
-    // URL de rede já publicada (Cloudinary) usada como fallback quando o
-    // usuário não escolhe uma nova imagem.
     final fallbackBannerUrl = _bannerImageUrl ?? '';
     final fallbackCardUrl =
         _cardImageUrl ??
-        'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80';
+        (fallbackBannerUrl.isNotEmpty
+            ? fallbackBannerUrl
+            : 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80');
 
+    final subtitle = _subtitleController.text.trim();
+    final description = _descriptionController.text.trim();
     final campaign = Campaign(
       id: id,
       title: title,
-      subtitle: _subtitleController.text.trim(),
-      description: _descriptionController.text.trim().isEmpty
-          ? 'Produtos e ofertas selecionados para a temporada de $title.'
-          : _descriptionController.text.trim(),
+      subtitle: subtitle,
+      description: description.isEmpty ? subtitle : description,
       tag: _tagController.text.trim().isEmpty
           ? 'Temporada de $title'
           : _tagController.text.trim(),
-      headline: headline.isEmpty ? '$title no eTem!' : headline,
+      headline: headline.isEmpty ? title : headline,
       actionLabel: actionLabel.isEmpty ? 'Explorar campanha' : actionLabel,
       sectionTitle: 'Ofertas de $title',
       calloutMessage: 'Temporada $title: confira os destaques!',
@@ -423,21 +524,23 @@ class _SeasonalCampaignEditorPageState
       accentColor: _selectedColor,
       backgroundColor: _selectedColor.withValues(alpha: 0.12),
       useBannerImage: _useBannerImage,
-      // URL de rede (Cloudinary) mantida quando não há nova imagem escolhida
       bannerImageUrl: fallbackBannerUrl,
       cardImageUrl: fallbackCardUrl,
-      // Dados locais (picker) são enviados ao Cloudinary ao salvar
       bannerImageData: _bannerImageData,
-      cardImageData: _cardImageData,
+      cardImageData: _cardImageData ?? _bannerImageData,
       bannerImageLayout: _bannerImageLayout,
       cardImageLayout: _cardImageLayout,
       visualShape: _selectedShape,
       relatedCategories: _selectedCategories,
-      participantProductIds: widget.initialCampaign?.participantProductIds ?? const [],
-      featuredProductIds: widget.initialCampaign?.featuredProductIds ?? const [],
-      approvedProductIds: widget.initialCampaign?.approvedProductIds ?? const [],
+      participantProductIds:
+          widget.initialCampaign?.participantProductIds ?? const [],
+      featuredProductIds:
+          widget.initialCampaign?.featuredProductIds ?? const [],
+      approvedProductIds:
+          widget.initialCampaign?.approvedProductIds ?? const [],
       approvedStoreUids: widget.initialCampaign?.approvedStoreUids ?? const [],
-      participantStoreNames: widget.initialCampaign?.participantStoreNames ?? const [],
+      participantStoreNames:
+          widget.initialCampaign?.participantStoreNames ?? const [],
       rules: _rulesController.text.trim(),
       registrationStartDate: _registrationStartDate,
       registrationEndDate: _registrationEndDate,
@@ -453,7 +556,6 @@ class _SeasonalCampaignEditorPageState
 
     setState(() => _saving = true);
     try {
-      // Envia as imagens ao Cloudinary e publica a temporada no Firestore.
       if (widget.initialCampaign != null) {
         await CampaignsStore.updateCampaign(campaign);
       } else {
@@ -503,32 +605,31 @@ class _SeasonalCampaignEditorPageState
         return Icons.shopping_bag_rounded;
       case '❤️':
         return Icons.favorite_rounded;
+      case '🔥':
+        return Icons.local_fire_department_rounded;
       default:
         return Icons.star_rounded;
     }
   }
 
-  /// Monta uma campanha com os dados atuais do formulário para alimentar a
-  /// prévia fiel (banner e card da tela inicial).
   Campaign _previewCampaign() {
     final title = _titleController.text.trim();
     final headline = _headlineController.text.trim();
     final actionLabel = _actionLabelController.text.trim();
     final displayTitle = title.isEmpty ? 'Sua Temporada' : title;
 
+    final subtitle = _subtitleController.text.trim();
+    final description = _descriptionController.text.trim();
+
     return Campaign(
       id: widget.initialCampaign?.id ?? 'preview',
       title: displayTitle,
-      subtitle: _subtitleController.text.trim().isEmpty
-          ? 'Subtítulo da temporada'
-          : _subtitleController.text.trim(),
-      description: _descriptionController.text.trim().isEmpty
-          ? 'Produtos e ofertas selecionados para a temporada.'
-          : _descriptionController.text.trim(),
+      subtitle: subtitle,
+      description: description.isEmpty ? subtitle : description,
       tag: _tagController.text.trim().isEmpty
           ? 'Temporada'
           : _tagController.text.trim(),
-      headline: headline.isEmpty ? '$displayTitle no eTem!' : headline,
+      headline: headline.isEmpty ? displayTitle : headline,
       actionLabel: actionLabel.isEmpty ? 'Explorar campanha' : actionLabel,
       iconEmoji: _selectedEmoji,
       iconData: _resolveIconData(_selectedEmoji),
@@ -536,18 +637,22 @@ class _SeasonalCampaignEditorPageState
       backgroundColor: _selectedColor.withValues(alpha: 0.12),
       useBannerImage: _useBannerImage,
       bannerImageUrl: _bannerImageUrl ?? '',
-      cardImageUrl: _cardImageUrl ?? '',
+      cardImageUrl: _cardImageUrl ?? (_bannerImageUrl ?? ''),
       bannerImageData: _bannerImageData,
-      cardImageData: _cardImageData,
+      cardImageData: _cardImageData ?? _bannerImageData,
       bannerImageLayout: _bannerImageLayout,
       cardImageLayout: _cardImageLayout,
       visualShape: _selectedShape,
       relatedCategories: _selectedCategories,
-      participantProductIds: widget.initialCampaign?.participantProductIds ?? const [],
-      featuredProductIds: widget.initialCampaign?.featuredProductIds ?? const [],
-      approvedProductIds: widget.initialCampaign?.approvedProductIds ?? const [],
+      participantProductIds:
+          widget.initialCampaign?.participantProductIds ?? const [],
+      featuredProductIds:
+          widget.initialCampaign?.featuredProductIds ?? const [],
+      approvedProductIds:
+          widget.initialCampaign?.approvedProductIds ?? const [],
       approvedStoreUids: widget.initialCampaign?.approvedStoreUids ?? const [],
-      participantStoreNames: widget.initialCampaign?.participantStoreNames ?? const [],
+      participantStoreNames:
+          widget.initialCampaign?.participantStoreNames ?? const [],
       rules: _rulesController.text.trim(),
       registrationStartDate: _registrationStartDate,
       registrationEndDate: _registrationEndDate,
@@ -565,141 +670,901 @@ class _SeasonalCampaignEditorPageState
   void _addCustomCategory() {
     final cat = _newCategoryController.text.trim();
     if (cat.isNotEmpty && !_selectedCategories.contains(cat)) {
-      setState(() {
-        _selectedCategories.add(cat);
-      });
+      setState(() => _selectedCategories.add(cat));
       _newCategoryController.clear();
     }
   }
 
-  // ─── Build ───────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
+    final tokens = WizardThemeTokens.of(context);
     final isEditing = widget.initialCampaign != null;
     final preview = _previewCampaign();
-    // Mantém a prévia com o mesmo tamanho do card da tela inicial.
+    final isFirst = _currentStep == 0;
+    final isLast = _currentStep == _steps.length - 1;
+    final progress = (_currentStep + 1) / _steps.length;
+
+    return Scaffold(
+      backgroundColor: tokens.sheetBg,
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isEditing ? 'Editar Temporada' : 'Nova Temporada',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                color: tokens.title,
+              ),
+            ),
+            Text(
+              'Etapa ${_currentStep + 1} de ${_steps.length} · ${_steps[_currentStep].title}',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: tokens.muted,
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: tokens.headerBg,
+        foregroundColor: tokens.title,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: tokens.isDark ? 'Ativar tema claro' : 'Ativar tema escuro',
+            onPressed: AppTheme.toggleThemeMode,
+            icon: Icon(
+              tokens.isDark
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+              color: tokens.brandGreen,
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(50),
+          child: Column(
+            children: [
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                backgroundColor: tokens.border,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.primaryGreen,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _steps.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(
+                        child: _StepTabPill(
+                          index: i,
+                          label: _steps[i].shortLabel,
+                          icon: _steps[i].icon,
+                          selected: i == _currentStep,
+                          completed: i < _currentStep,
+                          onTap: () => _goToStep(i),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Container(height: 1, color: tokens.border),
+            ],
+          ),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Prévia ao vivo sempre acessível no topo
+                  _buildLivePreviewCard(context, tokens, preview),
+                  const SizedBox(height: 14),
+                  switch (_currentStep) {
+                    0 => _buildStep0Identity(context, tokens),
+                    1 => _buildStep1Visual(context, tokens),
+                    _ => _buildStep2Publish(context, tokens),
+                  },
+                ],
+              ),
+            ),
+          ),
+
+          // Rodapé fixo de navegação rápida
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              10,
+              16,
+              10 + MediaQuery.paddingOf(context).bottom,
+            ),
+            decoration: BoxDecoration(
+              color: tokens.headerBg,
+              border: Border(top: BorderSide(color: tokens.border)),
+            ),
+            child: Row(
+              children: [
+                if (!isFirst) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _saving
+                          ? null
+                          : () => _goToStep(_currentStep - 1),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: tokens.title,
+                        side: BorderSide(color: tokens.border),
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text(
+                        'Voltar',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _handleNext,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryGreen,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(46),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Icon(
+                            isLast
+                                ? Icons.check_rounded
+                                : Icons.arrow_forward_rounded,
+                            size: 19,
+                          ),
+                    label: Text(
+                      _saving
+                          ? 'Salvando...'
+                          : (isLast
+                                ? (isEditing
+                                      ? 'Salvar alterações'
+                                      : 'Publicar temporada')
+                                : 'Próxima etapa'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLivePreviewCard(
+    BuildContext context,
+    WizardThemeTokens tokens,
+    Campaign preview,
+  ) {
     final previewSeasonWidth = seasonCardWidth(context);
     final previewSeasonHeight = seasonCardHeight(context);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Text(
-          isEditing ? 'Editar Temporada' : 'Criar Nova Temporada',
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: AppColors.darkTeal,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFE2E8F0), height: 1),
-        ),
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tokens.cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: tokens.border),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
-          children: [
-            // ── Status de Ativação ──────────────────────────────────────────
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: _isActive
-                    ? const Color(0xFFE6F7F0)
-                    : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: _isActive
-                      ? AppColors.primaryGreen.withValues(alpha: 0.4)
-                      : const Color(0xFFCBD5E1),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.visibility_outlined, size: 16, color: tokens.brandGreen),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'PRÉVIA AO VIVO',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: tokens.brandGreen,
+                  ),
                 ),
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    _isActive
-                        ? Icons.check_circle_rounded
-                        : Icons.pause_circle_rounded,
-                    color: _isActive
-                        ? AppColors.primaryGreen
-                        : const Color(0xFF64748B),
-                    size: 26,
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _isActive
-                              ? 'Temporada Ativa'
-                              : 'Temporada Inativa / Pausada',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: _isActive
-                                ? AppColors.darkTeal
-                                : const Color(0xFF475569),
+                ),
+                segments: const [
+                  ButtonSegment<bool>(value: false, label: Text('Banner')),
+                  ButtonSegment<bool>(value: true, label: Text('Card')),
+                ],
+                selected: {_previewAsCard},
+                onSelectionChanged: (sel) =>
+                    setState(() => _previewAsCard = sel.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!_previewAsCard)
+            SizedBox(
+              height: 158,
+              child: CampaignHeroBannerCard(
+                campaign: preview,
+                onTapExplore: () {},
+              ),
+            )
+          else
+            Center(
+              child: SizedBox(
+                width: previewSeasonWidth,
+                height: previewSeasonHeight,
+                child: SeasonCard(campaign: preview, onTap: () {}),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep0Identity(BuildContext context, WizardThemeTokens tokens) {
+    return Form(
+      key: _step0FormKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.initialCampaign == null) ...[
+            WizardSectionCard(
+              title: 'MODELOS PRONTOS EM 1 TOQUE',
+              subtitle:
+                  'Escolha um modelo para preencher tudo automaticamente ou crie do zero.',
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final tpl in _quickTemplates)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ActionChip(
+                          backgroundColor: tokens.subtleBg,
+                          side: BorderSide(
+                            color: _titleController.text.trim() == tpl.title
+                                ? tokens.brandGreen
+                                : tokens.border,
+                          ),
+                          label: Text(
+                            tpl.label,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.title,
+                            ),
+                          ),
+                          onPressed: () => _applyTemplate(tpl),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          WizardSectionCard(
+            title: 'IDENTIDADE DA TEMPORADA',
+            subtitle: 'Apenas o nome é obrigatório — o restante você ajusta se quiser.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextFormField(
+                  controller: _titleController,
+                  style: TextStyle(
+                    color: tokens.title,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  decoration: wizardInputDecoration(
+                    context,
+                    label: 'Nome da Temporada *',
+                    hint: 'Ex.: Black Friday, Dia das Mães, Liquida Feira',
+                    prefixIcon: const Icon(Icons.celebration_outlined),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Informe o nome da temporada.'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _subtitleController,
+                  style: TextStyle(color: tokens.title),
+                  decoration: wizardInputDecoration(
+                    context,
+                    label: 'Subtítulo curto',
+                    hint: 'Ex.: Descontos imperdíveis no comércio local',
+                    prefixIcon: const Icon(Icons.short_text_rounded),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Ícone / Emoji',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.muted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _availableEmojis.map((emoji) {
+                    final selected = _selectedEmoji == emoji;
+                    return InkWell(
+                      onTap: () => setState(() => _selectedEmoji = emoji),
+                      borderRadius: BorderRadius.circular(12),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? tokens.chipSelectedBg
+                              : tokens.subtleBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: selected ? tokens.brandGreen : tokens.border,
+                            width: selected ? 1.8 : 1,
                           ),
                         ),
-                        Text(
-                          _isActive
-                              ? 'A temporada é exibida na vitrine da tela inicial.'
-                              : 'Oculta da vitrine pública até que seja ativada.',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF64748B),
+                        alignment: Alignment.center,
+                        child: Text(emoji, style: const TextStyle(fontSize: 19)),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => setState(
+                    () => _showAdvancedTexts = !_showAdvancedTexts,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _showAdvancedTexts
+                              ? Icons.expand_less_rounded
+                              : Icons.tune_rounded,
+                          size: 17,
+                          color: tokens.brandGreen,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _showAdvancedTexts
+                                ? 'Ocultar textos opcionais'
+                                : 'Personalizar tag, chamada, botão e descrição (opcional)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.brandGreen,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Switch.adaptive(
-                    value: _isActive,
-                    activeTrackColor: AppColors.primaryGreen,
-                    onChanged: (val) => setState(() => _isActive = val),
+                ),
+                if (_showAdvancedTexts) ...[
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _tagController,
+                    style: TextStyle(color: tokens.title),
+                    decoration: wizardInputDecoration(
+                      context,
+                      label: 'Etiqueta (Tag)',
+                      hint: 'Ex.: Temporada Especial',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _headlineController,
+                    style: TextStyle(color: tokens.title),
+                    decoration: wizardInputDecoration(
+                      context,
+                      label: 'Frase de destaque',
+                      hint: 'Ex.: Aproveite ofertas únicas na cidade!',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _actionLabelController,
+                    style: TextStyle(color: tokens.title),
+                    decoration: wizardInputDecoration(
+                      context,
+                      label: 'Texto do botão',
+                      hint: 'Ex.: Explorar campanha',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _descriptionController,
+                    maxLines: 3,
+                    style: TextStyle(color: tokens.title),
+                    decoration: wizardInputDecoration(
+                      context,
+                      label: 'Descrição da temporada',
+                      hint: 'Resumo do que os clientes vão encontrar...',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStep1Visual(BuildContext context, WizardThemeTokens tokens) {
+    final hasBannerImage =
+        _bannerImageBytes != null || (_bannerImageUrl?.isNotEmpty ?? false);
+    final hasCardImage =
+        _cardImageBytes != null || (_cardImageUrl?.isNotEmpty ?? false);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        WizardSectionCard(
+          title: 'COR E ESTILO VISUAL',
+          subtitle: 'Adapta-se automaticamente ao modo claro e ao modo escuro.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: _availableColors.map((color) {
+                  final selected = _selectedColor.toARGB32() == color.toARGB32();
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedColor = color),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected
+                              ? (tokens.isDark ? Colors.white : AppColors.darkTeal)
+                              : tokens.border,
+                          width: selected ? 3 : 1.5,
+                        ),
+                      ),
+                      child: selected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Formas decorativas do banner',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: tokens.muted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: CampaignVisualShape.values.map((shape) {
+                  final selected = _selectedShape == shape;
+                  return ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(shape.label),
+                    selected: selected,
+                    selectedColor: tokens.chipSelectedBg,
+                    backgroundColor: tokens.subtleBg,
+                    checkmarkColor: tokens.brandGreen,
+                    side: BorderSide(
+                      color: selected ? tokens.brandGreen : tokens.border,
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? tokens.brandGreen : tokens.body,
+                    ),
+                    onSelected: (_) => setState(() => _selectedShape = shape),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        WizardSectionCard(
+          title: 'IMAGEM DO BANNER PRINCIPAL',
+          subtitle:
+              'Por padrão, a mesma foto também é usada no card da vitrine.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _useBannerImage,
+                activeTrackColor: AppColors.primaryGreen,
+                title: Text(
+                  'Usar imagem no banner',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.title,
+                  ),
+                ),
+                subtitle: Text(
+                  _useBannerImage
+                      ? 'Exibe a foto selecionada com acabamento temático.'
+                      : 'Usa apenas degradê e formas geométricas da cor escolhida.',
+                  style: TextStyle(fontSize: 11.5, color: tokens.muted),
+                ),
+                onChanged: (v) => setState(() => _useBannerImage = v),
+              ),
+              if (_useBannerImage) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: _pickBannerImage,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: tokens.softGreenBg,
+                          foregroundColor: tokens.brandGreen,
+                        ),
+                        icon: const Icon(Icons.photo_library_outlined, size: 18),
+                        label: Text(
+                          hasBannerImage ? 'Trocar foto' : 'Escolher foto',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    if (hasBannerImage) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() {
+                          _bannerImageBytes = null;
+                          _bannerImageData = null;
+                          _bannerImageUrl = null;
+                        }),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFE11D48),
+                          side: const BorderSide(color: Color(0x55E11D48)),
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                        label: const Text('Remover'),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      label: const Text('Foto tela cheia'),
+                      selected: _bannerImageLayout == CampaignImageLayout.full,
+                      selectedColor: tokens.chipSelectedBg,
+                      backgroundColor: tokens.subtleBg,
+                      onSelected: (_) => setState(
+                        () => _bannerImageLayout = CampaignImageLayout.full,
+                      ),
+                    ),
+                    ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      label: const Text('Foto dividida'),
+                      selected: _bannerImageLayout == CampaignImageLayout.split,
+                      selectedColor: tokens.chipSelectedBg,
+                      backgroundColor: tokens.subtleBg,
+                      onSelected: (_) => setState(
+                        () => _bannerImageLayout = CampaignImageLayout.split,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(
+                  () => _showCardImagePicker = !_showCardImagePicker,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _showCardImagePicker
+                            ? Icons.expand_less_rounded
+                            : Icons.image_outlined,
+                        size: 16,
+                        color: tokens.brandGreen,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _showCardImagePicker
+                              ? 'Ocultar foto separada do card'
+                              : 'Usar foto diferente para o card da vitrine (opcional)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.brandGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_showCardImagePicker) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickCardImage,
+                        icon: const Icon(Icons.photo_outlined, size: 17),
+                        label: Text(
+                          hasCardImage
+                              ? 'Trocar foto do card'
+                              : 'Escolher foto do card',
+                        ),
+                      ),
+                    ),
+                    if (hasCardImage) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Remover foto do card',
+                        onPressed: () => setState(() {
+                          _cardImageBytes = null;
+                          _cardImageData = null;
+                          _cardImageUrl = null;
+                        }),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Color(0xFFE11D48),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep2Publish(BuildContext context, WizardThemeTokens tokens) {
+    final allCategories = <String>{
+      ..._suggestedCategories,
+      ..._selectedCategories,
+    }.toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        WizardSectionCard(
+          title: 'CATEGORIAS PARTICIPANTES',
+          subtitle:
+              '${_selectedCategories.length} selecionada(s) para filtrar produtos da campanha.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: allCategories.map((cat) {
+                  final selected = _selectedCategories.contains(cat);
+                  return FilterChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(cat),
+                    selected: selected,
+                    selectedColor: tokens.chipSelectedBg,
+                    backgroundColor: tokens.subtleBg,
+                    checkmarkColor: tokens.brandGreen,
+                    side: BorderSide(
+                      color: selected ? tokens.brandGreen : tokens.border,
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? tokens.brandGreen : tokens.body,
+                    ),
+                    onSelected: (val) {
+                      setState(() {
+                        if (val) {
+                          _selectedCategories.add(cat);
+                        } else {
+                          _selectedCategories.remove(cat);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _newCategoryController,
+                      style: TextStyle(color: tokens.title, fontSize: 13),
+                      onSubmitted: (_) => _addCustomCategory(),
+                      decoration: wizardInputDecoration(
+                        context,
+                        label: 'Adicionar outra categoria',
+                        hint: 'Ex.: Perfumaria',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _addCustomCategory,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryGreen,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(48, 46),
+                    ),
+                    child: const Icon(Icons.add_rounded),
                   ),
                 ],
               ),
-            ),
-
-            const SizedBox(height: 20),
-
-            _buildSectionCard(
-              title: 'Ciclo de vida e cronograma',
-              icon: Icons.date_range_rounded,
-              children: [
-                DropdownButtonFormField<SeasonLifecycleStatus>(
-                  isExpanded: true,
-                  initialValue: _lifecycleStatus,
-                  decoration: _inputDecoration(
-                    label: 'Status da temporada',
-                    hint: '',
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        WizardSectionCard(
+          title: 'PUBLICAÇÃO E CRONOGRAMA',
+          subtitle:
+              'Deixe sem data limite para manter inscrições abertas continuamente.',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  SeasonLifecycleStatus.published,
+                  SeasonLifecycleStatus.registrationsOpen,
+                  SeasonLifecycleStatus.scheduled,
+                  SeasonLifecycleStatus.planned,
+                ].map((status) {
+                  final selected = _lifecycleStatus == status;
+                  return ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(status.label),
+                    selected: selected,
+                    selectedColor: tokens.chipSelectedBg,
+                    backgroundColor: tokens.subtleBg,
+                    checkmarkColor: tokens.brandGreen,
+                    side: BorderSide(
+                      color: selected ? tokens.brandGreen : tokens.border,
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? tokens.brandGreen : tokens.body,
+                    ),
+                    onSelected: (_) {
+                      setState(() {
+                        _lifecycleStatus = status;
+                        _isActive =
+                            status == SeasonLifecycleStatus.published ||
+                            status == SeasonLifecycleStatus.scheduled;
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _isActive,
+                activeTrackColor: AppColors.primaryGreen,
+                title: Text(
+                  'Exibir temporada na vitrine pública',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.title,
                   ),
-                  items: SeasonLifecycleStatus.values
-                      .map(
-                        (st) =>
-                            DropdownMenuItem(value: st, child: Text(st.label)),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val == null) return;
-                    setState(() {
-                      _lifecycleStatus = val;
-                      _isActive =
-                          val == SeasonLifecycleStatus.published ||
-                          val == SeasonLifecycleStatus.scheduled;
-                    });
-                  },
                 ),
-                const SizedBox(height: 12),
-                _buildCampaignDateField(
-                  label: 'Abertura das inscrições (lojistas)',
+                onChanged: (v) => setState(() => _isActive = v),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(
+                  () => _showScheduleOptions = !_showScheduleOptions,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _showScheduleOptions
+                            ? Icons.expand_less_rounded
+                            : Icons.calendar_month_outlined,
+                        size: 16,
+                        color: tokens.brandGreen,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _showScheduleOptions
+                              ? 'Ocultar datas e regras'
+                              : 'Definir datas e regras para lojistas (opcional)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.brandGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_showScheduleOptions) ...[
+                const SizedBox(height: 8),
+                _buildDateRow(
+                  tokens: tokens,
+                  label: 'Abertura das inscrições',
                   date: _registrationStartDate,
                   onTap: () => _pickAnyDate(
                     helpText: 'Abertura das inscrições',
@@ -709,7 +1574,8 @@ class _SeasonalCampaignEditorPageState
                   onClear: () => setState(() => _registrationStartDate = null),
                 ),
                 const SizedBox(height: 8),
-                _buildCampaignDateField(
+                _buildDateRow(
+                  tokens: tokens,
                   label: 'Encerramento das inscrições',
                   date: _registrationEndDate,
                   onTap: () => _pickAnyDate(
@@ -721,939 +1587,174 @@ class _SeasonalCampaignEditorPageState
                   onClear: () => setState(() => _registrationEndDate = null),
                 ),
                 const SizedBox(height: 8),
-                _buildCampaignDateField(
-                  label: 'Data de lançamento público',
+                _buildDateRow(
+                  tokens: tokens,
+                  label: 'Lançamento público',
                   date: _startDate,
                   onTap: () => _pickCampaignDate(isStartDate: true),
                   onClear: () => setState(() => _startDate = null),
                 ),
                 const SizedBox(height: 8),
-                _buildCampaignDateField(
-                  label: 'Data de encerramento da temporada',
+                _buildDateRow(
+                  tokens: tokens,
+                  label: 'Encerramento da temporada',
                   date: _endDate,
                   onTap: () => _pickCampaignDate(isStartDate: false),
                   onClear: () => setState(() => _endDate = null),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            // ── Informações Básicas ─────────────────────────────────────────
-            _buildSectionCard(
-              title: 'Identificação da Temporada',
-              icon: Icons.title_rounded,
-              children: [
-                TextFormField(
-                  controller: _titleController,
-                  decoration: _inputDecoration(
-                    label: 'Nome da Temporada *',
-                    hint: 'Ex: Verão, Volta às Aulas, Primavera...',
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Informe o nome da temporada'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _subtitleController,
-                  decoration: _inputDecoration(
-                    label: 'Subtítulo / Chamada Curta *',
-                    hint: 'Ex: Sol, lazer e estilo',
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Informe um subtítulo'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _tagController,
-                  decoration: _inputDecoration(
-                    label: 'Selo / Tag Visual',
-                    hint: 'Ex: Temporada de Verão',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _descriptionController,
-                  maxLines: 2,
-                  decoration: _inputDecoration(
-                    label: 'Descrição da Temporada',
-                    hint: 'Ex: Moda praia, ventiladores, protetores e lazer.',
-                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _rulesController,
                   maxLines: 3,
-                  decoration: _inputDecoration(
-                    label: 'Regras e orientações aos lojistas',
-                    hint: 'Ex: Produtos devem ter estoque local e foto real.',
+                  style: TextStyle(color: tokens.title),
+                  decoration: wizardInputDecoration(
+                    context,
+                    label: 'Regras para lojistas (opcional)',
+                    hint: 'Ex.: Mínimo de 10% de desconto e foto nítida.',
                   ),
                 ),
               ],
-            ),
-
-            const SizedBox(height: 18),
-
-            // ── Emoji e Cores ───────────────────────────────────────────────
-            _buildSectionCard(
-              title: 'Ícone e Cor Visual',
-              icon: Icons.palette_outlined,
-              children: [
-                const Text(
-                  'Escolha o Ícone / Emoji:',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkTeal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _availableEmojis.map((emoji) {
-                    final selected = _selectedEmoji == emoji;
-                    return InkWell(
-                      onTap: () => setState(() => _selectedEmoji = emoji),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? _selectedColor.withValues(alpha: 0.15)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: selected
-                                ? _selectedColor
-                                : const Color(0xFFE2E8F0),
-                            width: selected ? 2 : 1,
-                          ),
-                        ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 22),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 16),
-
-                const Text(
-                  'Cor Temática de Destaque:',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkTeal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: _availableColors.map((color) {
-                    final selected = _selectedColor == color;
-                    return InkWell(
-                      onTap: () => setState(() => _selectedColor = color),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: selected ? Colors.black : Colors.transparent,
-                            width: 2.5,
-                          ),
-                        ),
-                        child: selected
-                            ? const Icon(
-                                Icons.check,
-                                size: 18,
-                                color: Colors.white,
-                              )
-                            : null,
-                      ),
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 16),
-
-                const Text(
-                  'Estilo e Formas do Banner:',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkTeal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: CampaignVisualShape.values.map((shape) {
-                    final selected = _selectedShape == shape;
-                    return ChoiceChip(
-                      showCheckmark: false,
-                      label: Text(shape.label),
-                      selected: selected,
-                      selectedColor: _selectedColor,
-                      backgroundColor: Colors.white,
-                      side: BorderSide(
-                        color: selected
-                            ? _selectedColor
-                            : const Color(0xFFE2E8F0),
-                      ),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: selected
-                            ? Colors.white
-                            : const Color(0xFF475569),
-                      ),
-                      onSelected: (_) => setState(() => _selectedShape = shape),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            // ── Texto e Botão do Banner ─────────────────────────────────────
-            _buildSectionCard(
-              title: 'Texto e Botão do Banner',
-              icon: Icons.text_fields_rounded,
-              children: [
-                const Text(
-                  'Defina a chamada exibida sobre o banner e o texto do botão '
-                  'que abre a tela da temporada.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _headlineController,
-                  decoration: _inputDecoration(
-                    label: 'Chamada / Título de destaque',
-                    hint: 'Ex: Verão é tempo de aproveitar!',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _actionLabelController,
-                  decoration: _inputDecoration(
-                    label: 'Texto do botão',
-                    hint: 'Ex: Explorar campanha',
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            // ── Banner e Imagens ────────────────────────────────────────────
-            _buildSectionCard(
-              title: 'Banner e Imagens da Temporada',
-              icon: Icons.image_outlined,
-              children: [
-                // Material transparente para que o ink/estado do ListTile não
-                // fique escondido pelo fundo branco do card da seção.
-                Material(
-                  color: Colors.transparent,
-                  child: SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Usar imagem no banner',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.darkTeal,
-                      ),
-                    ),
-                    subtitle: Text(
-                      _useBannerImage
-                          ? 'Exibirá foto temática no topo da vitrine.'
-                          : 'Sem imagem. O banner usará gradiente temático com ícones elegantes.',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                    value: _useBannerImage,
-                    activeTrackColor: AppColors.primaryGreen,
-                    onChanged: (val) => setState(() => _useBannerImage = val),
-                  ),
-                ),
-
-                if (_useBannerImage) ...[
-                  const SizedBox(height: 12),
-
-                  // Banner principal picker
-                  _buildImagePickerField(
-                    label: 'Foto do Banner Principal',
-                    hint: 'Recomendado: 1200×800 px · até 700 KB',
-                    imageBytes: _bannerImageBytes,
-                    imageUrl: _bannerImageUrl,
-                    aspectRatio: 3 / 2,
-                    onPick: _pickBannerImage,
-                    onRemove: () => setState(() {
-                      _bannerImageBytes = null;
-                      _bannerImageData = null;
-                      _bannerImageUrl = null;
-                    }),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildLayoutSelector(
-                    label: 'Como exibir a foto do banner',
-                    value: _bannerImageLayout,
-                    onChanged: (v) => setState(() => _bannerImageLayout = v),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // Card da home picker
-                  _buildImagePickerField(
-                    label: 'Foto do Card (Tela Inicial)',
-                    hint: 'Quadrada · até 700 KB',
-                    imageBytes: _cardImageBytes,
-                    imageUrl: _cardImageUrl,
-                    aspectRatio: 1,
-                    onPick: _pickCardImage,
-                    onRemove: () => setState(() {
-                      _cardImageBytes = null;
-                      _cardImageData = null;
-                      _cardImageUrl = null;
-                    }),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildLayoutSelector(
-                    label: 'Como exibir a foto do card',
-                    value: _cardImageLayout,
-                    onChanged: (v) => setState(() => _cardImageLayout = v),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 6),
-                  // Preview do gradiente temático
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          _selectedColor,
-                          _selectedColor.withValues(alpha: 0.8),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          _selectedEmoji,
-                          style: const TextStyle(fontSize: 26),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _titleController.text.isEmpty
-                                    ? 'Prévia do Banner (Gradiente Temático)'
-                                    : _titleController.text,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const Text(
-                                'Design elegante sem necessidade de imagem.',
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            // ── Categorias ──────────────────────────────────────────────────
-            _buildSectionCard(
-              title: 'Produtos e Categorias da Temporada',
-              icon: Icons.category_outlined,
-              children: [
-                const Text(
-                  'Defina quais categorias de produtos aparecem nesta temporada:',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-                ),
-                const SizedBox(height: 10),
-
-                // Chips selecionadas (removíveis)
-                if (_selectedCategories.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: _selectedCategories.map((cat) {
-                      return Chip(
-                        label: Text(
-                          cat,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        backgroundColor: _selectedColor.withValues(alpha: 0.1),
-                        side: BorderSide(
-                          color: _selectedColor.withValues(alpha: 0.5),
-                        ),
-                        deleteIconColor: _selectedColor,
-                        onDeleted: () =>
-                            setState(() => _selectedCategories.remove(cat)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-
-                // Sugestões de categorias
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _suggestedCategories.map((cat) {
-                    final isSelected = _selectedCategories.contains(cat);
-                    return FilterChip(
-                      label: Text(
-                        cat,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isSelected
-                              ? Colors.white
-                              : const Color(0xFF475569),
-                        ),
-                      ),
-                      selected: isSelected,
-                      selectedColor: _selectedColor,
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(
-                          color: isSelected
-                              ? _selectedColor
-                              : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      checkmarkColor: Colors.white,
-                      onSelected: (selected) {
-                        setState(() {
-                          if (selected) {
-                            _selectedCategories.add(cat);
-                          } else {
-                            _selectedCategories.remove(cat);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Adicionar categoria personalizada
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _newCategoryController,
-                        decoration: _inputDecoration(
-                          label: 'Adicionar outra categoria',
-                          hint: 'Ex: Fones, Mochilas, Óculos...',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: _addCustomCategory,
-                      icon: const Icon(Icons.add),
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primaryGreen,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-
-            // ── Prévia na Tela Inicial ──────────────────────────────────────
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE6F7F0),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.phone_android_rounded,
-                        color: AppColors.primaryGreen,
-                        size: 19,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Prévia na Tela Inicial',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.darkTeal,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Veja a temporada com o mesmo tamanho e layout da vitrine.',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Banner principal',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkTeal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                CampaignHeroBannerCard(campaign: preview, onTapExplore: () {}),
-                const SizedBox(height: 20),
-                const Text(
-                  'Temporadas em destaque',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkTeal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: previewSeasonHeight,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: SizedBox(
-                      height: previewSeasonHeight,
-                      width: previewSeasonWidth,
-                      child: SeasonCard(
-                        campaign: preview,
-                        onTap: () {},
-                        onTapAction: () {},
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 28),
-
-            // ── Botão Salvar ────────────────────────────────────────────────
-            SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: _saving ? null : _saveCampaign,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.save_rounded),
-                label: Text(
-                  _saving
-                      ? 'Publicando...'
-                      : isEditing
-                      ? 'Salvar Alterações'
-                      : 'Criar e Salvar Temporada',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primaryGreen,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ─── Widget de picker de imagem ──────────────────────────────────────────────
-
-  Widget _buildImagePickerField({
-    required String label,
-    required String hint,
-    required Uint8List? imageBytes,
-    required double aspectRatio,
-    required VoidCallback onPick,
-    required VoidCallback onRemove,
-    String? imageUrl,
-  }) {
-    final hasNetworkImage = imageUrl != null && imageUrl.isNotEmpty;
-    final hasImage = imageBytes != null || hasNetworkImage;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.darkTeal,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                hint,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        GestureDetector(
-          onTap: onPick,
-          child: AspectRatio(
-            aspectRatio: aspectRatio,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              decoration: BoxDecoration(
-                color: hasImage ? Colors.transparent : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: hasImage
-                      ? _selectedColor.withValues(alpha: 0.5)
-                      : const Color(0xFFCBD5E1),
-                  width: hasImage ? 2 : 1.5,
-                  strokeAlign: BorderSide.strokeAlignOutside,
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(13),
-                child: hasImage
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (imageBytes != null)
-                            Image.memory(imageBytes, fit: BoxFit.cover)
-                          else
-                            buildCampaignSourceImage(
-                              imageUrl!,
-                              fit: BoxFit.cover,
-                              fallbackBuilder: (_) => const SizedBox.shrink(),
-                            ),
-                          // Overlay escuro na parte de baixo
-                          Positioned(
-                            bottom: 0,
-                            left: 0,
-                            right: 0,
-                            child: Container(
-                              height: 44,
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.topCenter,
-                                  colors: [
-                                    Color(0xBB000000),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Label de ação
-                          Positioned(
-                            bottom: 8,
-                            left: 12,
-                            child: Row(
-                              children: const [
-                                Icon(
-                                  Icons.edit_rounded,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Trocar foto',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_photo_alternate_outlined,
-                            size: 36,
-                            color: _selectedColor.withValues(alpha: 0.7),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Toque para selecionar foto',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: _selectedColor.withValues(alpha: 0.85),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Galeria do dispositivo',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
+            ],
           ),
-        ),
-        if (hasImage) ...[
-          const SizedBox(height: 6),
-          GestureDetector(
-            onTap: onRemove,
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.delete_outline_rounded,
-                  size: 15,
-                  color: Color(0xFFE11D48),
-                ),
-                SizedBox(width: 4),
-                Text(
-                  'Remover foto',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFFE11D48),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  // ─── Helpers de UI ───────────────────────────────────────────────────────────
-
-  Widget _buildLayoutSelector({
-    required String label,
-    required CampaignImageLayout value,
-    required ValueChanged<CampaignImageLayout> onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: AppColors.darkTeal,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: _buildLayoutOption(
-                icon: Icons.vertical_split_rounded,
-                title: 'Dividir foto e texto',
-                selected: value == CampaignImageLayout.split,
-                onTap: () => onChanged(CampaignImageLayout.split),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildLayoutOption(
-                icon: Icons.fullscreen_rounded,
-                title: 'Foto na área toda',
-                selected: value == CampaignImageLayout.full,
-                onTap: () => onChanged(CampaignImageLayout.full),
-              ),
-            ),
-          ],
         ),
       ],
     );
   }
 
-  Widget _buildLayoutOption({
-    required IconData icon,
-    required String title,
-    required bool selected,
+  Widget _buildDateRow({
+    required WizardThemeTokens tokens,
+    required String label,
+    required DateTime? date,
     required VoidCallback onTap,
+    required VoidCallback onClear,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected
-              ? _selectedColor.withValues(alpha: 0.12)
-              : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? _selectedColor : const Color(0xFFE2E8F0),
-            width: selected ? 2 : 1,
+    return Material(
+      color: tokens.subtleBg,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: tokens.border),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color: selected ? _selectedColor : const Color(0xFF64748B),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 2,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? AppColors.darkTeal
-                      : const Color(0xFF64748B),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_month_rounded,
+                color: tokens.brandGreen,
+                size: 19,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: tokens.muted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      date == null
+                          ? 'Sem data limite'
+                          : _formatEditorDate(date),
+                      style: TextStyle(
+                        color: date == null ? tokens.muted : tokens.title,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              if (date != null)
+                IconButton(
+                  onPressed: onClear,
+                  tooltip: 'Remover data',
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 17,
+                    color: tokens.muted,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildSectionCard({
-    required String title,
-    required IconData icon,
-    required List<Widget> children,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06073B3A),
-            blurRadius: 8,
-            offset: Offset(0, 2),
+class _StepTabPill extends StatelessWidget {
+  const _StepTabPill({
+    required this.index,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.completed,
+    required this.onTap,
+  });
+
+  final int index;
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final bool completed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = WizardThemeTokens.of(context);
+    final bg = selected
+        ? tokens.chipSelectedBg
+        : (completed ? tokens.softGreenBg.withValues(alpha: 0.5) : tokens.subtleBg);
+    final border = selected || completed ? tokens.brandGreen : tokens.border;
+    final fg = selected || completed ? tokens.brandGreen : tokens.muted;
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: border.withValues(alpha: selected ? 1 : 0.4)),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: AppColors.darkTeal),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkTeal,
+              Icon(
+                completed ? Icons.check_circle_rounded : icon,
+                size: 14,
+                color: fg,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          ...children,
-        ],
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration({
-    required String label,
-    required String hint,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-      filled: true,
-      fillColor: const Color(0xFFF8FAFC),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primaryGreen, width: 1.5),
+        ),
       ),
     );
   }

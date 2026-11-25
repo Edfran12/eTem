@@ -24,7 +24,8 @@ enum CampaignVisualShape {
   organicCircles('organic_circles', 'Círculos & Arcos'),
   diagonalBands('diagonal_bands', 'Faixas & Planos'),
   facetedRays('faceted_rays', 'Raios & Brilho'),
-  softWaves('soft_waves', 'Ondas & Curvas');
+  softWaves('soft_waves', 'Ondas & Curvas'),
+  sacredOrnament('sacred_ornament', 'Estrelas & Arabescos');
 
   const CampaignVisualShape(this.value, this.label);
 
@@ -137,6 +138,13 @@ class Campaign {
   CampaignVisualShape get effectiveVisualShape {
     if (visualShape != null) return visualShape!;
     final normalized = '$id $title $tag'.toLowerCase();
+    if (normalized.contains('aparecida') ||
+        normalized.contains('nossa senhora') ||
+        normalized.contains('padroeira') ||
+        normalized.contains('religios') ||
+        normalized.contains('fé')) {
+      return CampaignVisualShape.sacredOrnament;
+    }
     if (normalized.contains('inverno') || normalized.contains('outono')) {
       return CampaignVisualShape.softWaves;
     }

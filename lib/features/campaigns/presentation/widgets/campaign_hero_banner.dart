@@ -159,17 +159,25 @@ class CampaignHeroBannerCard extends StatelessWidget {
               colors: palette.bannerGradient,
             ),
             borderRadius: BorderRadius.circular(22),
-            border: palette.isDark
+            border: palette.isSacredTheme
+                ? Border.all(
+                    color: palette.goldAccent.withValues(
+                      alpha: palette.isDark ? 0.48 : 0.36,
+                    ),
+                    width: 1.2,
+                  )
+                : palette.isDark
                 ? Border.all(
                     color: palette.headlineAccent.withValues(alpha: 0.25),
                   )
                 : null,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: palette.isDark ? 0.36 : 0.14,
-                ),
-                blurRadius: 18,
+                color: (palette.isSacredTheme
+                        ? const Color(0xFF1E1B4B)
+                        : Colors.black)
+                    .withValues(alpha: palette.isDark ? 0.40 : 0.16),
+                blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
             ],
@@ -301,17 +309,41 @@ class CampaignHeroBannerCard extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
-                colors: [
-                  leftTone.withValues(alpha: 0.94),
-                  leftTone.withValues(alpha: 0.74),
-                  leftTone.withValues(alpha: 0.16),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.34, 0.52, 0.68],
+                colors: palette.isSacredTheme
+                    ? [
+                        palette.bannerGradient.first.withValues(alpha: 0.94),
+                        palette.bannerGradient[1].withValues(alpha: 0.78),
+                        palette.bannerGradient.last.withValues(alpha: 0.30),
+                        Colors.transparent,
+                      ]
+                    : [
+                        leftTone.withValues(alpha: 0.94),
+                        leftTone.withValues(alpha: 0.72),
+                        leftTone.withValues(alpha: 0.16),
+                        Colors.transparent,
+                      ],
+                stops: palette.isSacredTheme
+                    ? const [0.0, 0.38, 0.62, 0.84]
+                    : const [0.0, 0.34, 0.52, 0.68],
               ),
             ),
           ),
         ),
+
+        // Elementos decorativos sutis (estrelas, brilhos e arabescos) sobre a foto
+        if (campaign.useBannerImage)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: palette.isSacredTheme ? 0.92 : 0.55,
+                child: CampaignShapesBackdrop(
+                  shape: campaign.effectiveVisualShape,
+                  primaryColor: palette.headlineAccent,
+                  secondaryColor: Colors.white,
+                ),
+              ),
+            ),
+          ),
 
         // Degradê sutil apenas na borda inferior para dar leitura aos indicadores
         Positioned.fill(
@@ -321,10 +353,13 @@ class CampaignHeroBannerCard extends StatelessWidget {
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
                 colors: [
-                  const Color(0xFF021413).withValues(alpha: 0.42),
+                  (palette.isSacredTheme
+                          ? const Color(0xFF0A1033)
+                          : const Color(0xFF021413))
+                      .withValues(alpha: 0.44),
                   Colors.transparent,
                 ],
-                stops: const [0.0, 0.30],
+                stops: const [0.0, 0.32],
               ),
             ),
           ),
@@ -420,8 +455,10 @@ class CampaignHeroBannerCard extends StatelessWidget {
                   color: palette.badgeBg.withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.28),
-                    width: 0.9,
+                    color: palette.isSacredTheme
+                        ? palette.headlineAccent.withValues(alpha: 0.62)
+                        : Colors.white.withValues(alpha: 0.28),
+                    width: palette.isSacredTheme ? 1.0 : 0.9,
                   ),
                   boxShadow: const [
                     BoxShadow(
@@ -470,35 +507,39 @@ class CampaignHeroBannerCard extends StatelessWidget {
                 onImage: onImage,
               ),
 
-              SizedBox(height: compact ? 3 : isDesktop ? 6 : 4),
+              if (campaign.description.trim().isNotEmpty) ...[
+                SizedBox(height: compact ? 3 : isDesktop ? 6 : 4),
 
-              // Descrição compacta e legível sem cobrir a foto à direita
-              Flexible(
-                child: Text(
-                  campaign.description,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: onImage ? 0.92 : 0.90),
-                    fontSize: compact
-                        ? 9.5
-                        : isDesktop
-                        ? 12.2
-                        : 10.6,
-                    height: 1.22,
-                    fontWeight: FontWeight.w600,
-                    shadows: onImage
-                        ? const [
-                            Shadow(
-                              color: Color(0x70000000),
-                              blurRadius: 6,
-                              offset: Offset(0, 1),
-                            ),
-                          ]
-                        : null,
+                // Descrição compacta e legível sem cobrir a foto à direita
+                Flexible(
+                  child: Text(
+                    campaign.description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(
+                        alpha: onImage ? 0.92 : 0.90,
+                      ),
+                      fontSize: compact
+                          ? 9.5
+                          : isDesktop
+                          ? 12.2
+                          : 10.6,
+                      height: 1.22,
+                      fontWeight: FontWeight.w600,
+                      shadows: onImage
+                          ? const [
+                              Shadow(
+                                color: Color(0x70000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

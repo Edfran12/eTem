@@ -52,6 +52,7 @@ class MainPage extends StatefulWidget {
     this.user,
     this.userRole = 'customer',
     this.loadPublishedPromos = false,
+    this.onNavigateToHome,
     this.onNavigateToSearch,
     this.onNavigateToCategories,
     this.onNavigateToFavorites,
@@ -63,6 +64,7 @@ class MainPage extends StatefulWidget {
   final AuthenticatedUser? user;
   final String userRole;
   final bool loadPublishedPromos;
+  final VoidCallback? onNavigateToHome;
   final VoidCallback? onNavigateToSearch;
   final VoidCallback? onNavigateToCategories;
   final VoidCallback? onNavigateToFavorites;
@@ -71,10 +73,10 @@ class MainPage extends StatefulWidget {
   final VoidCallback? onNavigateToStorefront;
 
   @override
-  State<MainPage> createState() => _MainPageState();
+  State<MainPage> createState() => MainPageState();
 }
 
-class _MainPageState extends State<MainPage> {
+class MainPageState extends State<MainPage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _nearbyStoresKey = GlobalKey();
@@ -935,12 +937,14 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  void openSideMenu() => _openSideMenu();
+
   void _openSideMenu() {
     abrirMenuEtem(
       context,
       user: widget.user,
       userRole: widget.userRole,
-      onNavigateToHome: () {},
+      onNavigateToHome: widget.onNavigateToHome ?? () {},
       onNavigateToExplore: widget.onNavigateToSearch,
       onNavigateToCategories:
           widget.onNavigateToCategories ?? widget.onNavigateToSearch,

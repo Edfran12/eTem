@@ -7,6 +7,7 @@ import '../../data/services/cep_location_service.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_categories.dart';
 import '../../domain/entities/store_profile.dart';
+import '../widgets/etem_top_bar.dart';
 import '../widgets/location_filter_sheet.dart';
 import '../widgets/product_card.dart';
 
@@ -17,6 +18,7 @@ class SearchExplorePage extends StatefulWidget {
     this.initialQuery,
     this.loadPublishedProducts = false,
     this.initialProducts,
+    this.onOpenMenu,
     this.onBackToHome,
     this.onNavigateToFavorites,
     this.onNavigateToProfile,
@@ -26,6 +28,7 @@ class SearchExplorePage extends StatefulWidget {
   final String? initialQuery;
   final bool loadPublishedProducts;
   final List<Product>? initialProducts;
+  final VoidCallback? onOpenMenu;
   final VoidCallback? onBackToHome;
   final VoidCallback? onNavigateToFavorites;
   final VoidCallback? onNavigateToProfile;
@@ -218,18 +221,7 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Buscar Produtos',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: titleColor,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ),
+                      EtemBrandMenuLeading(onOpenMenu: widget.onOpenMenu),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Row(
@@ -264,6 +256,17 @@ class _SearchExplorePageState extends State<SearchExplorePage> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Buscar Produtos',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: titleColor,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   // Linha Superior: Campo de Busca Moderno + Botão de Filtros

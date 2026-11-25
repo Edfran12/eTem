@@ -13,12 +13,14 @@ class StorefrontPreviewPage extends StatefulWidget {
     super.key,
     this.repository,
     this.embeddedInTab = false,
+    this.onOpenMenu,
   });
 
   final String ownerUid;
   final String accountName;
   final StoreManagementRepository? repository;
   final bool embeddedInTab;
+  final VoidCallback? onOpenMenu;
 
   @override
   State<StorefrontPreviewPage> createState() => _StorefrontPreviewPageState();
@@ -88,6 +90,7 @@ class _StorefrontPreviewPageState extends State<StorefrontPreviewPage> {
           repository: _repository,
           isOwnerMode: true,
           showBackButton: !widget.embeddedInTab,
+          onOpenMenu: widget.onOpenMenu,
           onEditProfile: () async {
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
