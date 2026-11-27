@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/auth_gateway.dart';
 
@@ -92,11 +93,11 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final palette = _AuthPalette.of(isDark);
+    final palette = EtemThemeColors.of(context);
     final inAuthForm = _showLoginForm || _isRegistering;
 
     return Scaffold(
-      backgroundColor: palette.bgBottom,
+      backgroundColor: palette.backgroundBottom,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -150,7 +151,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  List<Widget> _buildWelcomeChildren(_AuthPalette palette, bool isDark) {
+  List<Widget> _buildWelcomeChildren(EtemThemeColors palette, bool isDark) {
     return [
       _BrandHeader(palette: palette, logoSize: 82),
       const SizedBox(height: 16),
@@ -160,7 +161,7 @@ class _LoginPageState extends State<LoginPage> {
         'Bem-vindo ao eTem!',
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: palette.textSecondary,
+          color: palette.textMuted,
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -180,7 +181,7 @@ class _LoginPageState extends State<LoginPage> {
             const TextSpan(text: 'Tem perto? '),
             TextSpan(
               text: 'eTem!',
-              style: TextStyle(color: palette.accent),
+              style: TextStyle(color: palette.brandGreen),
             ),
           ],
         ),
@@ -190,7 +191,7 @@ class _LoginPageState extends State<LoginPage> {
         'Encontre produtos e lojas da sua cidade\ne fale direto com o lojista.',
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: palette.textSecondary,
+          color: palette.textMuted,
           fontSize: 14,
           height: 1.35,
           fontWeight: FontWeight.w500,
@@ -204,7 +205,7 @@ class _LoginPageState extends State<LoginPage> {
           borderRadius: BorderRadius.circular(999),
           boxShadow: [
             BoxShadow(
-              color: palette.accent.withValues(alpha: isDark ? 0.28 : 0.24),
+              color: palette.brandGreen.withValues(alpha: isDark ? 0.28 : 0.24),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
@@ -217,8 +218,8 @@ class _LoginPageState extends State<LoginPage> {
             });
           },
           style: FilledButton.styleFrom(
-            backgroundColor: palette.accent,
-            foregroundColor: palette.primaryButtonText,
+            backgroundColor: palette.brandGreen,
+            foregroundColor: palette.onPrimary,
             minimumSize: const Size.fromHeight(54),
             shape: const StadiumBorder(),
             textStyle: const TextStyle(
@@ -236,7 +237,7 @@ class _LoginPageState extends State<LoginPage> {
         children: [
           Text(
             'Já tem uma conta? ',
-            style: TextStyle(color: palette.textSecondary, fontSize: 13.5),
+            style: TextStyle(color: palette.textMuted, fontSize: 13.5),
           ),
           TextButton(
             onPressed: () {
@@ -245,17 +246,17 @@ class _LoginPageState extends State<LoginPage> {
               });
             },
             style: TextButton.styleFrom(
-              foregroundColor: palette.accent,
+              foregroundColor: palette.brandGreen,
               padding: EdgeInsets.zero,
               minimumSize: const Size(0, 36),
             ),
             child: Text(
               'Faça seu login',
               style: TextStyle(
-                color: palette.accent,
+                color: palette.brandGreen,
                 fontWeight: FontWeight.w700,
                 decoration: TextDecoration.underline,
-                decorationColor: palette.accent,
+                decorationColor: palette.brandGreen,
               ),
             ),
           ),
@@ -266,7 +267,7 @@ class _LoginPageState extends State<LoginPage> {
 
   List<Widget> _buildFormChildren(
     BuildContext context,
-    _AuthPalette palette,
+    EtemThemeColors palette,
     bool isDark,
   ) {
     return [
@@ -274,7 +275,7 @@ class _LoginPageState extends State<LoginPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Material(
-            color: palette.surface,
+            color: palette.inputFill,
             shape: CircleBorder(side: BorderSide(color: palette.border)),
             child: IconButton(
               onPressed: () {
@@ -301,7 +302,7 @@ class _LoginPageState extends State<LoginPage> {
               _ThemeToggleButton(isDark: isDark, palette: palette),
               if (_isRegistering) ...[
                 const SizedBox(width: 10),
-                _GlowingLogo(logoSize: 40, accent: palette.accent),
+                _GlowingLogo(logoSize: 40, accent: palette.brandGreen),
               ],
             ],
           ),
@@ -335,7 +336,7 @@ class _LoginPageState extends State<LoginPage> {
                   : 'Entre para encontrar o que tem perto de você.',
               textAlign: _isRegistering ? TextAlign.left : TextAlign.center,
               style: TextStyle(
-                color: palette.textSecondary,
+                color: palette.textMuted,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
               ),
@@ -428,7 +429,7 @@ class _LoginPageState extends State<LoginPage> {
                           _isPasswordVisible
                               ? Icons.visibility_off_outlined
                               : Icons.visibility_outlined,
-                          color: palette.textSecondary,
+                          color: palette.textMuted,
                           size: 20,
                         ),
                       ),
@@ -448,13 +449,13 @@ class _LoginPageState extends State<LoginPage> {
               const SizedBox(height: 10),
               Text(
                 'Mínimo de 8 caracteres, com letras e números.',
-                style: TextStyle(color: palette.textSecondary, fontSize: 11.5),
+                style: TextStyle(color: palette.textMuted, fontSize: 11.5),
               ),
               const SizedBox(height: 6),
               RichText(
                 text: TextSpan(
                   style: TextStyle(
-                    color: palette.textSecondary,
+                    color: palette.textMuted,
                     fontSize: 11.5,
                     height: 1.35,
                   ),
@@ -463,7 +464,7 @@ class _LoginPageState extends State<LoginPage> {
                     TextSpan(
                       text: 'Termos de Uso',
                       style: TextStyle(
-                        color: palette.accent,
+                        color: palette.brandGreen,
                         fontWeight: FontWeight.w700,
                         decoration: TextDecoration.underline,
                       ),
@@ -472,7 +473,7 @@ class _LoginPageState extends State<LoginPage> {
                     TextSpan(
                       text: 'Política de Privacidade',
                       style: TextStyle(
-                        color: palette.accent,
+                        color: palette.brandGreen,
                         fontWeight: FontWeight.w700,
                         decoration: TextDecoration.underline,
                       ),
@@ -502,7 +503,7 @@ class _LoginPageState extends State<LoginPage> {
                               value: _rememberMe,
                               onChanged: (v) =>
                                   setState(() => _rememberMe = v ?? true),
-                              activeColor: palette.accent,
+                              activeColor: palette.brandGreen,
                               checkColor: const Color(0xFF042220),
                               side: BorderSide(color: palette.border),
                               shape: RoundedRectangleBorder(
@@ -514,7 +515,7 @@ class _LoginPageState extends State<LoginPage> {
                           Text(
                             'Lembrar-me',
                             style: TextStyle(
-                              color: palette.textSecondary,
+                              color: palette.textMuted,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
@@ -526,7 +527,7 @@ class _LoginPageState extends State<LoginPage> {
                   TextButton(
                     onPressed: _isSubmitting ? null : _sendPasswordReset,
                     style: TextButton.styleFrom(
-                      foregroundColor: palette.accent,
+                      foregroundColor: palette.brandGreen,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 4,
                         vertical: 4,
@@ -539,9 +540,9 @@ class _LoginPageState extends State<LoginPage> {
                     child: Text(
                       'Esqueci minha senha',
                       style: TextStyle(
-                        color: palette.accent,
+                        color: palette.brandGreen,
                         decoration: TextDecoration.underline,
-                        decorationColor: palette.accent,
+                        decorationColor: palette.brandGreen,
                       ),
                     ),
                   ),
@@ -556,7 +557,7 @@ class _LoginPageState extends State<LoginPage> {
                   ? _submitRegistration
                   : _submitLogin,
               style: FilledButton.styleFrom(
-                backgroundColor: palette.accent,
+                backgroundColor: palette.brandGreen,
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(50),
                 shape: const StadiumBorder(),
@@ -585,7 +586,7 @@ class _LoginPageState extends State<LoginPage> {
                   child: Text(
                     'ou',
                     style: TextStyle(
-                      color: palette.textSecondary,
+                      color: palette.textMuted,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -610,7 +611,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
               ),
               style: OutlinedButton.styleFrom(
-                backgroundColor: palette.surface,
+                backgroundColor: palette.inputFill,
                 foregroundColor: palette.textPrimary,
                 minimumSize: const Size.fromHeight(48),
                 side: BorderSide(color: palette.border),
@@ -655,7 +656,7 @@ class _LoginPageState extends State<LoginPage> {
                   _isRegistering
                       ? 'Já tem uma conta? '
                       : 'Não tem uma conta? ',
-                  style: TextStyle(color: palette.textSecondary, fontSize: 13),
+                  style: TextStyle(color: palette.textMuted, fontSize: 13),
                 ),
                 TextButton(
                   onPressed: () => setState(() {
@@ -663,18 +664,18 @@ class _LoginPageState extends State<LoginPage> {
                     _showLoginForm = true;
                   }),
                   style: TextButton.styleFrom(
-                    foregroundColor: palette.accent,
+                    foregroundColor: palette.brandGreen,
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(0, 34),
                   ),
                   child: Text(
                     _isRegistering ? 'Entrar' : 'Criar conta',
                     style: TextStyle(
-                      color: palette.accent,
+                      color: palette.brandGreen,
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                       decoration: TextDecoration.underline,
-                      decorationColor: palette.accent,
+                      decorationColor: palette.brandGreen,
                     ),
                   ),
                 ),
@@ -687,65 +688,6 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-class _AuthPalette {
-  const _AuthPalette({
-    required this.bgTop,
-    required this.bgBottom,
-    required this.bgGlow,
-    required this.surface,
-    required this.surfaceAlt,
-    required this.border,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.accent,
-    required this.accentSoft,
-    required this.primaryButtonText,
-  });
-
-  final Color bgTop;
-  final Color bgBottom;
-  final Color bgGlow;
-  final Color surface;
-  final Color surfaceAlt;
-  final Color border;
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color accent;
-  final Color accentSoft;
-  final Color primaryButtonText;
-
-  static _AuthPalette of(bool isDark) {
-    if (isDark) {
-      return const _AuthPalette(
-        bgTop: Color(0xFF062526),
-        bgBottom: Color(0xFF04191A),
-        bgGlow: Color(0xFF0C3437),
-        surface: Color(0xFF0D2E31),
-        surfaceAlt: Color(0xFF092427),
-        border: Color(0xFF19464A),
-        textPrimary: Color(0xFFF3FAF9),
-        textSecondary: Color(0xFF9BB8B8),
-        accent: Color(0xFF00DF8E),
-        accentSoft: Color(0xFF103F42),
-        primaryButtonText: Color(0xFF03211E),
-      );
-    }
-    return const _AuthPalette(
-      bgTop: Color(0xFFF4FBF8),
-      bgBottom: Color(0xFFFFFFFF),
-      bgGlow: Color(0xFFDDF7EC),
-      surface: Color(0xFFF1F6F5),
-      surfaceAlt: Color(0xFFE7F2EE),
-      border: Color(0xFFD5E3DF),
-      textPrimary: Color(0xFF073B3A),
-      textSecondary: Color(0xFF516B6A),
-      accent: Color(0xFF15B976),
-      accentSoft: Color(0xFFDDF5EB),
-      primaryButtonText: Colors.white,
-    );
-  }
-}
-
 class _ThemeToggleButton extends StatelessWidget {
   const _ThemeToggleButton({
     required this.isDark,
@@ -753,12 +695,12 @@ class _ThemeToggleButton extends StatelessWidget {
   });
 
   final bool isDark;
-  final _AuthPalette palette;
+  final EtemThemeColors palette;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: palette.surface,
+      color: palette.inputFill,
       shape: CircleBorder(side: BorderSide(color: palette.border)),
       child: InkWell(
         onTap: AppTheme.toggleThemeMode,
@@ -769,7 +711,7 @@ class _ThemeToggleButton extends StatelessWidget {
             padding: const EdgeInsets.all(9),
             child: Icon(
               isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              color: palette.accent,
+              color: palette.brandGreen,
               size: 20,
             ),
           ),
@@ -820,7 +762,7 @@ class _BrandHeader extends StatelessWidget {
     this.logoSize = 80,
   });
 
-  final _AuthPalette palette;
+  final EtemThemeColors palette;
   final double logoSize;
 
   @override
@@ -828,7 +770,7 @@ class _BrandHeader extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _GlowingLogo(logoSize: logoSize, accent: palette.accent),
+        _GlowingLogo(logoSize: logoSize, accent: palette.brandGreen),
         const SizedBox(height: 10),
         RichText(
           text: TextSpan(
@@ -845,7 +787,7 @@ class _BrandHeader extends StatelessWidget {
               ),
               TextSpan(
                 text: 'Tem',
-                style: TextStyle(color: palette.accent),
+                style: TextStyle(color: palette.brandGreen),
               ),
             ],
           ),
@@ -854,7 +796,7 @@ class _BrandHeader extends StatelessWidget {
         Text(
           'Sua loja, sempre com você!',
           style: TextStyle(
-            color: palette.textSecondary,
+            color: palette.textMuted,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -867,7 +809,7 @@ class _BrandHeader extends StatelessWidget {
 class _WelcomeIllustration extends StatelessWidget {
   const _WelcomeIllustration({required this.palette});
 
-  final _AuthPalette palette;
+  final EtemThemeColors palette;
 
   @override
   Widget build(BuildContext context) {
@@ -900,14 +842,14 @@ class _WelcomeIllustration extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: palette.accent.withValues(alpha: 0.78),
+                    color: palette.brandGreen.withValues(alpha: 0.78),
                     shape: BoxShape.circle,
                   ),
                 ),
                 Container(
                   width: 3,
                   height: 18,
-                  color: palette.textSecondary.withValues(alpha: 0.45),
+                  color: palette.textMuted.withValues(alpha: 0.45),
                 ),
               ],
             ),
@@ -919,10 +861,10 @@ class _WelcomeIllustration extends StatelessWidget {
             decoration: BoxDecoration(
               color: palette.surfaceAlt,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: palette.accent, width: 3),
+              border: Border.all(color: palette.brandGreen, width: 3),
               boxShadow: [
                 BoxShadow(
-                  color: palette.accent.withValues(alpha: 0.14),
+                  color: palette.brandGreen.withValues(alpha: 0.14),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
@@ -934,7 +876,7 @@ class _WelcomeIllustration extends StatelessWidget {
                 const SizedBox(height: 8),
                 Container(
                   height: 10,
-                  color: palette.accent,
+                  color: palette.brandGreen,
                 ),
                 Expanded(
                   child: Column(
@@ -954,12 +896,12 @@ class _WelcomeIllustration extends StatelessWidget {
                         children: [
                           CircleAvatar(
                             radius: 4,
-                            backgroundColor: palette.accent,
+                            backgroundColor: palette.brandGreen,
                           ),
                           const SizedBox(width: 12),
                           CircleAvatar(
                             radius: 4,
-                            backgroundColor: palette.accent,
+                            backgroundColor: palette.brandGreen,
                           ),
                         ],
                       ),
@@ -976,7 +918,7 @@ class _WelcomeIllustration extends StatelessWidget {
             child: Icon(
               Icons.location_on_rounded,
               size: 74,
-              color: palette.accent.withValues(alpha: 0.84),
+              color: palette.brandGreen.withValues(alpha: 0.84),
             ),
           ),
         ],
@@ -988,7 +930,7 @@ class _WelcomeIllustration extends StatelessWidget {
 class _PageDotsIndicator extends StatelessWidget {
   const _PageDotsIndicator({required this.palette});
 
-  final _AuthPalette palette;
+  final EtemThemeColors palette;
 
   @override
   Widget build(BuildContext context) {
@@ -999,7 +941,7 @@ class _PageDotsIndicator extends StatelessWidget {
           width: 24,
           height: 6,
           decoration: BoxDecoration(
-            color: palette.accent,
+            color: palette.brandGreen,
             borderRadius: BorderRadius.circular(999),
           ),
         ),
@@ -1036,7 +978,7 @@ class _SegmentedAccountSelector extends StatelessWidget {
 
   final AccountType selected;
   final bool enabled;
-  final _AuthPalette palette;
+  final EtemThemeColors palette;
   final ValueChanged<AccountType> onChanged;
 
   @override
@@ -1044,7 +986,7 @@ class _SegmentedAccountSelector extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: palette.inputFill,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: palette.border),
       ),
@@ -1082,13 +1024,13 @@ class _SegmentOption extends StatelessWidget {
 
   final String label;
   final bool isSelected;
-  final _AuthPalette palette;
+  final EtemThemeColors palette;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? palette.accent : Colors.transparent,
+      color: isSelected ? palette.brandGreen : Colors.transparent,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,
@@ -1100,8 +1042,8 @@ class _SegmentOption extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: isSelected
-                  ? palette.primaryButtonText
-                  : palette.textSecondary,
+                  ? palette.onPrimary
+                  : palette.textMuted,
               fontSize: 13.5,
               fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
             ),
@@ -1119,7 +1061,7 @@ class _LoginBackgroundPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final palette = _AuthPalette.of(isDark);
+    final palette = EtemThemeColors.fromBrightness(isDark);
     final bounds = Offset.zero & size;
 
     canvas.drawRect(
@@ -1128,7 +1070,7 @@ class _LoginBackgroundPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [palette.bgTop, palette.bgBottom],
+          colors: [palette.backgroundTop, palette.backgroundBottom],
         ).createShader(bounds),
     );
 
@@ -1136,7 +1078,8 @@ class _LoginBackgroundPainter extends CustomPainter {
     canvas.drawCircle(
       Offset(size.width * 0.92, size.height * 0.08),
       size.width * 0.44,
-      Paint()..color = palette.bgGlow.withValues(alpha: isDark ? 0.65 : 0.75),
+      Paint()
+        ..color = palette.backgroundGlow.withValues(alpha: isDark ? 0.65 : 0.75),
     );
 
     if (!isDark) {
@@ -1160,7 +1103,7 @@ class _LoginBackgroundPainter extends CustomPainter {
         ..close();
       canvas.drawPath(
         bottomWave,
-        Paint()..color = palette.bgGlow.withValues(alpha: 0.7),
+        Paint()..color = palette.backgroundGlow.withValues(alpha: 0.7),
       );
     }
   }
@@ -1173,22 +1116,22 @@ class _LoginBackgroundPainter extends CustomPainter {
 InputDecoration _pillInputDecoration({
   required String hint,
   required IconData icon,
-  required _AuthPalette palette,
+  required EtemThemeColors palette,
 }) {
   return InputDecoration(
     hintText: hint,
     hintStyle: TextStyle(
-      color: palette.textSecondary,
+      color: palette.textMuted,
       fontSize: 14,
       fontWeight: FontWeight.w500,
     ),
     prefixIcon: Padding(
       padding: const EdgeInsets.only(left: 16, right: 10),
-      child: Icon(icon, color: palette.textSecondary, size: 19),
+      child: Icon(icon, color: palette.textMuted, size: 19),
     ),
     prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 24),
     filled: true,
-    fillColor: palette.surface,
+    fillColor: palette.inputFill,
     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(999),
@@ -1200,7 +1143,7 @@ InputDecoration _pillInputDecoration({
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(999),
-      borderSide: BorderSide(color: palette.accent, width: 1.6),
+      borderSide: BorderSide(color: palette.brandGreen, width: 1.6),
     ),
     errorBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(999),

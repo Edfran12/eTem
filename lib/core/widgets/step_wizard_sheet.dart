@@ -22,36 +22,20 @@ class WizardThemeTokens {
   });
 
   factory WizardThemeTokens.of(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (isDark) {
-      return const WizardThemeTokens(
-        isDark: true,
-        sheetBg: Color(0xFF051F20),
-        headerBg: Color(0xFF082426),
-        cardBg: Color(0xFF0C2E31),
-        subtleBg: Color(0xFF072325),
-        border: Color(0xFF1A4548),
-        title: Color(0xFFF1F8F7),
-        body: Color(0xFFD8E9E7),
-        muted: Color(0xFF9AB5B5),
-        brandGreen: Color(0xFF00E699),
-        softGreenBg: Color(0xFF0E3936),
-        chipSelectedBg: Color(0xFF124640),
-      );
-    }
-    return const WizardThemeTokens(
-      isDark: false,
-      sheetBg: Color(0xFFF6F9F8),
-      headerBg: Colors.white,
-      cardBg: Colors.white,
-      subtleBg: Color(0xFFF8FAFC),
-      border: Color(0xFFE2E8F0),
-      title: AppColors.darkTeal,
-      body: AppColors.textDark,
-      muted: Color(0xFF64748B),
-      brandGreen: AppColors.primaryGreen,
-      softGreenBg: Color(0xFFE6F7F0),
-      chipSelectedBg: Color(0xFFE6F7F0),
+    final c = EtemThemeColors.of(context);
+    return WizardThemeTokens(
+      isDark: c.isDark,
+      sheetBg: c.background,
+      headerBg: c.headerBg,
+      cardBg: c.surface,
+      subtleBg: c.subtle,
+      border: c.border,
+      title: c.textPrimary,
+      body: c.textBody,
+      muted: c.textMuted,
+      brandGreen: c.brandGreen,
+      softGreenBg: c.accentSoft,
+      chipSelectedBg: c.chipSelectedBg,
     );
   }
 

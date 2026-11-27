@@ -31,38 +31,21 @@ class StoreThemeTokens {
   });
 
   factory StoreThemeTokens.of(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (isDark) {
-      return StoreThemeTokens(
-        isDark: true,
-        scaffoldBg: const Color(0xFF051F20),
-        surfaceBg: const Color(0xFF0C2E31),
-        surfaceMuted: const Color(0xFF092427),
-        borderColor: const Color(0xFF1B4A4E),
-        dividerColor: const Color(0xFF164044),
-        titleColor: const Color(0xFFF1F8F7),
-        bodyColor: const Color(0xFFD2E4E3),
-        mutedColor: const Color(0xFF9AB5B5),
-        brandGreen: AppColors.primaryGreen,
-        brandGreenText: const Color(0xFF00E699),
-        softGreenBg: AppColors.primaryGreen.withValues(alpha: 0.16),
-        shadowColor: const Color(0x3D000000),
-      );
-    }
-    return const StoreThemeTokens(
-      isDark: false,
-      scaffoldBg: Color(0xFFF8FAFC),
-      surfaceBg: Colors.white,
-      surfaceMuted: Color(0xFFF4F8F6),
-      borderColor: Color(0xFFE2E8F0),
-      dividerColor: Color(0xFFF1F5F9),
-      titleColor: AppColors.darkTeal,
-      bodyColor: Color(0xFF334155),
-      mutedColor: AppColors.textMuted,
+    final c = EtemThemeColors.of(context);
+    return StoreThemeTokens(
+      isDark: c.isDark,
+      scaffoldBg: c.background,
+      surfaceBg: c.surface,
+      surfaceMuted: c.isDark ? c.surfaceAlt : c.subtle,
+      borderColor: c.border,
+      dividerColor: c.divider,
+      titleColor: c.textPrimary,
+      bodyColor: c.isDark ? c.textBody : AppColors.textBodyLight,
+      mutedColor: c.textMuted,
       brandGreen: AppColors.primaryGreen,
-      brandGreenText: AppColors.primaryGreen,
-      softGreenBg: Color(0xFFE6F7F0),
-      shadowColor: Color(0x0D073B3A),
+      brandGreenText: c.brandGreenText,
+      softGreenBg: c.accentSoft,
+      shadowColor: c.shadowColor,
     );
   }
 

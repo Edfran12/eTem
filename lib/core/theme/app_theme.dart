@@ -88,72 +88,67 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(22),
         ),
       ),
+      extensions: const [EtemThemeColors.light],
     );
   }
 
   static ThemeData get dark {
-    const darkBg = Color(0xFF051F20);
-    const darkSurface = Color(0xFF0C2E31);
-    const darkText = Color(0xFFF1F8F7);
-    const darkMuted = Color(0xFF9AB5B5);
-    const neonGreen = Color(0xFF00E699);
-
     final textTheme = GoogleFonts.plusJakartaSansTextTheme(
       ThemeData.dark().textTheme,
     ).apply(
-      bodyColor: darkText,
-      displayColor: darkText,
+      bodyColor: AppColors.darkTextPrimary,
+      displayColor: AppColors.darkTextPrimary,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: darkBg,
+      scaffoldBackgroundColor: AppColors.darkBg,
       colorScheme: ColorScheme.fromSeed(
         brightness: Brightness.dark,
-        seedColor: neonGreen,
-        primary: neonGreen,
-        onPrimary: const Color(0xFF042220),
-        secondary: const Color(0xFF2DD4BF),
-        onSecondary: const Color(0xFF042220),
-        surface: darkSurface,
-        onSurface: darkText,
+        seedColor: AppColors.neonGreen,
+        primary: AppColors.neonGreen,
+        onPrimary: AppColors.darkOnPrimary,
+        secondary: AppColors.turquoise,
+        onSecondary: AppColors.darkOnPrimary,
+        surface: AppColors.darkSurface,
+        onSurface: AppColors.darkTextPrimary,
       ),
       textTheme: textTheme.copyWith(
         displayLarge: textTheme.displayLarge?.copyWith(
-          color: darkText,
+          color: AppColors.darkTextPrimary,
           fontSize: 32,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.5,
         ),
         headlineMedium: textTheme.headlineMedium?.copyWith(
-          color: darkText,
+          color: AppColors.darkTextPrimary,
           fontSize: 24,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.3,
         ),
         titleLarge: textTheme.titleLarge?.copyWith(
-          color: darkText,
+          color: AppColors.darkTextPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
         titleMedium: textTheme.titleMedium?.copyWith(
-          color: darkText,
+          color: AppColors.darkTextPrimary,
           fontSize: 15,
           fontWeight: FontWeight.w700,
         ),
         bodyLarge: textTheme.bodyLarge?.copyWith(
-          color: darkText,
+          color: AppColors.darkTextPrimary,
           fontSize: 15,
           fontWeight: FontWeight.w500,
         ),
         bodyMedium: textTheme.bodyMedium?.copyWith(
-          color: darkText,
+          color: AppColors.darkTextPrimary,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
         bodySmall: textTheme.bodySmall?.copyWith(
-          color: darkMuted,
+          color: AppColors.darkTextMuted,
           fontSize: 11,
           fontWeight: FontWeight.w500,
         ),
@@ -162,18 +157,19 @@ abstract final class AppTheme {
         ),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: darkBg,
+        backgroundColor: AppColors.darkBg,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        iconTheme: IconThemeData(color: darkText),
+        iconTheme: IconThemeData(color: AppColors.darkTextPrimary),
       ),
       cardTheme: CardThemeData(
-        color: darkSurface,
+        color: AppColors.darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
         ),
       ),
+      extensions: const [EtemThemeColors.dark],
     );
   }
 }
