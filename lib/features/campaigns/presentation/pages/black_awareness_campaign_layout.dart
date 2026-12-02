@@ -2,12 +2,16 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/responsive_container.dart';
+import '../../../cart/data/cart_manager.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../../product_search/domain/entities/store_profile.dart';
+import '../../../product_search/presentation/pages/product_detail_page.dart';
 import '../../../product_search/presentation/pages/store_profile_page.dart';
 import '../../../product_search/presentation/widgets/etem_top_bar.dart';
-import '../../../product_search/presentation/widgets/product_card.dart';
 import '../../../product_search/presentation/widgets/store_card_visual.dart';
+import '../../data/datasources/curated_campaign_products.dart';
 import '../../domain/entities/campaign.dart';
 import '../widgets/campaign_visual_style.dart';
 
@@ -79,7 +83,9 @@ class _BlackAwarenessCampaignLayoutState
     super.dispose();
   }
 
-  List<Product> get _products {
+  static final _nonWordRegex = RegExp(r'[^a-z0-9à-ÿ]+');
+
+  List<Product> get _allCampaignProducts {
     final ids = {
       ...widget.campaign.participantProductIds,
       ...widget.campaign.featuredProductIds,
@@ -87,39 +93,85 @@ class _BlackAwarenessCampaignLayoutState
     final publishedProducts = widget.products.where(
       (product) => product.ownerUid.trim().isNotEmpty,
     );
-    final campaignProducts = ids.isEmpty
+    final liveProducts = ids.isEmpty
         ? publishedProducts.toList()
         : publishedProducts
               .where((product) => ids.contains(product.id))
               .toList();
+
+    // Garante produtos temáticos da Consciência Negra (Zumbi dos Palmares,
+    // André Rebouças, Dandara, etc.) organizados por loja quando ainda não
+    // estiverem publicados no Firestore, evitando duplicar itens já criados
+    // pelas contas reais das lojas (ex.: Raízes Afro Moda).
+    final seenIds = liveProducts.map((p) => p.id).toSet();
+    final seenNameStore = liveProducts
+        .map(
+          (p) =>
+              '${p.name.trim().toLowerCase()}|${p.store.trim().toLowerCase()}',
+        )
+        .toSet();
+    final merged = <Product>[
+      ...liveProducts,
+      for (final curated in CuratedCampaignProducts.conscienciaNegraProducts)
+        if (!seenIds.contains(curated.id) &&
+            !seenNameStore.contains(
+              '${curated.name.trim().toLowerCase()}|${curated.store.trim().toLowerCase()}',
+            ))
+          curated,
+    ];
+    return merged;
+  }
+
+  bool _matchesAnyKeyword(String text, List<String> keywords) {
+    final lower = text.toLowerCase();
+    final tokens = lower
+        .split(_nonWordRegex)
+        .where((token) => token.isNotEmpty)
+        .toList();
+    for (final keyword in keywords) {
+      final kw = keyword.toLowerCase();
+      if (kw.contains(' ')) {
+        if (lower.contains(kw)) return true;
+      } else if (tokens.any((token) => token.startsWith(kw))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _matchesCategory(Product product, _CampaignCategory category) {
+    final normalizedCat = product.category.toLowerCase().trim();
+    // 1. Se a categoria do produto identifica diretamente uma das 5 categorias
+    // da campanha, respeita essa classificação estritamente.
+    for (final candidate in _categories) {
+      if (normalizedCat == candidate.title.toLowerCase() ||
+          _matchesAnyKeyword(normalizedCat, candidate.keywords)) {
+        return candidate.title == category.title;
+      }
+    }
+    // 2. Fallback por palavra inteira/início de palavra apenas em categoria e
+    // nome (nunca substring solta na descrição, evitando "bolo" em "símbolo").
+    return _matchesAnyKeyword(
+      '$normalizedCat ${product.name}',
+      category.keywords,
+    );
+  }
+
+  List<Product> get _products {
+    final campaignProducts = _allCampaignProducts;
     final selectedCategory = _selectedCategory;
     if (selectedCategory == null) return campaignProducts;
 
     final category = _categories.firstWhere(
       (item) => item.title == selectedCategory,
     );
-    return campaignProducts.where((product) {
-      final searchable =
-          '${product.name} ${product.category} ${product.description}'
-              .toLowerCase();
-      return category.keywords.any(searchable.contains);
-    }).toList();
+    return campaignProducts
+        .where((product) => _matchesCategory(product, category))
+        .toList();
   }
 
   List<StoreProfile> get _stores {
-    final ids = {
-      ...widget.campaign.participantProductIds,
-      ...widget.campaign.featuredProductIds,
-    };
-    final publishedProducts = widget.products.where(
-      (product) => product.ownerUid.trim().isNotEmpty,
-    );
-    final campaignProducts = ids.isEmpty
-        ? publishedProducts.toList()
-        : publishedProducts
-              .where((product) => ids.contains(product.id))
-              .toList();
-    return StoreProfile.fromProducts(campaignProducts);
+    return StoreProfile.fromProducts(_allCampaignProducts);
   }
 
   Future<void> _scrollToEnd(ScrollController controller) async {
@@ -162,45 +214,49 @@ class _BlackAwarenessCampaignLayoutState
             _buildSearchBar(palette),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 8),
-                    _buildHeroBanner(stores.length, _products.length, palette),
-                    const SizedBox(height: 14),
-                    _buildCategoryTiles(screenWidth, palette),
-                    const SizedBox(height: 16),
-                    _buildCallout(palette),
-                    const SizedBox(height: 20),
-                    _buildSectionHeader(
-                      icon: Icons.storefront_rounded,
-                      title: 'Lojas Participantes',
-                      count: stores.length,
-                      palette: palette,
-                      onViewAll: () => _scrollToEnd(_storeScrollController),
-                    ),
-                    const SizedBox(height: 10),
-                    _buildStoreCarousel(stores, palette),
-                    const SizedBox(height: 22),
-                    _buildSectionHeader(
-                      icon: Icons.sell_rounded,
-                      title: 'Produtos em Destaque',
-                      count: _products.length,
-                      palette: palette,
-                      onViewAll: () => _scrollToEnd(_productScrollController),
-                    ),
-                    const SizedBox(height: 10),
-                    _buildProductCarousel(campaignProducts, palette),
-                    const SizedBox(height: 12),
-                  ],
+                padding: const EdgeInsets.only(bottom: 24),
+                child: ResponsiveContentContainer(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      _buildHeroBanner(stores.length, _products.length, palette),
+                      const SizedBox(height: 14),
+                      _buildCategoryTiles(
+                        screenWidth.clamp(0.0, 1180.0).toDouble(),
+                        palette,
+                      ),
+                      const SizedBox(height: 16),
+                      _buildCallout(palette),
+                      const SizedBox(height: 20),
+                      _buildSectionHeader(
+                        icon: Icons.storefront_rounded,
+                        title: 'Lojas Participantes',
+                        count: stores.length,
+                        palette: palette,
+                        onViewAll: () => _scrollToEnd(_storeScrollController),
+                      ),
+                      const SizedBox(height: 10),
+                      _buildStoreCarousel(stores, palette),
+                      const SizedBox(height: 22),
+                      _buildSectionHeader(
+                        icon: Icons.sell_rounded,
+                        title: 'Produtos em Destaque & Homenagens',
+                        count: _products.length,
+                        palette: palette,
+                        onViewAll: () => _scrollToEnd(_productScrollController),
+                      ),
+                      const SizedBox(height: 10),
+                      _buildProductCarousel(campaignProducts, palette),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(palette),
     );
   }
 
@@ -785,16 +841,46 @@ class _BlackAwarenessCampaignLayoutState
       );
     }
 
-    return SizedBox(
-      height: 320,
-      child: ListView.separated(
-        controller: _productScrollController,
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: products.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) =>
-            SizedBox(width: 224, child: ProductCard(product: products[index])),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 1040
+              ? 3
+              : constraints.maxWidth >= 640
+              ? 2
+              : 1;
+          if (columns == 1) {
+            return ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: products.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) => _HistoricalProductCard(
+                product: products[index],
+                campaign: widget.campaign,
+                palette: palette,
+              ),
+            );
+          }
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              mainAxisExtent: 342,
+            ),
+            itemCount: products.length,
+            itemBuilder: (context, index) => _HistoricalProductCard(
+              product: products[index],
+              campaign: widget.campaign,
+              palette: palette,
+              compactGrid: true,
+            ),
+          );
+        },
       ),
     );
   }
@@ -825,95 +911,307 @@ class _BlackAwarenessCampaignLayoutState
       ),
     );
   }
+}
 
-  Widget _buildBottomNavigationBar(CampaignVisualPalette palette) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 70,
-        margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-        decoration: BoxDecoration(
-          color: palette.surfaceBg,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: palette.borderColor),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: palette.isDark ? 0.35 : 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, 3),
+/// Card editorial para produtos da campanha Consciência Negra, destacando a
+/// loja responsável e um resumo educativo sobre a personalidade homenageada.
+class _HistoricalProductCard extends StatelessWidget {
+  const _HistoricalProductCard({
+    required this.product,
+    required this.campaign,
+    required this.palette,
+    this.compactGrid = false,
+  });
+
+  final Product product;
+  final Campaign campaign;
+  final CampaignVisualPalette palette;
+  final bool compactGrid;
+
+  Widget _buildImage() {
+    final url = product.imageUrl.trim();
+    if (url.startsWith('assets/')) {
+      return Image.asset(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallbackImage(),
+      );
+    }
+    if (url.isNotEmpty) {
+      return Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallbackImage(),
+      );
+    }
+    return _fallbackImage();
+  }
+
+  Widget _fallbackImage() => Container(
+    color: palette.subtleBg,
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.checkroom_rounded,
+      color: palette.accentOnSurface,
+      size: 34,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final tribute = CuratedCampaignProducts.tributeFor(product);
+    final isDark = palette.isDark;
+
+    return Material(
+      color: palette.surfaceBg,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ProductDetailPage(
+                product: product,
+                campaign: campaign,
+              ),
             ),
-          ],
-        ),
-        child: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            height: 70,
-            backgroundColor: Colors.transparent,
-            indicatorColor: Colors.transparent,
-            elevation: 0,
-            iconTheme: WidgetStateProperty.resolveWith((states) {
-              final selected = states.contains(WidgetState.selected);
-              return IconThemeData(
-                color: selected
-                    ? palette.accentOnSurface
-                    : palette.mutedColor,
-                size: 23,
-              );
-            }),
-            labelTextStyle: WidgetStateProperty.resolveWith((states) {
-              final selected = states.contains(WidgetState.selected);
-              return TextStyle(
-                color: selected
-                    ? palette.accentOnSurface
-                    : palette.mutedColor,
-                fontSize: 10,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-              );
-            }),
+          );
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: palette.borderColor),
+            boxShadow: isDark
+                ? const []
+                : const [
+                    BoxShadow(
+                      color: Color(0x0A073B3A),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
           ),
-          child: NavigationBar(
-            selectedIndex: 0,
-            height: 70,
-            backgroundColor: Colors.transparent,
-            surfaceTintColor: Colors.transparent,
-            indicatorColor: Colors.transparent,
-            elevation: 0,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (index) {
-              switch (index) {
-                case 0:
-                  _navigate(null);
-                case 1:
-                  _navigate(widget.onNavigateToSearch);
-                case 2:
-                  _navigate(widget.onNavigateToFavorites);
-                case 3:
-                  _navigate(widget.onNavigateToOffers);
-                case 4:
-                  _navigate(widget.onNavigateToProfile);
-              }
-            },
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: 'Início',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Identificação clara da loja responsável pelo produto
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.subtleBg,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: palette.borderColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.storefront_rounded,
+                          size: 13,
+                          color: palette.accentOnSurface,
+                        ),
+                        const SizedBox(width: 5),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 165),
+                          child: Text(
+                            product.store,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: palette.titleColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  if (product.discount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryGreen,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '-${product.discount}%',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              NavigationDestination(
-                icon: Icon(Icons.grid_view_rounded),
-                label: 'Categorias',
+              const SizedBox(height: 10),
+              // Imagem + Nome + Preço
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: compactGrid ? 88 : 96,
+                      height: compactGrid ? 96 : 104,
+                      child: _buildImage(),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.titleColor,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${product.neighborhood} · ${product.city}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.mutedColor,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (product.oldPrice.isNotEmpty)
+                          Text(
+                            product.oldPrice,
+                            style: TextStyle(
+                              color: palette.mutedColor,
+                              fontSize: 11,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                product.price,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: palette.accentOnSurface,
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () {
+                                CartManager.instance.addProduct(product);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '${product.name} adicionado ao carrinho!',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                    backgroundColor: AppColors.primaryGreen,
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryGreen,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.add_shopping_cart_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              NavigationDestination(
-                icon: Icon(Icons.favorite_border_rounded),
-                label: 'Favoritos',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.sell_outlined),
-                label: 'Ofertas',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline_rounded),
-                label: 'Perfil',
-              ),
+              // Bloco educativo com resumo histórico da personalidade homenageada
+              if (tribute != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: palette.calloutGradient,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: palette.calloutBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.auto_stories_rounded,
+                            size: 13.5,
+                            color: palette.calloutSubtitleColor,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              'Quem foi ${tribute.personName} (${tribute.period})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: palette.calloutTitleColor,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tribute.summary,
+                        maxLines: compactGrid ? 4 : 5,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.calloutTitleColor.withValues(
+                            alpha: 0.90,
+                          ),
+                          fontSize: 11.5,
+                          height: 1.32,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),

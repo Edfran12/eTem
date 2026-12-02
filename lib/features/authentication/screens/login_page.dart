@@ -24,6 +24,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _isRegistering = false;
   bool _rememberMe = true;
   bool _isSubmitting = false;
+  String? _registrationSuccessMessage;
   AccountType _accountType = AccountType.customer;
 
   AuthGateway get _authGateway =>
@@ -44,7 +45,10 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _submitLogin() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) return;
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _registrationSuccessMessage = null;
+    });
     try {
       await _authGateway.signIn(
         email: _emailController.text,
@@ -59,13 +63,36 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _submitRegistration() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) return;
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _registrationSuccessMessage = null;
+    });
     try {
-      await _authGateway.register(
+      final createdUser = await _authGateway.register(
         name: _nameController.text,
         email: _emailController.text,
         password: _passwordController.text,
         accountType: _accountType,
+      );
+      if (!mounted) return;
+      final createdName = createdUser.displayName.trim();
+      _passwordController.clear();
+      _nameController.clear();
+      setState(() {
+        _isRegistering = false;
+        _showLoginForm = true;
+        _registrationSuccessMessage = createdName.isNotEmpty
+            ? 'Conta de $createdName criada com sucesso! Faça login para entrar.'
+            : 'Conta criada com sucesso! Faça login para entrar.';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Usuário criado com sucesso! Faça login para entrar.',
+          ),
+          backgroundColor: AppColors.primaryGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     } on Object catch (error) {
       if (mounted) _showMessage(authenticationErrorMessage(error));
@@ -342,6 +369,44 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             const SizedBox(height: 18),
+            if (!_isRegistering && _registrationSuccessMessage != null) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.accentSoft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: palette.brandGreen.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.check_circle_rounded,
+                      color: palette.brandGreen,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _registrationSuccessMessage!,
+                        style: TextStyle(
+                          color: palette.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             if (_isRegistering) ...[
               _SegmentedAccountSelector(
                 selected: _accountType,

@@ -328,7 +328,7 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
         backgroundColor: tokens.sheetBg,
         appBar: AppBar(
           title: Text(
-            'Participação em Temporadas',
+            'Participação em Coleções',
             style: TextStyle(
               color: tokens.title,
               fontWeight: FontWeight.w800,
@@ -345,7 +345,7 @@ class _MerchantSeasonsPageState extends State<MerchantSeasonsPage> {
             dividerColor: tokens.border,
             labelStyle: const TextStyle(fontWeight: FontWeight.w800),
             tabs: const [
-              Tab(text: 'Temporadas'),
+              Tab(text: 'Coleções'),
               Tab(text: 'Minhas Inscrições'),
             ],
           ),

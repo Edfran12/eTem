@@ -36,7 +36,9 @@ class PrebuiltSeasonalCampaigns {
       'Moda & Companhia',
       'Eletrônicos Feira',
     ],
-    displayOrder: 1,
+    collectionType: CollectionType.thematic,
+    showInHeroCarousel: false,
+    displayOrder: 2,
   );
 
   static const Campaign inverno = Campaign(
@@ -69,7 +71,9 @@ class PrebuiltSeasonalCampaigns {
       'Conforto Lar',
       'Central Móveis',
     ],
-    displayOrder: 2,
+    collectionType: CollectionType.thematic,
+    showInHeroCarousel: false,
+    displayOrder: 3,
   );
 
   static const Campaign natal = Campaign(
@@ -102,7 +106,9 @@ class PrebuiltSeasonalCampaigns {
       'Vitrine Calçados',
       'Presentes & Cia',
     ],
-    displayOrder: 3,
+    collectionType: CollectionType.thematic,
+    showInHeroCarousel: true,
+    displayOrder: 1,
   );
 
   static const Campaign conscienciaNegra = Campaign(
@@ -130,10 +136,13 @@ class PrebuiltSeasonalCampaigns {
       'Cultura',
     ],
     participantStoreNames: [
-      'Vitrine Calçados',
-      'Moda & Companhia',
+      'Raízes Afro Moda',
+      'Ateliê Quilombo Urbano',
+      'Beleza Ancestral Studio',
       'Artesanato Feirense',
     ],
+    collectionType: CollectionType.thematic,
+    showInHeroCarousel: true,
     displayOrder: 0,
   );
 

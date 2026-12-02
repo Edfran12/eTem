@@ -4,6 +4,18 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 abstract final class AppTheme {
+  static const PageTransitionsTheme _pageTransitionsTheme =
+      PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _EtemPageTransitionsBuilder(),
+          TargetPlatform.iOS: _EtemPageTransitionsBuilder(),
+          TargetPlatform.windows: _EtemPageTransitionsBuilder(),
+          TargetPlatform.macOS: _EtemPageTransitionsBuilder(),
+          TargetPlatform.linux: _EtemPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _EtemPageTransitionsBuilder(),
+        },
+      );
+
   static final ValueNotifier<ThemeMode> themeModeNotifier =
       ValueNotifier<ThemeMode>(ThemeMode.dark);
 
@@ -88,6 +100,7 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(22),
         ),
       ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       extensions: const [EtemThemeColors.light],
     );
   }
@@ -169,7 +182,38 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(22),
         ),
       ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       extensions: const [EtemThemeColors.dark],
+    );
+  }
+}
+
+/// Transição leve e fluida (fade + micro-deslizamento vertical) aplicada a todas
+/// as rotas do app, evitando cortes secos ou piscadas no Flutter Web / Chrome.
+class _EtemPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _EtemPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (route.isFirst) return child;
+    final fade = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final slide = Tween<Offset>(
+      begin: const Offset(0, 0.025),
+      end: Offset.zero,
+    ).animate(fade);
+    return FadeTransition(
+      opacity: fade,
+      child: SlideTransition(position: slide, child: child),
     );
   }
 }

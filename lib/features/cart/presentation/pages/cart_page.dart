@@ -8,7 +8,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/adaptive_logo_box.dart';
 import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../chat/presentation/pages/chat_room_page.dart';
+import '../../../orders/presentation/pages/checkout_page.dart';
+import '../../../orders/presentation/pages/my_orders_page.dart';
 import '../../../product_search/presentation/pages/product_detail_page.dart';
+import '../../../product_search/presentation/widgets/etem_top_bar.dart';
 import '../../data/cart_manager.dart';
 
 /// Tela do carrinho de compras com itens agrupados por loja, ajuste de
@@ -17,11 +20,15 @@ class CartPage extends StatefulWidget {
   const CartPage({
     super.key,
     this.onExploreProducts,
+    this.onOpenMenu,
+    this.embeddedInTab = false,
     this.urlLauncher,
     this.chatDataSource,
   });
 
   final VoidCallback? onExploreProducts;
+  final VoidCallback? onOpenMenu;
+  final bool embeddedInTab;
   final Future<bool> Function(Uri uri)? urlLauncher;
   final ChatDataSource? chatDataSource;
 
@@ -279,16 +286,58 @@ class _CartPageState extends State<CartPage> {
             backgroundColor: surfaceBg,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
+            automaticallyImplyLeading: !widget.embeddedInTab,
+            titleSpacing: widget.embeddedInTab ? 10 : null,
             iconTheme: IconThemeData(color: titleColor),
-            title: Text(
-              totalCount > 0 ? 'Meu Carrinho ($totalCount)' : 'Meu Carrinho',
-              style: TextStyle(
-                color: titleColor,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
-            ),
+            title: widget.embeddedInTab
+                ? Row(
+                    children: [
+                      EtemBrandMenuLeading(onOpenMenu: widget.onOpenMenu),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          totalCount > 0
+                              ? 'Meu Carrinho ($totalCount)'
+                              : 'Meu Carrinho',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: titleColor,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    totalCount > 0
+                        ? 'Meu Carrinho ($totalCount)'
+                        : 'Meu Carrinho',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: titleColor,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
+                  ),
             actions: [
+              IconButton(
+                tooltip: 'Meus pedidos',
+                icon: Icon(
+                  Icons.receipt_long_outlined,
+                  color: titleColor,
+                  size: 21,
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MyOrdersPage(),
+                    ),
+                  );
+                },
+              ),
               if (groups.isNotEmpty)
                 TextButton(
                   onPressed: _confirmClearCart,
@@ -528,17 +577,50 @@ class _CartPageState extends State<CartPage> {
                             ],
                           ),
                           const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        CheckoutPage(storeGroup: group),
+                                  ),
+                                );
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primaryGreen,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size.fromHeight(44),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.shopping_bag_outlined,
+                                size: 18,
+                              ),
+                              label: const Text(
+                                'Finalizar compra (Pix / Boleto)',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Row(
                             children: [
                               Expanded(
-                                child: FilledButton.icon(
+                                child: OutlinedButton.icon(
                                   onPressed: isSending
                                       ? null
                                       : () => _sendStoreOrderViaChat(group),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.primaryGreen,
-                                    foregroundColor: Colors.white,
-                                    minimumSize: const Size.fromHeight(44),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: titleColor,
+                                    side: BorderSide(color: borderColor),
+                                    minimumSize: const Size.fromHeight(42),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(13),
                                     ),
@@ -549,20 +631,19 @@ class _CartPageState extends State<CartPage> {
                                           height: 16,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color: Colors.white,
                                           ),
                                         )
                                       : const Icon(
                                           Icons.chat_bubble_outline_rounded,
-                                          size: 17,
+                                          size: 16,
                                         ),
                                   label: Text(
                                     isSending
                                         ? 'Enviando...'
                                         : 'Enviar pedido na loja',
                                     style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),

@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/responsive_container.dart';
 import '../../../cart/presentation/widgets/cart_feedback.dart';
 import '../../../product_search/domain/entities/product.dart';
+import '../../../product_search/domain/entities/store_profile.dart';
+import '../../../product_search/presentation/pages/store_profile_page.dart';
 import '../../../product_search/presentation/widgets/product_card.dart';
 import '../../../profile/data/repositories/store_repository.dart';
+import '../../data/datasources/curated_campaign_products.dart';
 import '../../domain/entities/campaign.dart';
 import '../widgets/campaign_visual_style.dart';
 import 'black_awareness_campaign_layout.dart';
@@ -91,6 +95,33 @@ class _CampaignPageState extends State<CampaignPage> {
         .replaceAll('.', '')
         .replaceAll(',', '.');
     return double.tryParse(cleaned) ?? double.infinity;
+  }
+
+  void _openStoreProfile(
+    String storeName,
+    List<Product> allPublishedProducts,
+  ) {
+    final normalized = storeName.trim().toLowerCase();
+    final storeProducts = allPublishedProducts
+        .where((p) => p.store.trim().toLowerCase() == normalized)
+        .toList();
+    final sample = storeProducts.isNotEmpty ? storeProducts.first : null;
+    final profile = StoreProfile(
+      name: sample?.store ?? storeName,
+      products: storeProducts,
+      neighborhood: sample?.neighborhood ?? '',
+      city: sample?.city ?? 'Feira de Santana',
+      distanceInKm: sample?.distanceInKm ?? 0.0,
+      hasDistance: sample != null,
+      logoUrl: sample?.storeLogoUrl ?? '',
+      coverPhotoUrl: sample?.storeCoverPhotoUrl ?? '',
+      ownerUid: sample?.ownerUid ?? '',
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StoreProfilePage(store: profile),
+      ),
+    );
   }
 
   IconData _categoryIcon(String category) {
@@ -257,8 +288,10 @@ class _CampaignPageState extends State<CampaignPage> {
         .where((store) => store.isNotEmpty)
         .toSet();
 
-    // Base de produtos pertencentes à campanha (antes dos filtros de categoria/loja)
-    final baseCampaignProducts = !isPubliclyLaunched
+    // Base de produtos pertencentes à campanha (antes dos filtros de categoria/loja).
+    // Se a campanha pré-construída ainda não tiver produtos publicados no Firestore,
+    // utiliza os produtos curados temáticos associados à campanha.
+    final liveCampaignProducts = !isPubliclyLaunched
         ? const <Product>[]
         : publishedProducts.where((product) {
             if (product.ownerUid.trim().isEmpty) return false;
@@ -281,6 +314,13 @@ class _CampaignPageState extends State<CampaignPage> {
                   product.description.toLowerCase().contains(normalizedCategory);
             });
           }).toList();
+
+    final curatedFallback = isPubliclyLaunched && liveCampaignProducts.isEmpty
+        ? CuratedCampaignProducts.forCampaign(campaign.id)
+        : const <Product>[];
+    final baseCampaignProducts = liveCampaignProducts.isNotEmpty
+        ? liveCampaignProducts
+        : curatedFallback;
 
     final filteredProducts = baseCampaignProducts.where((product) {
       if (_selectedCategoryFilter != null) {
@@ -442,9 +482,10 @@ class _CampaignPageState extends State<CampaignPage> {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 36),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: ResponsiveContentContainer(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             // 2. BANNER TEMÁTICO PRINCIPAL VALORIZADO
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -550,6 +591,8 @@ class _CampaignPageState extends State<CampaignPage> {
                       onTap: () => setState(() {
                         _selectedStoreFilter = isSelected ? null : store;
                       }),
+                      onOpenStore: () =>
+                          _openStoreProfile(store, publishedProducts),
                     );
                   },
                 ),
@@ -687,16 +730,16 @@ class _CampaignPageState extends State<CampaignPage> {
                     )
                   : LayoutBuilder(
                       builder: (context, constraints) {
-                        final columns = constraints.maxWidth >= 760
-                            ? 3
-                            : 2;
+                        final columns = ResponsiveContentContainer.gridColumnsFor(
+                          constraints.maxWidth,
+                        );
                         return GridView.builder(
                           physics: const NeverScrollableScrollPhysics(),
                           shrinkWrap: true,
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: columns,
-                                mainAxisExtent: 324,
+                                mainAxisExtent: 328,
                                 crossAxisSpacing: 12,
                                 mainAxisSpacing: 12,
                               ),
@@ -704,6 +747,13 @@ class _CampaignPageState extends State<CampaignPage> {
                           itemBuilder: (context, index) {
                             return ProductCard(
                               product: filteredProducts[index],
+                              campaign: widget.campaign,
+                              surfaceColorOverride: palette.surfaceBg,
+                              borderColorOverride: palette.borderColor,
+                              subtleColorOverride: palette.subtleBg,
+                              accentColorOverride: palette.accentOnSurface,
+                              titleColorOverride: palette.titleColor,
+                              mutedColorOverride: palette.mutedColor,
                             );
                           },
                         );
@@ -711,6 +761,7 @@ class _CampaignPageState extends State<CampaignPage> {
                     ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -913,6 +964,7 @@ class _CampaignPageState extends State<CampaignPage> {
     required bool isSelected,
     required CampaignVisualPalette palette,
     required VoidCallback onTap,
+    required VoidCallback onOpenStore,
   }) {
     final selectedBg = palette.isSacredTheme
         ? const Color(0xFF1E2B7A)
@@ -924,7 +976,7 @@ class _CampaignPageState extends State<CampaignPage> {
         borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
           decoration: BoxDecoration(
             color: isSelected ? selectedBg : palette.surfaceBg,
             borderRadius: BorderRadius.circular(14),
@@ -973,6 +1025,24 @@ class _CampaignPageState extends State<CampaignPage> {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: isSelected ? Colors.white : palette.titleColor,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Tooltip(
+                message: 'Abrir perfil da loja',
+                child: InkWell(
+                  onTap: onOpenStore,
+                  borderRadius: BorderRadius.circular(999),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.9)
+                          : palette.accentOnSurface,
+                    ),
+                  ),
                 ),
               ),
             ],

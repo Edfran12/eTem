@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/responsive_container.dart';
 import '../../../authentication/data/auth_gateway.dart';
 import '../../../campaigns/data/datasources/campaigns_store.dart';
-import '../../../campaigns/data/datasources/prebuilt_seasonal_campaigns.dart';
 import '../../../campaigns/domain/entities/campaign.dart';
 import '../../../campaigns/presentation/pages/admin_season_review_page.dart';
 import '../../../campaigns/presentation/pages/campaign_page.dart';
@@ -130,11 +130,12 @@ class MainPageState extends State<MainPage> {
 
   List<Campaign> _activeHeroSlides([List<Campaign>? source]) {
     final campaigns = source ?? CampaignsStore.campaignsNotifier.value;
-    final active = campaigns.where((c) => c.isPubliclyVisible()).toList()
-      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-    return active.isEmpty
-        ? [PrebuiltSeasonalCampaigns.conscienciaNegra]
-        : active;
+    final activeFeatured =
+        campaigns
+            .where((c) => c.isPubliclyVisible() && c.showInHeroCarousel)
+            .toList()
+          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    return activeFeatured;
   }
 
   void _onCampaignsChanged() {
@@ -1051,9 +1052,10 @@ class MainPageState extends State<MainPage> {
                   padding: EdgeInsets.only(
                     bottom: MediaQuery.paddingOf(context).bottom + 24,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                  child: ResponsiveContentContainer(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       // 1. Cabeçalho com logo, localização por CEP/cidade, tema e carrinho
                       EtemTopBar(
                         onOpenMenu: _openSideMenu,
@@ -1100,81 +1102,87 @@ class MainPageState extends State<MainPage> {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final availableWidth = constraints.maxWidth;
-                                  const horizontalMargin = 16.0;
-                                  final bannerWidth =
-                                      (availableWidth - (horizontalMargin * 2))
-                                          .clamp(0.0, availableWidth)
-                                          .toDouble();
-                                  final bannerHeight = campaignHeroBannerHeight(
-                                    context,
-                                    availableWidth: bannerWidth,
-                                  );
+                              // 2. Carrossel superior – Coleções em destaque
+                              if (slides.isNotEmpty) ...[
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final availableWidth = constraints.maxWidth;
+                                    const horizontalMargin = 16.0;
+                                    final bannerWidth =
+                                        (availableWidth -
+                                                (horizontalMargin * 2))
+                                            .clamp(0.0, availableWidth)
+                                            .toDouble();
+                                    final bannerHeight =
+                                        campaignHeroBannerHeight(
+                                          context,
+                                          availableWidth: bannerWidth,
+                                        );
 
-                                  return SizedBox(
-                                    height: bannerHeight,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: horizontalMargin,
+                                    return SizedBox(
+                                      height: bannerHeight,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: horizontalMargin,
+                                        ),
+                                        child: PageView.builder(
+                                          controller: _heroPageController,
+                                          itemCount: slides.length,
+                                          physics:
+                                              const BouncingScrollPhysics(),
+                                          onPageChanged: (index) {
+                                            setState(() => _heroPage = index);
+                                            _scheduleHeroAutoPlay();
+                                          },
+                                          itemBuilder: (context, index) {
+                                            final campaign = slides[index];
+                                            return AnimatedBuilder(
+                                              animation: _heroPageController,
+                                              builder: (context, child) {
+                                                double delta = 0;
+                                                if (_heroPageController
+                                                        .hasClients &&
+                                                    _heroPageController
+                                                        .position
+                                                        .haveDimensions) {
+                                                  final page =
+                                                      _heroPageController
+                                                          .page ??
+                                                      _heroPage.toDouble();
+                                                  delta = (page - index)
+                                                      .abs()
+                                                      .clamp(0.0, 1.0);
+                                                }
+                                                final scale =
+                                                    1.0 - (delta * 0.025);
+                                                final opacity =
+                                                    1.0 - (delta * 0.12);
+                                                return Opacity(
+                                                  opacity: opacity,
+                                                  child: Transform.scale(
+                                                    scale: scale,
+                                                    child: child,
+                                                  ),
+                                                );
+                                              },
+                                              child: CampaignHeroBannerCard(
+                                                campaign: campaign,
+                                                pageCount: slides.length,
+                                                pageIndex: index,
+                                                onTapExplore: () =>
+                                                    _openCampaignPage(campaign),
+                                              ),
+                                            );
+                                          },
+                                        ),
                                       ),
-                                      child: PageView.builder(
-                                        controller: _heroPageController,
-                                        itemCount: slides.length,
-                                        physics: const BouncingScrollPhysics(),
-                                        onPageChanged: (index) {
-                                          setState(() => _heroPage = index);
-                                          _scheduleHeroAutoPlay();
-                                        },
-                                        itemBuilder: (context, index) {
-                                          final campaign = slides[index];
-                                          return AnimatedBuilder(
-                                            animation: _heroPageController,
-                                            builder: (context, child) {
-                                              double delta = 0;
-                                              if (_heroPageController
-                                                      .hasClients &&
-                                                  _heroPageController
-                                                      .position
-                                                      .haveDimensions) {
-                                                final page =
-                                                    _heroPageController.page ??
-                                                    _heroPage.toDouble();
-                                                delta = (page - index)
-                                                    .abs()
-                                                    .clamp(0.0, 1.0);
-                                              }
-                                              final scale =
-                                                  1.0 - (delta * 0.025);
-                                              final opacity =
-                                                  1.0 - (delta * 0.12);
-                                              return Opacity(
-                                                opacity: opacity,
-                                                child: Transform.scale(
-                                                  scale: scale,
-                                                  child: child,
-                                                ),
-                                              );
-                                            },
-                                            child: CampaignHeroBannerCard(
-                                              campaign: campaign,
-                                              pageCount: slides.length,
-                                              pageIndex: index,
-                                              onTapExplore: () =>
-                                                  _openCampaignPage(campaign),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 20),
+                              ],
 
-                              const SizedBox(height: 20),
-
-                              // 4. Lojas próximas de você (com distância em km baseada no CEP)
+                              // 3. Lojas próximas de você (com distância em km baseada no CEP)
                               _buildNearbyStoresSection(userLocation),
 
                               SizedBox(
@@ -1183,10 +1191,11 @@ class MainPageState extends State<MainPage> {
                                     : 22,
                               ),
 
-                              // 5. Temporadas em destaque (2 cards lado a lado)
+                              // 4. Explore coleções (prioriza coleções fora do carrossel principal)
                               SeasonalCampaignsSection(
                                 showAdminManageButton: false,
-                                seasonalOnly: true,
+                                seasonalOnly: false,
+                                prioritizeNonHero: true,
                                 compactHomeCards: true,
                                 showPageIndicators: false,
                                 onTapCampaign: _openCampaignPage,
@@ -1196,6 +1205,7 @@ class MainPageState extends State<MainPage> {
                         },
                       ),
                     ],
+                  ),
                   ),
                 ),
               ),

@@ -117,6 +117,7 @@ class FirebaseAuthGateway implements AuthGateway {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   Future<void>? _profileCreationInProgress;
+  bool _suppressAuthEmissions = false;
 
   @override
   String? get currentUid => _auth.currentUser?.uid;
@@ -130,7 +131,8 @@ class FirebaseAuthGateway implements AuthGateway {
 
   @override
   Stream<AuthenticatedUser?> get authStateChanges => _auth
-      .authStateChanges()
+      .userChanges()
+      .where((_) => !_suppressAuthEmissions)
       .map((user) => user == null ? null : _mapUser(user));
 
   @override
@@ -144,7 +146,28 @@ class FirebaseAuthGateway implements AuthGateway {
     );
     final user = credential.user;
     if (user == null) throw StateError('O Firebase não retornou o usuário.');
-    return _mapUser(user);
+    var mapped = _mapUser(user);
+    if (mapped.displayName.trim().isEmpty) {
+      try {
+        final snapshot = await _firestore
+            .collection('users')
+            .doc(user.uid)
+            .get();
+        final fsName = (snapshot.data()?['displayName'] as String? ?? '')
+            .trim();
+        final fsPhoto = (snapshot.data()?['photoUrl'] as String? ?? '').trim();
+        if (fsName.isNotEmpty) {
+          await user.updateDisplayName(fsName);
+          await user.reload();
+          mapped = mapped.copyWith(
+            displayName: fsName,
+            photoUrl: fsPhoto.isNotEmpty ? fsPhoto : mapped.photoUrl,
+          );
+          UserProfileSync.notifier.value = mapped;
+        }
+      } catch (_) {}
+    }
+    return mapped;
   }
 
   @override
@@ -157,6 +180,7 @@ class FirebaseAuthGateway implements AuthGateway {
     final profileCreated = Completer<void>();
     final profileCreation = profileCreated.future;
     _profileCreationInProgress = profileCreation;
+    _suppressAuthEmissions = true;
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
@@ -190,12 +214,19 @@ class FirebaseAuthGateway implements AuthGateway {
         Error.throwWithStackTrace(error, stackTrace);
       }
 
-      final refreshedUser = _auth.currentUser;
-      if (refreshedUser == null) {
-        throw StateError('A conta foi criada, mas a sessão não está ativa.');
-      }
-      return _mapUser(refreshedUser);
+      final createdUser = AuthenticatedUser(
+        uid: user.uid,
+        email: user.email ?? email.trim(),
+        displayName: displayName,
+        photoUrl: user.photoURL ?? '',
+      );
+
+      // Encerra a sessão automática do cadastro para direcionar o usuário ao login.
+      await _auth.signOut();
+      UserProfileSync.clear();
+      return createdUser;
     } finally {
+      _suppressAuthEmissions = false;
       if (identical(_profileCreationInProgress, profileCreation)) {
         _profileCreationInProgress = null;
       }
@@ -213,11 +244,36 @@ class FirebaseAuthGateway implements AuthGateway {
     if (!snapshot.exists) {
       throw StateError('O perfil desta conta não foi encontrado.');
     }
-    final role = snapshot.data()?['role'];
+    final data = snapshot.data();
+    final role = data?['role'];
     if (role is! String ||
         !{'admin', 'customer', 'advertiser', 'sponsor'}.contains(role)) {
       throw StateError('O perfil desta conta tem um papel inválido.');
     }
+
+    // Garante que o nome salvo no cadastro prevaleça mesmo se o token inicial
+    // do Firebase Auth ainda estiver sem displayName.
+    final currentUser = _auth.currentUser;
+    final fsDisplayName = (data?['displayName'] as String? ?? '').trim();
+    final fsPhotoUrl = (data?['photoUrl'] as String? ?? '').trim();
+    if (currentUser != null && currentUser.uid == uid) {
+      final authName = (currentUser.displayName ?? '').trim();
+      final effectiveName = fsDisplayName.isNotEmpty ? fsDisplayName : authName;
+      if (effectiveName.isNotEmpty) {
+        UserProfileSync.notifier.value = AuthenticatedUser(
+          uid: currentUser.uid,
+          email: currentUser.email ?? (data?['email'] as String? ?? ''),
+          displayName: effectiveName,
+          photoUrl: fsPhotoUrl.isNotEmpty
+              ? fsPhotoUrl
+              : (currentUser.photoURL ?? ''),
+        );
+        if (authName.isEmpty && fsDisplayName.isNotEmpty) {
+          unawaited(currentUser.updateDisplayName(fsDisplayName));
+        }
+      }
+    }
+
     return role;
   }
 

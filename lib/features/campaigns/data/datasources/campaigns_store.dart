@@ -139,14 +139,20 @@ class CampaignsStore {
     }
   }
 
-  /// Temporadas publicadas e dentro da janela oficial de exibição pública.
+  /// Coleções publicadas e dentro da janela oficial de exibição pública.
   static List<Campaign> get activeCampaigns {
     return campaignsNotifier.value
         .where((c) => c.isPubliclyVisible())
-        .toList();
+        .toList()
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
   }
 
-  /// Temporadas abertas para recebimento de inscrições de lojistas.
+  /// Coleções selecionadas pela administração para o carrossel principal da Home.
+  static List<Campaign> get featuredHeroCampaigns {
+    return activeCampaigns.where((c) => c.showInHeroCarousel).toList();
+  }
+
+  /// Coleções abertas para recebimento de inscrições de lojistas.
   static List<Campaign> get openForRegistrationCampaigns {
     return campaignsNotifier.value
         .where((c) => c.isOpenForRegistrations())
@@ -264,6 +270,44 @@ class CampaignsStore {
       isActive ? SeasonLifecycleStatus.published : SeasonLifecycleStatus.ended,
       notifyAdvertisers: isActive,
     );
+  }
+
+  /// Define se uma coleção aparece no carrossel principal da Home.
+  static Future<void> setShowInHeroCarousel(String id, bool show) async {
+    final current = List<Campaign>.from(campaignsNotifier.value);
+    final index = current.indexWhere((c) => c.id == id);
+    if (index == -1) return;
+    final updated = current[index].copyWith(showInHeroCarousel: show);
+    current[index] = updated;
+    campaignsNotifier.value = current;
+    await _persistLocal();
+    await _persistSeasonRemote(updated);
+    await _persistLegacyMirror();
+  }
+
+  /// Reordena a posição (`displayOrder`) de uma coleção na lista administrativa
+  /// e no carrossel superior da Home.
+  static Future<void> moveDisplayOrder(String id, int delta) async {
+    final current = List<Campaign>.from(campaignsNotifier.value)
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    final index = current.indexWhere((c) => c.id == id);
+    if (index == -1) return;
+    final targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= current.length) return;
+
+    final moved = current.removeAt(index);
+    current.insert(targetIndex, moved);
+
+    final reindexed = <Campaign>[
+      for (var i = 0; i < current.length; i++)
+        current[i].copyWith(displayOrder: i),
+    ];
+    campaignsNotifier.value = reindexed;
+    await _persistLocal();
+    for (final item in reindexed) {
+      await _persistSeasonRemote(item);
+    }
+    await _persistLegacyMirror();
   }
 
   static Future<void> deleteCampaign(String id) async {

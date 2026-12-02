@@ -27,14 +27,19 @@ class StorefrontPreviewPage extends StatefulWidget {
 }
 
 class _StorefrontPreviewPageState extends State<StorefrontPreviewPage> {
-  late final StoreManagementRepository _repository;
+  StoreManagementRepository? _repository;
   late Stream<StoreAccountProfile?> _profileStream;
 
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? StoreRepository();
-    _profileStream = _repository.watchProfile(widget.ownerUid);
+    try {
+      _repository = widget.repository ?? StoreRepository();
+      _profileStream = _repository!.watchProfile(widget.ownerUid);
+    } catch (_) {
+      _repository = null;
+      _profileStream = Stream<StoreAccountProfile?>.value(null);
+    }
   }
 
   @override
@@ -60,9 +65,9 @@ class _StorefrontPreviewPageState extends State<StorefrontPreviewPage> {
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: () => setState(
-                        () => _profileStream = _repository.watchProfile(
-                          widget.ownerUid,
-                        ),
+                        () => _profileStream =
+                            _repository?.watchProfile(widget.ownerUid) ??
+                            Stream<StoreAccountProfile?>.value(null),
                       ),
                       child: const Text('Tentar novamente'),
                     ),

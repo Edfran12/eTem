@@ -68,6 +68,7 @@ class _AdminCreateStoreWizardSheetState
   final _descriptionCtrl = TextEditingController();
   final _logoUrlCtrl = TextEditingController();
   final _coverUrlCtrl = TextEditingController();
+  final _customCategoryCtrl = TextEditingController();
 
   int _step = 0;
   bool _obscurePassword = true;
@@ -92,6 +93,7 @@ class _AdminCreateStoreWizardSheetState
     _descriptionCtrl.dispose();
     _logoUrlCtrl.dispose();
     _coverUrlCtrl.dispose();
+    _customCategoryCtrl.dispose();
     super.dispose();
   }
 
@@ -176,11 +178,23 @@ class _AdminCreateStoreWizardSheetState
         address: _addressCtrl.text.trim(),
       );
       final segment = AdminCatalogTemplates.byId(_selectedSegmentId);
+      final customCategory = _customCategoryCtrl.text.trim();
+      final effectiveLabel = customCategory.isNotEmpty
+          ? customCategory
+          : segment.label;
+      final effectiveCategories = customCategory.isNotEmpty
+          ? <String>[
+              customCategory,
+              ...segment.defaultCategoryOrder.where(
+                (c) => c.toLowerCase() != customCategory.toLowerCase(),
+              ),
+            ]
+          : segment.defaultCategoryOrder;
       final profile = StoreAccountProfile(
         name: _storeNameCtrl.text.trim(),
         description: _descriptionCtrl.text.trim().isNotEmpty
             ? _descriptionCtrl.text.trim()
-            : 'Produtos selecionados da linha ${segment.label} em ${_cityCtrl.text.trim()}.',
+            : 'Produtos selecionados da linha $effectiveLabel em ${_cityCtrl.text.trim()}.',
         phone: _phoneCtrl.text.trim(),
         address: _addressCtrl.text.trim(),
         postalCode: CepLocationService.formatCep(_postalCodeCtrl.text.trim()),
@@ -194,10 +208,10 @@ class _AdminCreateStoreWizardSheetState
             : _cityCtrl.text.trim(),
         logoUrl: _logoUrlCtrl.text.trim(),
         coverPhotoUrl: _coverUrlCtrl.text.trim(),
-        categoryOrder: segment.defaultCategoryOrder,
+        categoryOrder: effectiveCategories,
         bannerTitle: _storeNameCtrl.text.trim(),
         bannerDescription:
-            'Ofertas locais em ${segment.label.toLowerCase()} com retirada no bairro.',
+            'Ofertas locais em ${effectiveLabel.toLowerCase()} com retirada no bairro.',
       );
 
       final initialProducts = _generateCatalog
@@ -484,12 +498,44 @@ class _AdminCreateStoreWizardSheetState
     final segment = AdminCatalogTemplates.byId(_selectedSegmentId);
 
     return WizardSectionCard(
-      title: 'CATÁLOGO AUTOMÁTICO INICIAL',
+      title: 'CATEGORIA & CATÁLOGO INICIAL',
       subtitle:
-          'Publique produtos prontos na criação para evitar trabalho manual.',
+          'Escolha a categoria da loja (ou informe uma personalizada) e opcionalmente publique produtos prontos.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            'Segmento / categoria da loja',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: tokens.muted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: AdminCatalogTemplates.segments.map((item) {
+              final selected = item.id == _selectedSegmentId;
+              return ChoiceChip(
+                label: Text(item.label),
+                selected: selected,
+                onSelected: (_) =>
+                    setState(() => _selectedSegmentId = item.id),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _customCategoryCtrl,
+            decoration: wizardInputDecoration(
+              context,
+              label: 'Categoria personalizada (opcional)',
+              hint: 'Ex: Artigos Católicos, Moda Afro, Floricultura...',
+            ),
+          ),
+          const SizedBox(height: 12),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _generateCatalog,
@@ -510,29 +556,6 @@ class _AdminCreateStoreWizardSheetState
           ),
           if (_generateCatalog) ...[
             const SizedBox(height: 10),
-            Text(
-              'Segmento da loja',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: tokens.muted,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: AdminCatalogTemplates.segments.map((item) {
-                final selected = item.id == _selectedSegmentId;
-                return ChoiceChip(
-                  label: Text(item.label),
-                  selected: selected,
-                  onSelected: (_) =>
-                      setState(() => _selectedSegmentId = item.id),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
             ...segment.products.map(
               (prod) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),

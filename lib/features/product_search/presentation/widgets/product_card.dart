@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../campaigns/domain/entities/campaign.dart';
 import '../../domain/entities/product.dart';
 import '../../../cart/data/cart_manager.dart';
 import '../../../cart/presentation/widgets/cart_feedback.dart';
@@ -10,14 +11,34 @@ import '../product_search_styles.dart';
 import 'sneaker_illustration.dart';
 
 class ProductCard extends StatelessWidget {
-  const ProductCard({required this.product, super.key});
+  const ProductCard({
+    required this.product,
+    this.campaign,
+    this.surfaceColorOverride,
+    this.borderColorOverride,
+    this.subtleColorOverride,
+    this.accentColorOverride,
+    this.titleColorOverride,
+    this.mutedColorOverride,
+    super.key,
+  });
 
   final Product product;
+  final Campaign? campaign;
+  final Color? surfaceColorOverride;
+  final Color? borderColorOverride;
+  final Color? subtleColorOverride;
+  final Color? accentColorOverride;
+  final Color? titleColorOverride;
+  final Color? mutedColorOverride;
 
   void _openDetail(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ProductDetailPage(product: product),
+        builder: (_) => ProductDetailPage(
+          product: product,
+          campaign: campaign,
+        ),
       ),
     );
   }
@@ -26,28 +47,43 @@ class ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final productColor = _productColor(product.category);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceBg = isDark ? const Color(0xFF0C2E31) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF174549) : productSearchBorder;
-    final softGreenBg = isDark
-        ? const Color(0xFF0D3D38)
-        : productSearchSoftGreen;
-    final softGreenBorder = isDark
-        ? const Color(0xFF1B5E54)
-        : productSearchSoftGreenBorder;
-    final titleColor = isDark ? const Color(0xFFF1F8F7) : AppColors.darkPetrol;
-    final mutedColor = isDark ? const Color(0xFF9BB8B8) : productSearchMuted;
-    final accentGreen = isDark
-        ? const Color(0xFF00E699)
-        : const Color(0xFF15966F);
-    final imgBg = isDark
-        ? Color.lerp(const Color(0xFF10393D), productColor, 0.14)
-        : Color.lerp(const Color(0xFFF0F2F1), productColor, 0.08);
+    final surfaceBg =
+        surfaceColorOverride ??
+        (isDark ? const Color(0xFF0C2E31) : Colors.white);
+    final borderColor =
+        borderColorOverride ??
+        (isDark ? const Color(0xFF174549) : productSearchBorder);
+    final accentGreen =
+        accentColorOverride ??
+        (isDark ? const Color(0xFF00E699) : const Color(0xFF15966F));
+    final softGreenBg =
+        subtleColorOverride ??
+        (isDark ? const Color(0xFF0D3D38) : productSearchSoftGreen);
+    final softGreenBorder =
+        borderColorOverride ??
+        (isDark ? const Color(0xFF1B5E54) : productSearchSoftGreenBorder);
+    final titleColor =
+        titleColorOverride ??
+        (isDark ? const Color(0xFFF1F8F7) : AppColors.darkPetrol);
+    final mutedColor =
+        mutedColorOverride ??
+        (isDark ? const Color(0xFF9BB8B8) : productSearchMuted);
+    final imgBg = subtleColorOverride != null
+        ? Color.lerp(subtleColorOverride, productColor, isDark ? 0.12 : 0.06)
+        : (isDark
+              ? Color.lerp(const Color(0xFF10393D), productColor, 0.14)
+              : Color.lerp(const Color(0xFFF0F2F1), productColor, 0.08));
     final discountBg = isDark
         ? const Color(0xFF3E1E2B)
         : const Color(0xFFFFEEE8);
     final discountText = isDark
         ? const Color(0xFFFF8AA8)
         : const Color(0xFFE46E4E);
+    final cartActiveBg = accentColorOverride ?? AppColors.primaryGreen;
+    final cartActiveFg =
+        ThemeData.estimateBrightnessForColor(cartActiveBg) == Brightness.light
+        ? const Color(0xFF0B1540)
+        : Colors.white;
 
     return Material(
       color: surfaceBg,
@@ -182,14 +218,25 @@ class ProductCard extends StatelessWidget {
                           productCardVitrineRadius,
                         ),
                         child: product.imageUrl.isNotEmpty
-                            ? Image.network(
-                                product.imageUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _ProductPlaceholder(
-                                  category: product.category,
-                                  color: productColor,
-                                ),
-                              )
+                            ? (product.imageUrl.trim().startsWith('assets/')
+                                  ? Image.asset(
+                                      product.imageUrl.trim(),
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          _ProductPlaceholder(
+                                            category: product.category,
+                                            color: productColor,
+                                          ),
+                                    )
+                                  : Image.network(
+                                      product.imageUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          _ProductPlaceholder(
+                                            category: product.category,
+                                            color: productColor,
+                                          ),
+                                    ))
                             : _ProductPlaceholder(
                                 category: product.category,
                                 color: productColor,
@@ -228,12 +275,12 @@ class ProductCard extends StatelessWidget {
                           final qty = CartManager.instance.quantityFor(product);
                           return Material(
                             color: qty > 0
-                                ? AppColors.primaryGreen
-                                : (isDark
-                                      ? const Color(
-                                          0xFF0A2A2D,
-                                        ).withValues(alpha: 0.94)
-                                      : Colors.white.withValues(alpha: 0.94)),
+                                ? cartActiveBg
+                                : (surfaceColorOverride ??
+                                          (isDark
+                                              ? const Color(0xFF0A2A2D)
+                                              : Colors.white))
+                                      .withValues(alpha: 0.94),
                             borderRadius: BorderRadius.circular(999),
                             elevation: 2,
                             shadowColor: const Color(0x22073B3A),
@@ -259,15 +306,15 @@ class ProductCard extends StatelessWidget {
                                             : Icons.add_shopping_cart_rounded,
                                         size: 15,
                                         color: qty > 0
-                                            ? Colors.white
+                                            ? cartActiveFg
                                             : accentGreen,
                                       ),
                                       if (qty > 0) ...[
                                         const SizedBox(width: 3),
                                         Text(
                                           '$qty',
-                                          style: const TextStyle(
-                                            color: Colors.white,
+                                          style: TextStyle(
+                                            color: cartActiveFg,
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w900,
                                           ),
@@ -301,13 +348,18 @@ class ProductCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Text(
-                    product.price,
-                    style: TextStyle(
-                      color: accentGreen,
-                      fontSize: 16,
-                      height: 1,
-                      fontWeight: FontWeight.w800,
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      product.price,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: accentGreen,
+                        fontSize: 16,
+                        height: 1,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   if (product.oldPrice.isNotEmpty) ...[

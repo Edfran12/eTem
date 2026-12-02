@@ -35,6 +35,11 @@ class StoreAccountProfile {
     this.promoCardPhotoUrl2 = '',
     this.rating = 0.0,
     this.reviewCount = 0,
+    this.allowPickup = true,
+    this.pickupInstructions = '',
+    this.allowDelivery = false,
+    this.deliveryFee = 0.0,
+    this.deliveryConditions = '',
   });
 
   final String name;
@@ -74,6 +79,11 @@ class StoreAccountProfile {
   final String promoCardPhotoUrl2;
   final double rating;
   final int reviewCount;
+  final bool allowPickup;
+  final String pickupInstructions;
+  final bool allowDelivery;
+  final double deliveryFee;
+  final String deliveryConditions;
 
   factory StoreAccountProfile.fromMap(Map<String, dynamic> data) {
     String stringValue(String key) {
@@ -154,6 +164,14 @@ class StoreAccountProfile {
       promoCardPhotoUrl2: stringValue('promoCardPhotoUrl2'),
       rating: (data['rating'] as num?)?.toDouble() ?? 0.0,
       reviewCount: (data['reviewCount'] as num?)?.toInt() ?? 0,
+      allowPickup: data['allowPickup'] as bool? ?? true,
+      pickupInstructions: stringValue('pickupInstructions'),
+      allowDelivery: data['allowDelivery'] as bool? ?? false,
+      deliveryFee: ((data['deliveryFee'] as num?)?.toDouble() ?? 0.0).clamp(
+        0.0,
+        9999.0,
+      ),
+      deliveryConditions: stringValue('deliveryConditions'),
     );
   }
 
@@ -193,6 +211,11 @@ class StoreAccountProfile {
     String? promoCardPhotoUrl2,
     double? rating,
     int? reviewCount,
+    bool? allowPickup,
+    String? pickupInstructions,
+    bool? allowDelivery,
+    double? deliveryFee,
+    String? deliveryConditions,
   }) => StoreAccountProfile(
     name: name ?? this.name,
     description: description ?? this.description,
@@ -229,6 +252,11 @@ class StoreAccountProfile {
     promoCardPhotoUrl2: promoCardPhotoUrl2 ?? this.promoCardPhotoUrl2,
     rating: rating ?? this.rating,
     reviewCount: reviewCount ?? this.reviewCount,
+    allowPickup: allowPickup ?? this.allowPickup,
+    pickupInstructions: pickupInstructions ?? this.pickupInstructions,
+    allowDelivery: allowDelivery ?? this.allowDelivery,
+    deliveryFee: deliveryFee ?? this.deliveryFee,
+    deliveryConditions: deliveryConditions ?? this.deliveryConditions,
   );
 
   Map<String, dynamic> toMap() => {
@@ -267,5 +295,10 @@ class StoreAccountProfile {
     'promoCardPhotoUrl2': promoCardPhotoUrl2,
     'rating': rating,
     'reviewCount': reviewCount,
+    'allowPickup': allowPickup,
+    'pickupInstructions': pickupInstructions,
+    'allowDelivery': allowDelivery,
+    'deliveryFee': deliveryFee,
+    'deliveryConditions': deliveryConditions,
   };
 }

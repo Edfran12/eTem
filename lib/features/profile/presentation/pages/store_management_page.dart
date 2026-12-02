@@ -111,7 +111,9 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
         profile: profileToSave,
       );
       if (!mounted) return;
-      setState(() => _profileFuture = Future.value(profileToSave));
+      setState(() {
+        _profileFuture = Future.value(profileToSave);
+      });
       _showMessage('Perfil da loja atualizado.');
     } on Object catch (error) {
       if (mounted) _showMessage('Não foi possível salvar o perfil: $error');
@@ -175,7 +177,9 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
           profile: updatedProfile,
         );
         if (mounted) {
-          setState(() => _profileFuture = Future.value(updatedProfile));
+          setState(() {
+            _profileFuture = Future.value(updatedProfile);
+          });
         }
       }
       if (mounted) {
@@ -237,7 +241,9 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
         profile: updated,
       );
       if (mounted) {
-        setState(() => _profileFuture = Future.value(updated));
+        setState(() {
+          _profileFuture = Future.value(updated);
+        });
         _showMessage(
           isFeatured
               ? 'Produto removido dos destaques da vitrine.'
@@ -378,7 +384,9 @@ class _StoreManagementPageState extends State<StoreManagementPage> {
         profile: updatedProfile,
       );
       if (!mounted) return;
-      setState(() => _profileFuture = Future.value(updatedProfile));
+      setState(() {
+        _profileFuture = Future.value(updatedProfile);
+      });
       _showMessage('Ordem das categorias atualizada.');
     } on Object catch (error) {
       if (mounted) {

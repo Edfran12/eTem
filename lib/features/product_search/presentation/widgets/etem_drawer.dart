@@ -10,6 +10,8 @@ import '../../../chat/data/repositories/chat_repository.dart';
 import '../../../communication/data/repositories/communication_repository.dart';
 import '../../../comparisons/data/comparisons_manager.dart';
 import '../../../favorites/data/favorites_manager.dart';
+import '../../../orders/presentation/pages/my_orders_page.dart';
+import '../../../orders/presentation/pages/store_payment_connection_page.dart';
 import '../../../sponsors/data/repositories/sponsor_repository.dart';
 import '../../../sponsors/domain/entities/sponsor.dart';
 import '../../../sponsors/presentation/pages/admin_sponsors_page.dart';
@@ -543,7 +545,7 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                             ),
                           _DrawerNavItem(
                             icon: Icons.auto_awesome_outlined,
-                            label: 'Temporada em Destaque',
+                            label: 'Coleções em Destaque',
                             onTap: () => _closeAndRun(
                               widget.onNavigateToFeaturedSeason,
                             ),
@@ -580,6 +582,18 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                                             builder: (_) => const CartPage(),
                                           ),
                                         ),
+                                  ),
+                                ),
+                              if (!isSponsor)
+                                _DrawerNavItem(
+                                  icon: Icons.receipt_long_outlined,
+                                  label: 'Meus pedidos',
+                                  onTap: () => _closeAndRun(
+                                    () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => const MyOrdersPage(),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ListenableBuilder(
@@ -682,8 +696,22 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                                   _closeAndRun(widget.onOpenMerchantStore),
                             ),
                             _DrawerNavItem(
+                              icon: Icons.account_balance_wallet_outlined,
+                              label: 'Pagamentos (Asaas)',
+                              onTap: () => _closeAndRun(
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => StorePaymentConnectionPage(
+                                      storeOwnerUid: currentUid,
+                                      storeName: _displayName,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            _DrawerNavItem(
                               icon: Icons.calendar_month_outlined,
-                              label: 'Participar de temporadas',
+                              label: 'Participar de coleções',
                               onTap: () =>
                                   _closeAndRun(widget.onOpenMerchantSeasons),
                             ),
@@ -750,7 +778,7 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                           children: [
                             _DrawerNavItem(
                               icon: Icons.event_note_outlined,
-                              label: 'Gestão de Temporadas',
+                              label: 'Gestão de Coleções',
                               onTap: () =>
                                   _closeAndRun(widget.onOpenAdminSeasons),
                             ),
@@ -803,44 +831,28 @@ class _EtemSideMenuState extends State<EtemSideMenu> {
                       );
                     }
 
-                    const minSponsorsHeight = 182.0;
-                    final maxNavHeight =
-                        (constraints.maxHeight - minSponsorsHeight).clamp(
-                          140.0,
-                          constraints.maxHeight,
-                        );
-
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Flexible(
-                          flex: 0,
-                          fit: FlexFit.loose,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight: maxNavHeight,
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
                             ),
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                mainAxisSize: MainAxisSize.min,
-                                children: navSections,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: navSections,
                             ),
                           ),
                         ),
                         Divider(height: 1, color: dividerColor),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 4, bottom: 10),
-                            child: _buildSponsorsArea(
-                              isAdmin,
-                              expandToFill: widget.sponsoredAd == null,
-                            ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 10),
+                          child: _buildSponsorsArea(
+                            isAdmin,
+                            expandToFill: false,
                           ),
                         ),
                       ],

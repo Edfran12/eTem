@@ -62,6 +62,9 @@ class _SeasonalCampaignEditorPageState
   late Color _selectedColor;
   late bool _useBannerImage;
   late bool _isActive;
+  late bool _showInHeroCarousel;
+  late bool _allowStoreParticipation;
+  late CollectionType _collectionType;
   late SeasonLifecycleStatus _lifecycleStatus;
   late List<String> _selectedCategories;
   late CampaignImageLayout _bannerImageLayout;
@@ -258,7 +261,10 @@ class _SeasonalCampaignEditorPageState
     _selectedColor = c?.accentColor ?? const Color(0xFF00A86B);
     _useBannerImage = c?.useBannerImage ?? true;
     _isActive = c?.isActive ?? true;
-    // Ao criar nova temporada, começa como Publicada para já ficar visível e aberta a inscrições
+    _showInHeroCarousel = c?.showInHeroCarousel ?? true;
+    _allowStoreParticipation = c?.allowStoreParticipation ?? true;
+    _collectionType = c?.effectiveCollectionType ?? CollectionType.thematic;
+    // Ao criar nova coleção, começa como Publicada para já ficar visível e aberta a inscrições
     _lifecycleStatus =
         c?.effectiveLifecycleStatus() ?? SeasonLifecycleStatus.published;
     _selectedCategories = List<String>.from(
@@ -315,6 +321,11 @@ class _SeasonalCampaignEditorPageState
   }
 
   void _applyTemplate(_SeasonQuickTemplate template) {
+    final lower = template.title.toLowerCase();
+    final isPromo =
+        lower.contains('black') ||
+        lower.contains('liquida') ||
+        lower.contains('consumidor');
     setState(() {
       _titleController.text = template.title;
       _subtitleController.text = template.subtitle;
@@ -323,6 +334,9 @@ class _SeasonalCampaignEditorPageState
       _selectedEmoji = template.emoji;
       _selectedColor = template.color;
       _selectedShape = template.shape;
+      _collectionType = isPromo
+          ? CollectionType.promotional
+          : CollectionType.thematic;
       _selectedCategories = List<String>.from(template.categories);
     });
   }
@@ -548,6 +562,9 @@ class _SeasonalCampaignEditorPageState
       startDate: _startDate,
       endDate: _endDate,
       lifecycleStatus: _lifecycleStatus,
+      collectionType: _collectionType,
+      showInHeroCarousel: _showInHeroCarousel,
+      allowStoreParticipation: _allowStoreParticipation,
       isActive: _lifecycleStatus == SeasonLifecycleStatus.published ||
           _lifecycleStatus == SeasonLifecycleStatus.scheduled ||
           _isActive,
@@ -660,6 +677,9 @@ class _SeasonalCampaignEditorPageState
       startDate: _startDate,
       endDate: _endDate,
       lifecycleStatus: _lifecycleStatus,
+      collectionType: _collectionType,
+      showInHeroCarousel: _showInHeroCarousel,
+      allowStoreParticipation: _allowStoreParticipation,
       isActive: _lifecycleStatus == SeasonLifecycleStatus.published ||
           _lifecycleStatus == SeasonLifecycleStatus.scheduled ||
           _isActive,
@@ -691,7 +711,7 @@ class _SeasonalCampaignEditorPageState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isEditing ? 'Editar Temporada' : 'Nova Temporada',
+              isEditing ? 'Editar Coleção' : 'Nova Coleção',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 17,
@@ -854,7 +874,7 @@ class _SeasonalCampaignEditorPageState
                           : (isLast
                                 ? (isEditing
                                       ? 'Salvar alterações'
-                                      : 'Publicar temporada')
+                                      : 'Publicar coleção')
                                 : 'Próxima etapa'),
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
@@ -986,11 +1006,56 @@ class _SeasonalCampaignEditorPageState
             const SizedBox(height: 14),
           ],
           WizardSectionCard(
-            title: 'IDENTIDADE DA TEMPORADA',
+            title: 'IDENTIDADE DA COLEÇÃO',
             subtitle: 'Apenas o nome é obrigatório — o restante você ajusta se quiser.',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  'Tipo da coleção',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.muted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: CollectionType.values.map((type) {
+                    final selected = _collectionType == type;
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          right: type == CollectionType.promotional ? 8 : 0,
+                        ),
+                        child: ChoiceChip(
+                          label: SizedBox(
+                            width: double.infinity,
+                            child: Text(
+                              type.label,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          selected: selected,
+                          showCheckmark: false,
+                          selectedColor: tokens.chipSelectedBg,
+                          backgroundColor: tokens.subtleBg,
+                          side: BorderSide(
+                            color: selected ? tokens.brandGreen : tokens.border,
+                          ),
+                          labelStyle: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: selected ? tokens.brandGreen : tokens.body,
+                          ),
+                          onSelected: (_) =>
+                              setState(() => _collectionType = type),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _titleController,
                   style: TextStyle(
@@ -999,12 +1064,12 @@ class _SeasonalCampaignEditorPageState
                   ),
                   decoration: wizardInputDecoration(
                     context,
-                    label: 'Nome da Temporada *',
-                    hint: 'Ex.: Black Friday, Dia das Mães, Liquida Feira',
+                    label: 'Nome da Coleção *',
+                    hint: 'Ex.: Black Friday, Dia das Mães, Verão, Natal',
                     prefixIcon: const Icon(Icons.celebration_outlined),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Informe o nome da temporada.'
+                      ? 'Informe o nome da coleção.'
                       : null,
                 ),
                 const SizedBox(height: 12),
@@ -1482,13 +1547,16 @@ class _SeasonalCampaignEditorPageState
                 children: [
                   SeasonLifecycleStatus.published,
                   SeasonLifecycleStatus.registrationsOpen,
-                  SeasonLifecycleStatus.scheduled,
                   SeasonLifecycleStatus.planned,
+                  SeasonLifecycleStatus.ended,
                 ].map((status) {
                   final selected = _lifecycleStatus == status;
+                  final label = status == SeasonLifecycleStatus.planned
+                      ? 'Rascunho'
+                      : status.label;
                   return ChoiceChip(
                     visualDensity: VisualDensity.compact,
-                    label: Text(status.label),
+                    label: Text(label),
                     selected: selected,
                     selectedColor: tokens.chipSelectedBg,
                     backgroundColor: tokens.subtleBg,
@@ -1515,10 +1583,47 @@ class _SeasonalCampaignEditorPageState
               const SizedBox(height: 8),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
+                value: _showInHeroCarousel,
+                activeTrackColor: AppColors.primaryGreen,
+                title: Text(
+                  'Exibir no carrossel principal da Home',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.title,
+                  ),
+                ),
+                subtitle: Text(
+                  'Quando desligado, aparece apenas em Explore coleções.',
+                  style: TextStyle(fontSize: 11.5, color: tokens.muted),
+                ),
+                onChanged: (v) => setState(() => _showInHeroCarousel = v),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _allowStoreParticipation,
+                activeTrackColor: AppColors.primaryGreen,
+                title: Text(
+                  'Permitir participação das lojas',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.title,
+                  ),
+                ),
+                subtitle: Text(
+                  'Lojistas podem enviar produtos para aprovação administrativa.',
+                  style: TextStyle(fontSize: 11.5, color: tokens.muted),
+                ),
+                onChanged: (v) =>
+                    setState(() => _allowStoreParticipation = v),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
                 value: _isActive,
                 activeTrackColor: AppColors.primaryGreen,
                 title: Text(
-                  'Exibir temporada na vitrine pública',
+                  'Exibir coleção na vitrine pública',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,

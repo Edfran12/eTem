@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../authentication/data/auth_gateway.dart';
 import '../../../cart/data/cart_manager.dart';
+import '../../../cart/presentation/pages/cart_page.dart';
 import '../../../comparisons/data/comparisons_manager.dart';
 import '../../../favorites/presentation/pages/favorites_page.dart';
-import '../../../offers/presentation/pages/offers_page.dart';
 import '../../../product_search/presentation/pages/main_page.dart';
 import '../../../product_search/presentation/pages/search_explore_page.dart';
 import '../../../profile/data/repositories/store_repository.dart';
@@ -37,7 +37,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final GlobalKey<MainPageState> _mainPageKey = GlobalKey<MainPageState>();
   late int _currentIndex;
-  late final List<Widget> _pages;
 
   bool get _isMerchant => widget.userRole == 'advertiser';
 
@@ -51,10 +50,13 @@ class _HomePageState extends State<HomePage> {
     _currentIndex = widget.initialIndex;
     ComparisonsManager.instance.init();
     CartManager.instance.init();
+  }
+
+  List<Widget> _buildPages() {
     final merchantName = widget.user?.displayName.trim().isNotEmpty == true
         ? widget.user!.displayName.trim()
         : 'Minha Loja';
-    _pages = [
+    return [
       MainPage(
         key: _mainPageKey,
         loadPublishedPromos: widget.authGateway is FirebaseAuthGateway,
@@ -88,10 +90,10 @@ class _HomePageState extends State<HomePage> {
         )
       else
         const FavoritesPage(),
-      OffersPage(
-        loadPublishedProducts: widget.authGateway is FirebaseAuthGateway,
-        onOpenCategories: () => setState(() => _currentIndex = 1),
+      CartPage(
+        embeddedInTab: true,
         onOpenMenu: _openSharedSideMenu,
+        onExploreProducts: () => setState(() => _currentIndex = 1),
       ),
       ProfilePage(
         authGateway: widget.authGateway,
@@ -121,22 +123,22 @@ class _HomePageState extends State<HomePage> {
     final inactiveColor = isDark
         ? const Color(0xFFC2DCDA)
         : const Color(0xFF475569);
-    final scaffoldBg = switch (_currentIndex) {
-      0 => isDark ? const Color(0xFF02130F) : Colors.white,
-      3 => isDark ? const Color(0xFF021612) : AppColors.iceBackground,
-      2 || 4 => isDark ? const Color(0xFF051F20) : const Color(0xFFF7F9F8),
-      _ => isDark ? const Color(0xFF051F20) : AppColors.iceBackground,
-    };
+    final scaffoldBg = isDark ? AppColors.darkBg : AppColors.iceBackground;
 
     return Scaffold(
       extendBody: false,
       backgroundColor: scaffoldBg,
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: _SmoothTabView(index: _currentIndex, children: _buildPages()),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Container(
-          height: 66,
-          margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: Align(
+          heightFactor: 1.0,
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Container(
+              height: 66,
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
           decoration: BoxDecoration(
             color: isDark ? null : barBg,
             gradient: isDark
@@ -189,59 +191,190 @@ class _HomePageState extends State<HomePage> {
                   );
                 }),
               ),
-              child: NavigationBar(
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (index) {
-                  setState(() => _currentIndex = index);
-                },
-                height: 66,
-                backgroundColor: Colors.transparent,
-                surfaceTintColor: Colors.transparent,
-                indicatorColor: indicatorBg,
-                indicatorShape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 0,
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                destinations: [
-                  const NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Início',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.grid_view_outlined),
-                    selectedIcon: Icon(Icons.grid_view_rounded),
-                    label: 'Categorias',
-                  ),
-                  if (_isMerchant)
-                    const NavigationDestination(
-                      icon: Icon(Icons.storefront_outlined),
-                      selectedIcon: Icon(Icons.storefront_rounded),
-                      label: 'Vitrine',
-                    )
-                  else
-                    const NavigationDestination(
-                      icon: Icon(Icons.favorite_border_rounded),
-                      selectedIcon: Icon(Icons.favorite_rounded),
-                      label: 'Favoritos',
+              child: ListenableBuilder(
+                listenable: CartManager.instance,
+                builder: (context, _) {
+                  final cartCount = CartManager.instance.totalItemsCount;
+                  return NavigationBar(
+                    selectedIndex: _currentIndex,
+                    animationDuration: const Duration(milliseconds: 280),
+                    onDestinationSelected: (index) {
+                      setState(() => _currentIndex = index);
+                    },
+                    height: 66,
+                    backgroundColor: Colors.transparent,
+                    surfaceTintColor: Colors.transparent,
+                    indicatorColor: indicatorBg,
+                    indicatorShape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.local_offer_outlined),
-                    selectedIcon: Icon(Icons.local_offer_rounded),
-                    label: 'Ofertas',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.person_outline_rounded),
-                    selectedIcon: Icon(Icons.person_rounded),
-                    label: 'Perfil',
-                  ),
-                ],
+                    elevation: 0,
+                    labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                    destinations: [
+                      const NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: 'Início',
+                      ),
+                      const NavigationDestination(
+                        icon: Icon(Icons.search_outlined),
+                        selectedIcon: Icon(Icons.search_rounded),
+                        label: 'Buscar',
+                      ),
+                      if (_isMerchant)
+                        const NavigationDestination(
+                          icon: Icon(Icons.storefront_outlined),
+                          selectedIcon: Icon(Icons.storefront_rounded),
+                          label: 'Vitrine',
+                        )
+                      else
+                        const NavigationDestination(
+                          icon: Icon(Icons.favorite_border_rounded),
+                          selectedIcon: Icon(Icons.favorite_rounded),
+                          label: 'Favoritos',
+                        ),
+                      NavigationDestination(
+                        icon: _CartNavIcon(
+                          icon: Icons.shopping_cart_outlined,
+                          count: cartCount,
+                        ),
+                        selectedIcon: _CartNavIcon(
+                          icon: Icons.shopping_cart_rounded,
+                          count: cartCount,
+                        ),
+                        label: 'Carrinho',
+                      ),
+                      const NavigationDestination(
+                        icon: Icon(Icons.person_outline_rounded),
+                        selectedIcon: Icon(Icons.person_rounded),
+                        label: 'Perfil',
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
         ),
       ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SmoothTabView extends StatefulWidget {
+  const _SmoothTabView({required this.index, required this.children});
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<_SmoothTabView> createState() => _SmoothTabViewState();
+}
+
+class _SmoothTabViewState extends State<_SmoothTabView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fadeIn;
+  late final Animation<double> _fadeOut;
+  late final Animation<Offset> _slideIn;
+  int? _exitingIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      value: 1.0,
+    );
+    _fadeIn = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _fadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    _slideIn = Tween<Offset>(
+      begin: const Offset(0, 0.014),
+      end: Offset.zero,
+    ).animate(_fadeIn);
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _exitingIndex != null) {
+        setState(() => _exitingIndex = null);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _SmoothTabView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _exitingIndex = oldWidget.index;
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          _buildTabChild(i, widget.children[i]),
+      ],
+    );
+  }
+
+  Widget _buildTabChild(int i, Widget child) {
+    final isActive = i == widget.index;
+    final isExiting = i == _exitingIndex && !isActive;
+    final isVisible = isActive || isExiting;
+
+    Widget content = child;
+    if (isActive && _exitingIndex != null) {
+      content = FadeTransition(
+        opacity: _fadeIn,
+        child: SlideTransition(position: _slideIn, child: child),
+      );
+    } else if (isExiting) {
+      content = FadeTransition(opacity: _fadeOut, child: child);
+    }
+
+    return Offstage(
+      offstage: !isVisible,
+      child: TickerMode(
+        enabled: isActive,
+        child: IgnorePointer(ignoring: !isActive, child: content),
+      ),
+    );
+  }
+}
+
+class _CartNavIcon extends StatelessWidget {
+  const _CartNavIcon({required this.icon, required this.count});
+
+  final IconData icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= 0) return Icon(icon);
+    return Badge(
+      backgroundColor: AppColors.primaryGreen,
+      textColor: Colors.white,
+      label: Text(
+        count > 99 ? '99+' : '$count',
+        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800),
+      ),
+      child: Icon(icon),
     );
   }
 }

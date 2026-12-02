@@ -60,6 +60,7 @@ class SeasonalCampaignsSection extends StatefulWidget {
     this.onTapViewAll,
     this.showAdminManageButton = true,
     this.seasonalOnly = false,
+    this.prioritizeNonHero = true,
     this.compactHomeCards = false,
     this.showPageIndicators = true,
   });
@@ -68,6 +69,7 @@ class SeasonalCampaignsSection extends StatefulWidget {
   final VoidCallback? onTapViewAll;
   final bool showAdminManageButton;
   final bool seasonalOnly;
+  final bool prioritizeNonHero;
   final bool compactHomeCards;
   final bool showPageIndicators;
 
@@ -125,7 +127,7 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
     return ValueListenableBuilder<List<Campaign>>(
       valueListenable: CampaignsStore.campaignsNotifier,
       builder: (context, allCampaigns, _) {
-        final seasons =
+        final allVisible =
             allCampaigns
                 .where(
                   (c) =>
@@ -134,6 +136,16 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
                 )
                 .toList()
               ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+
+        // Prioriza coleções que não estão ocupando o carrossel principal da Home
+        // para evitar repetição excessiva, mantendo fallback seguro se todas
+        // estiverem marcadas para o carrossel.
+        final nonHero = allVisible
+            .where((c) => !c.showInHeroCarousel)
+            .toList();
+        final seasons = widget.prioritizeNonHero && nonHero.isNotEmpty
+            ? nonHero
+            : allVisible;
         final cardHeight = seasonCardHeight(context);
 
         // Garante que o índice atual seja válido quando a lista mudar.
@@ -169,7 +181,7 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            'Temporadas em destaque',
+                            'Explore coleções',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -235,11 +247,11 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
                     const SizedBox(width: 8),
                   ],
 
-                  // Link Ver Todas
+                  // Link Ver Todas (exibe todas as coleções ativas/publicadas)
                   InkWell(
                     onTap:
                         widget.onTapViewAll ??
-                        () => _openAllSeasonsSheet(context, seasons),
+                        () => _openAllSeasonsSheet(context, allVisible),
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -471,7 +483,7 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Temporadas em destaque',
+                          'Explore coleções',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -480,7 +492,7 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${seasons.length} campanhas sazonais disponíveis para explorar',
+                          '${seasons.length} coleções disponíveis para explorar',
                           style: TextStyle(fontSize: 12, color: mutedColor),
                         ),
                       ],
@@ -566,13 +578,19 @@ class _SeasonalCampaignsSectionState extends State<SeasonalCampaignsSection> {
                                               vertical: 2,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF10B981),
+                                              color:
+                                                  season.effectiveCollectionType ==
+                                                      CollectionType.promotional
+                                                  ? const Color(0xFFF59E0B)
+                                                  : const Color(0xFF10B981),
                                               borderRadius:
                                                   BorderRadius.circular(12),
                                             ),
-                                            child: const Text(
-                                              'Temporada',
-                                              style: TextStyle(
+                                            child: Text(
+                                              season
+                                                  .effectiveCollectionType
+                                                  .label,
+                                              style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w800,
@@ -932,7 +950,7 @@ class SeasonCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Temporada',
+                      campaign.effectiveCollectionType.label,
                       style: TextStyle(
                         color: palette.badgeText,
                         fontSize: 10,

@@ -43,6 +43,25 @@ enum CampaignVisualShape {
 
 enum CampaignStatus { active, upcoming, ended }
 
+/// Classificação administrativa da coleção (não cria fluxos separados).
+enum CollectionType {
+  promotional('promotional', 'Promocional'),
+  thematic('thematic', 'Temática');
+
+  const CollectionType(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static CollectionType? tryFromValue(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    for (final item in CollectionType.values) {
+      if (item.value == raw.trim()) return item;
+    }
+    return null;
+  }
+}
+
 /// Ciclo de vida completo da temporada gerenciada pelo administrador.
 enum SeasonLifecycleStatus {
   planned('planned', 'Planejada'),
@@ -107,6 +126,9 @@ class Campaign {
     this.startDate,
     this.endDate,
     this.lifecycleStatus,
+    this.collectionType,
+    this.showInHeroCarousel = true,
+    this.allowStoreParticipation = true,
     this.isActive = true,
     this.displayOrder = 0,
   });
@@ -173,8 +195,29 @@ class Campaign {
   final DateTime? startDate;
   final DateTime? endDate;
   final SeasonLifecycleStatus? lifecycleStatus;
+  final CollectionType? collectionType;
+  final bool showInHeroCarousel;
+  final bool allowStoreParticipation;
   final bool isActive;
   final int displayOrder;
+
+  /// Resolve o tipo da coleção (Promocional ou Temática) com fallback seguro
+  /// para registros antigos que ainda não possuem o campo persistido.
+  CollectionType get effectiveCollectionType {
+    if (collectionType != null) return collectionType!;
+    final normalized = '$id $title $tag'.toLowerCase();
+    if (normalized.contains('black') ||
+        normalized.contains('liquida') ||
+        normalized.contains('saldão') ||
+        normalized.contains('saldao') ||
+        normalized.contains('consumidor') ||
+        normalized.contains('oferta') ||
+        normalized.contains('desconto') ||
+        normalized.contains('promo')) {
+      return CollectionType.promotional;
+    }
+    return CollectionType.thematic;
+  }
 
   List<int>? get bannerImageBytes =>
       bannerImageData != null ? base64Decode(bannerImageData!) : null;
@@ -260,8 +303,9 @@ class Campaign {
     return SeasonLifecycleStatus.published;
   }
 
-  /// Indica se lojistas podem enviar produtos para análise nesta temporada.
+  /// Indica se lojistas podem enviar produtos para análise nesta coleção.
   bool isOpenForRegistrations([DateTime? now]) {
+    if (!allowStoreParticipation) return false;
     final current = effectiveLifecycleStatus(now);
     if (current == SeasonLifecycleStatus.registrationsOpen) return true;
     if (current == SeasonLifecycleStatus.published) {
@@ -324,6 +368,9 @@ class Campaign {
     DateTime? startDate,
     DateTime? endDate,
     SeasonLifecycleStatus? lifecycleStatus,
+    CollectionType? collectionType,
+    bool? showInHeroCarousel,
+    bool? allowStoreParticipation,
     bool? isActive,
     int? displayOrder,
   }) {
@@ -365,6 +412,10 @@ class Campaign {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       lifecycleStatus: lifecycleStatus ?? this.lifecycleStatus,
+      collectionType: collectionType ?? this.collectionType,
+      showInHeroCarousel: showInHeroCarousel ?? this.showInHeroCarousel,
+      allowStoreParticipation:
+          allowStoreParticipation ?? this.allowStoreParticipation,
       isActive: isActive ?? this.isActive,
       displayOrder: displayOrder ?? this.displayOrder,
     );
@@ -412,6 +463,9 @@ class Campaign {
       'startDate': startDate?.toIso8601String(),
       'endDate': endDate?.toIso8601String(),
       if (lifecycleStatus != null) 'lifecycleStatus': lifecycleStatus!.value,
+      'collectionType': effectiveCollectionType.value,
+      'showInHeroCarousel': showInHeroCarousel,
+      'allowStoreParticipation': allowStoreParticipation,
       'isActive': isActive,
       'displayOrder': displayOrder,
     };
@@ -475,6 +529,11 @@ class Campaign {
       lifecycleStatus: SeasonLifecycleStatus.tryFromValue(
         map['lifecycleStatus'] as String?,
       ),
+      collectionType: CollectionType.tryFromValue(
+        map['collectionType'] as String?,
+      ),
+      showInHeroCarousel: map['showInHeroCarousel'] as bool? ?? true,
+      allowStoreParticipation: map['allowStoreParticipation'] as bool? ?? true,
       isActive: map['isActive'] as bool? ?? true,
       displayOrder: map['displayOrder'] as int? ?? 0,
     );

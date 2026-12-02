@@ -306,6 +306,21 @@ class CartManager extends ChangeNotifier {
     _persist();
   }
 
+  /// Remove do carrinho os produtos cujos IDs tiveram pagamento confirmado.
+  void removeProductsByIds(Iterable<String> productIds) {
+    final idSet = productIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    if (idSet.isEmpty) return;
+    final before = _items.length;
+    _items.removeWhere((item) => idSet.contains(item.product.id.trim()));
+    if (_items.length != before) {
+      notifyListeners();
+      _persist();
+    }
+  }
+
   void removeStoreGroup(String storeKey) {
     _items.removeWhere((item) => storeKeyFor(item.product) == storeKey);
     notifyListeners();

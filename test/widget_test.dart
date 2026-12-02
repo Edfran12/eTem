@@ -55,6 +55,11 @@ import 'package:etem/features/campaigns/presentation/widgets/campaign_visual_sty
 import 'package:etem/features/campaigns/presentation/widgets/seasonal_campaigns_section.dart';
 import 'package:etem/features/cart/data/cart_manager.dart';
 import 'package:etem/features/cart/presentation/pages/cart_page.dart';
+import 'package:etem/features/orders/data/repositories/orders_repository.dart';
+import 'package:etem/features/orders/domain/entities/order.dart';
+import 'package:etem/features/orders/presentation/pages/checkout_page.dart';
+import 'package:etem/features/orders/presentation/pages/my_orders_page.dart';
+import 'package:etem/features/orders/presentation/pages/order_payment_page.dart';
 import 'package:etem/features/chat/data/repositories/chat_repository.dart';
 import 'package:etem/features/chat/domain/entities/chat_conversation.dart';
 import 'package:etem/features/chat/domain/entities/chat_message.dart';
@@ -612,13 +617,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(authGateway.registeredAccountType, AccountType.advertiser);
+    expect(find.textContaining('criada com sucesso'), findsWidgets);
+    expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+
+    // Após o direcionamento para o login, o usuário entra e vê o nome escolhido
+    await tester.enterText(find.byType(TextFormField).at(1), 'senha123');
+    final loginBtn = find.widgetWithText(FilledButton, 'Entrar');
+    await tester.ensureVisible(loginBtn);
+    await tester.tap(loginBtn);
+    await tester.pumpAndSettle();
+
     expect(find.byType(NavigationBar), findsOneWidget);
     await tester.tap(find.text('Perfil'));
     await tester.pumpAndSettle();
     expect(find.text('Meu Perfil'), findsOneWidget);
-    final storeManagementTile = find.text('Gerenciar loja e produtos');
-    await tester.scrollUntilVisible(storeManagementTile, 300);
-    expect(storeManagementTile, findsOneWidget);
+    expect(find.text('Loja Exemplo'), findsWidgets);
+    expect(find.text('Visitante eTem'), findsNothing);
+    expect(find.text('Vitrine'), findsOneWidget);
   });
 
   testWidgets('public signup defaults to a customer account', (
@@ -643,6 +658,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(authGateway.registeredAccountType, AccountType.customer);
+    expect(find.textContaining('criada com sucesso'), findsWidgets);
+    expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(1), 'senha123');
+    final loginBtn = find.widgetWithText(FilledButton, 'Entrar');
+    await tester.ensureVisible(loginBtn);
+    await tester.tap(loginBtn);
+    await tester.pumpAndSettle();
+
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
@@ -1045,10 +1069,10 @@ void main() {
     expect(find.text('Ofertas em Destaque'), findsNothing);
     expect(find.text('Temporadas especiais'), findsNothing);
     expect(find.text('Lojas próximas de você'), findsOneWidget);
-    expect(find.text('Temporadas em destaque'), findsOneWidget);
+    expect(find.text('Explore coleções'), findsOneWidget);
 
     final storesY = tester.getTopLeft(find.text('Lojas próximas de você')).dy;
-    final seasonsY = tester.getTopLeft(find.text('Temporadas em destaque')).dy;
+    final seasonsY = tester.getTopLeft(find.text('Explore coleções')).dy;
     expect(storesY, lessThan(seasonsY));
   });
 
@@ -1128,7 +1152,7 @@ void main() {
     expect(seasonsTop - nearbyBottom, inInclusiveRange(20.0, 26.0));
 
     final seasonsHeaderY = tester
-        .getTopLeft(find.text('Temporadas em destaque'))
+        .getTopLeft(find.text('Explore coleções'))
         .dy;
     final viewAllButtons = find.text('Ver todas');
     expect(viewAllButtons, findsNWidgets(2));
@@ -1146,7 +1170,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(DraggableScrollableSheet), findsOneWidget);
-    expect(find.textContaining('campanhas sazonais disponíveis'), findsOneWidget);
+    expect(find.textContaining('coleções disponíveis'), findsOneWidget);
     expect(find.text('Verão'), findsAtLeastNWidgets(2));
   });
 
@@ -1818,7 +1842,7 @@ void main() {
       expect(find.text('Explorar produtos'), findsOneWidget);
       expect(find.text('Categorias'), findsOneWidget);
       expect(find.text('Lojas próximas'), findsOneWidget);
-      expect(find.text('Temporada em Destaque'), findsOneWidget);
+      expect(find.text('Coleções em Destaque'), findsOneWidget);
       expect(find.text('Fornecedores'), findsNothing);
       // 2. Minha conta & atividade começa recolhida
       expect(find.text('MINHA CONTA & ATIVIDADE'), findsOneWidget);
@@ -1897,11 +1921,11 @@ void main() {
       expect(find.text('Fornecedores'), findsOneWidget);
       expect(find.text('ÁREA DO LOJISTA'), findsOneWidget);
       expect(find.text('Publicar produto'), findsNothing);
-      expect(find.text('Participar de temporadas'), findsNothing);
+      expect(find.text('Participar de coleções'), findsNothing);
       await tester.tap(find.text('ÁREA DO LOJISTA'));
       await tester.pumpAndSettle();
       expect(find.text('Publicar produto'), findsOneWidget);
-      expect(find.text('Participar de temporadas'), findsOneWidget);
+      expect(find.text('Participar de coleções'), findsOneWidget);
       expect(find.text('Explorar produtos'), findsNothing);
       expect(find.text('ADMINISTRAÇÃO'), findsNothing);
       expect(find.text('Ótica Visão'), findsOneWidget);
@@ -1930,10 +1954,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Administrador'), findsOneWidget);
       expect(find.text('ADMINISTRAÇÃO'), findsOneWidget);
-      expect(find.text('Gestão de Temporadas'), findsNothing);
+      expect(find.text('Gestão de Coleções'), findsNothing);
       await tester.tap(find.text('ADMINISTRAÇÃO'));
       await tester.pumpAndSettle();
-      expect(find.text('Gestão de Temporadas'), findsOneWidget);
+      expect(find.text('Gestão de Coleções'), findsOneWidget);
       expect(find.text('Avaliar inscrições'), findsOneWidget);
       expect(find.text('Gestão de Fornecedores'), findsOneWidget);
       expect(find.text('Explorar produtos'), findsNothing);
@@ -2017,30 +2041,22 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final heightWhenExpanded = tester
-            .getSize(find.byType(SideMenuSponsorsCarousel))
+        final cardHeight = tester
+            .getSize(find.byType(SponsorBannerCard))
             .height;
+        expect(cardHeight, inInclusiveRange(125.0, 140.0));
 
-        // Recolhe a seção EXPLORAR → área de patrocinadores expande automaticamente
-        await tester.tap(find.text('EXPLORAR'));
-        await tester.pumpAndSettle();
-
-        final heightWhenCollapsed = tester
-            .getSize(find.byType(SideMenuSponsorsCarousel))
-            .height;
-        expect(heightWhenCollapsed, greaterThan(heightWhenExpanded));
-
-        // Exibe 2 banners horizontais empilhados por página preenchendo o espaço livre
+        // Exibe 1 patrocinador compacto por vez sem ocupar duas linhas verticais
         expect(find.text('Ótica Visão'), findsOneWidget);
-        expect(find.text('Café Central'), findsOneWidget);
-        expect(find.text('Clínica Vida'), findsNothing);
+        expect(find.text('Café Central'), findsNothing);
+        expect(find.text('Conhecer mais'), findsOneWidget);
 
-        // Setas de navegação avançam de 2 em 2 para a página seguinte
+        // Setas de navegação avançam para o próximo patrocinador
         expect(find.byTooltip('Próximo patrocinador'), findsOneWidget);
         await tester.tap(find.byTooltip('Próximo patrocinador'));
         await tester.pumpAndSettle();
-        expect(find.text('Clínica Vida'), findsOneWidget);
-        expect(find.text('Studio Fit'), findsOneWidget);
+        expect(find.text('Café Central'), findsOneWidget);
+        expect(find.text('Ótica Visão'), findsNothing);
       }
     },
   );
@@ -2275,13 +2291,13 @@ void main() {
 
       final mgmtScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
       expect(mgmtScaffold.backgroundColor, const Color(0xFF051F20));
-      expect(find.text('Criar Nova Temporada'), findsOneWidget);
+      expect(find.text('Criar Nova Coleção'), findsOneWidget);
 
-      await tester.tap(find.text('Criar Nova Temporada'));
+      await tester.tap(find.text('Criar Nova Coleção'));
       await tester.pumpAndSettle();
 
       // Verifica estúdio em 3 etapas + modo escuro + prévia ao vivo
-      expect(find.text('Nova Temporada'), findsOneWidget);
+      expect(find.text('Nova Coleção'), findsOneWidget);
       expect(find.text('PRÉVIA AO VIVO'), findsOneWidget);
       expect(find.text('MODELOS PRONTOS EM 1 TOQUE'), findsOneWidget);
 
@@ -2300,7 +2316,123 @@ void main() {
       await tester.tap(find.text('Próxima etapa'));
       await tester.pumpAndSettle();
       expect(find.text('CATEGORIAS PARTICIPANTES'), findsOneWidget);
-      expect(find.text('Publicar temporada'), findsOneWidget);
+      expect(find.text('Publicar coleção'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Home unifies campaigns and seasons into Coleções with hero carousel flag, Explore coleções priority and store participation rule',
+    (WidgetTester tester) async {
+      final originalCampaigns = List<Campaign>.from(
+        CampaignsStore.campaignsNotifier.value,
+      );
+      addTearDown(() {
+        CampaignsStore.campaignsNotifier.value = originalCampaigns;
+      });
+
+      const promoHero = Campaign(
+        id: 'col-black-friday',
+        title: 'Black Friday',
+        subtitle: 'Grandes descontos',
+        description: 'Ofertas relâmpago no comércio local.',
+        tag: 'Ofertas',
+        headline: 'Black Friday',
+        actionLabel: 'Ver coleção',
+        iconEmoji: '⚡',
+        iconData: Icons.bolt_rounded,
+        accentColor: Color(0xFF111111),
+        backgroundColor: Color(0xFFF3F4F6),
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        useBannerImage: false,
+        collectionType: CollectionType.promotional,
+        showInHeroCarousel: true,
+        allowStoreParticipation: true,
+        lifecycleStatus: SeasonLifecycleStatus.published,
+        displayOrder: 0,
+      );
+
+      const thematicExplore = Campaign(
+        id: 'col-verao',
+        title: 'Verão',
+        subtitle: 'Sol e lazer',
+        description: 'Moda praia e ventilação.',
+        tag: 'Temática',
+        headline: 'Verão',
+        actionLabel: 'Ver coleção',
+        iconEmoji: '☀️',
+        iconData: Icons.wb_sunny_rounded,
+        accentColor: Color(0xFF0284C7),
+        backgroundColor: Color(0xFFEAF2FC),
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        useBannerImage: false,
+        collectionType: CollectionType.thematic,
+        showInHeroCarousel: false,
+        allowStoreParticipation: false,
+        lifecycleStatus: SeasonLifecycleStatus.published,
+        displayOrder: 1,
+      );
+
+      const endedCollection = Campaign(
+        id: 'col-encerrada',
+        title: 'Coleção Encerrada',
+        subtitle: 'Não deve aparecer',
+        description: 'Encerrada.',
+        tag: 'Encerrada',
+        headline: 'Coleção Encerrada',
+        actionLabel: 'Ver',
+        iconEmoji: '❄️',
+        iconData: Icons.ac_unit_rounded,
+        accentColor: Color(0xFF0284C7),
+        backgroundColor: Color(0xFFEAF2FC),
+        bannerImageUrl: '',
+        cardImageUrl: '',
+        useBannerImage: false,
+        collectionType: CollectionType.thematic,
+        showInHeroCarousel: true,
+        lifecycleStatus: SeasonLifecycleStatus.ended,
+        displayOrder: 2,
+      );
+
+      // Valida regras de participação e serialização
+      expect(promoHero.effectiveCollectionType, CollectionType.promotional);
+      expect(promoHero.isOpenForRegistrations(), isTrue);
+      expect(thematicExplore.effectiveCollectionType, CollectionType.thematic);
+      expect(thematicExplore.isOpenForRegistrations(), isFalse);
+      expect(endedCollection.isPubliclyVisible(), isFalse);
+
+      final roundTripped = Campaign.fromMap(thematicExplore.toMap());
+      expect(roundTripped.effectiveCollectionType, CollectionType.thematic);
+      expect(roundTripped.showInHeroCarousel, isFalse);
+      expect(roundTripped.allowStoreParticipation, isFalse);
+
+      CampaignsStore.campaignsNotifier.value = [
+        promoHero,
+        thematicExplore,
+        endedCollection,
+      ];
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const MainPage(userRole: 'customer'),
+        ),
+      );
+      await tester.pump();
+
+      // Carrossel exibe apenas Black Friday (destaque), Explore coleções prioriza Verão,
+      // e Coleção Encerrada não aparece na Home.
+      expect(find.byType(CampaignHeroBannerCard), findsOneWidget);
+      expect(find.text('Explore coleções'), findsOneWidget);
+      expect(find.text('Verão'), findsOneWidget);
+      expect(find.text('Coleção Encerrada'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -3292,6 +3424,8 @@ void main() {
       // Gerar lote de produtos para Nike
       await tester.tap(find.text('Gerar produtos'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Esportes & Calçados'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Esportes & Calçados'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Publicar 5 produto(s)'));
@@ -4082,7 +4216,7 @@ void main() {
 
       expect(find.text('ADMINISTRAÇÃO'), findsOneWidget);
       expect(find.text('Gerenciar campanhas'), findsNothing);
-      expect(find.text('Gestão de Temporadas'), findsOneWidget);
+      expect(find.text('Gestão de Coleções'), findsOneWidget);
     },
   );
 
@@ -4280,8 +4414,8 @@ void main() {
       expect(find.byIcon(Icons.menu_rounded), findsWidgets);
       expect(find.text('eTem'), findsWidgets);
 
-      // Categorias, Ofertas e Perfil também exibem ícone lateral + logo e nome eTem no topo
-      for (final tabLabel in ['Categorias', 'Ofertas', 'Perfil']) {
+      // Buscar, Carrinho e Perfil também exibem ícone lateral + logo e nome eTem no topo
+      for (final tabLabel in ['Buscar', 'Carrinho', 'Perfil']) {
         await tester.tap(
           find.descendant(
             of: find.byType(NavigationBar),
@@ -4658,7 +4792,7 @@ void main() {
   );
 
   testWidgets(
-    'HomePage separates Categorias (SearchExplorePage) and Ofertas (OffersPage) tabs',
+    'HomePage separates Buscar (SearchExplorePage) and Carrinho (CartPage) tabs',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -4675,17 +4809,15 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Categorias'));
+      await tester.tap(find.text('Buscar'));
       await tester.pumpAndSettle();
       expect(find.text('Buscar Produtos'), findsOneWidget);
       expect(find.text('Explorar por categoria'), findsOneWidget);
 
-      await tester.tap(find.text('Ofertas'));
+      await tester.tap(find.text('Carrinho'));
       await tester.pumpAndSettle();
-      expect(find.byType(OffersPage), findsOneWidget);
-      expect(find.text('ECONOMIA DO DIA'), findsOneWidget);
-      expect(find.text('20%+ OFF'), findsOneWidget);
-      expect(find.text('Maior desconto'), findsOneWidget);
+      expect(find.byType(CartPage), findsOneWidget);
+      expect(find.text('Meu Carrinho'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -4774,6 +4906,273 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'CheckoutPage creates single-store Pix order, preserves other stores in cart, updates live on webhook and renders in MyOrdersPage',
+    (WidgetTester tester) async {
+      CartManager.instance.clear();
+      addTearDown(CartManager.instance.clear);
+
+      const productA = Product(
+        id: 'prod-a1',
+        ownerUid: 'store-a',
+        name: 'Tênis Runner Pro',
+        store: 'Loja A',
+        category: 'Calçados',
+        neighborhood: 'Centro',
+        distanceInKm: 1.0,
+        oldPrice: 'R\$ 299,90',
+        price: 'R\$ 200,00',
+        discount: 33,
+        city: 'Feira de Santana',
+      );
+      const productB = Product(
+        id: 'prod-b1',
+        ownerUid: 'store-b',
+        name: 'Camiseta Básica',
+        store: 'Loja B',
+        category: 'Moda',
+        neighborhood: 'Kalilândia',
+        distanceInKm: 2.0,
+        oldPrice: 'R\$ 89,90',
+        price: 'R\$ 60,00',
+        discount: 33,
+        city: 'Feira de Santana',
+      );
+
+      CartManager.instance.addProduct(productA);
+      CartManager.instance.addProduct(productB);
+      expect(CartManager.instance.storeGroups.length, 2);
+
+      final fakeOrders = _FakeOrdersRepository();
+      final groupA = CartManager.instance.storeGroups.firstWhere(
+        (g) => g.ownerUid == 'store-a',
+      );
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: CheckoutPage(
+            storeGroup: groupA,
+            storeProfile: const StoreAccountProfile(
+              name: 'Loja A',
+              address: 'Av. Getúlio Vargas, 120',
+              neighborhood: 'Centro',
+              city: 'Feira de Santana',
+              allowPickup: true,
+              pickupInstructions: 'Retirar no balcão principal.',
+              allowDelivery: true,
+              deliveryFee: 15.0,
+              deliveryConditions: 'Entrega no mesmo dia.',
+            ),
+            ordersRepository: fakeOrders,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Etapa 1: Retirada e Entrega respeitando configuração da loja
+      expect(find.text('Retirar na loja'), findsOneWidget);
+      expect(find.text('Receber por entrega'), findsOneWidget);
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+
+      // Etapa 2: Exclusivamente Pix e Boleto bancário
+      expect(find.text('Pix'), findsOneWidget);
+      expect(find.text('Boleto bancário'), findsOneWidget);
+      expect(find.textContaining('Cartão'), findsNothing);
+
+      await tester.enterText(find.byType(TextFormField).at(0), 'Maria Silva');
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'maria@exemplo.com',
+      );
+      await tester.enterText(find.byType(TextFormField).at(2), '12345678901');
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+
+      // Etapa 3: Revisão e confirmação
+      expect(find.text('Revisão do pedido'), findsOneWidget);
+      expect(find.text('1x Tênis Runner Pro'), findsOneWidget);
+      await tester.tap(find.text('Confirmar compra'));
+      await tester.pumpAndSettle();
+
+      // Enquanto aguarda pagamento, mantém Loja A e Loja B no carrinho (não some se sair sem pagar)
+      expect(find.byType(OrderPaymentPage), findsOneWidget);
+      expect(find.text('Aguardando pagamento'), findsOneWidget);
+      expect(find.text('Copiar código Pix'), findsOneWidget);
+      expect(CartManager.instance.storeGroups.length, 2);
+
+      // Após confirmação do pagamento, tela atualiza e remove apenas os itens pagos da Loja A
+      fakeOrders.confirmLatestOrderFromWebhook();
+      await tester.pumpAndSettle();
+      expect(find.text('Pagamento confirmado'), findsOneWidget);
+      expect(CartManager.instance.storeGroups.length, 1);
+      expect(CartManager.instance.storeGroups.first.storeName, 'Loja B');
+
+      // Abre Meus Pedidos e valida exibição de status independentes
+      await tester.tap(find.text('Ver Meus Pedidos'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MyOrdersPage), findsOneWidget);
+      expect(find.text('Loja A'), findsOneWidget);
+      expect(find.text('Pagamento confirmado'), findsOneWidget);
+      expect(find.text('Pedido recebido'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'BlackAwarenessCampaignLayout renders Zumbi dos Palmares and Andre Reboucas with historical bios, store badges and desktop responsiveness',
+    (WidgetTester tester) async {
+      for (final viewport in const [Size(390, 844), Size(1280, 800)]) {
+        tester.view.physicalSize = viewport;
+        tester.view.devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: BlackAwarenessCampaignLayout(
+              key: ValueKey(viewport),
+              campaign: PrebuiltSeasonalCampaigns.conscienciaNegra,
+              products: const [],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Camiseta Zumbi dos Palmares'), findsOneWidget);
+        expect(find.text('Camiseta André Rebouças'), findsOneWidget);
+        expect(find.text('Raízes Afro Moda'), findsWidgets);
+        expect(
+          find.textContaining('Quem foi Zumbi dos Palmares'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Quem foi André Rebouças'),
+          findsOneWidget,
+        );
+
+        // Garante que o filtro Alimentação não faz falso positivo em "símbolo" ("bolo").
+        await tester.tap(find.text('Alimentação'));
+        await tester.pumpAndSettle();
+        expect(find.text('Camiseta Zumbi dos Palmares'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
+}
+
+class _FakeOrdersRepository implements OrdersDataSource {
+  final List<MarketplaceOrder> _orders = [];
+  final _controller = StreamController<List<MarketplaceOrder>>.broadcast();
+
+  void _emit() => _controller.add(List<MarketplaceOrder>.unmodifiable(_orders));
+
+  @override
+  Future<MarketplaceOrder> createCheckoutOrder(
+    CheckoutOrderRequest request,
+  ) async {
+    final order = MarketplaceOrder(
+      id: 'ord-001',
+      orderNumber: '#ORD001',
+      customerUid: 'cust-1',
+      customerName: request.payerName,
+      customerEmail: request.payerEmail,
+      storeOwnerUid: request.storeOwnerUid,
+      storeName: request.storeName,
+      items: const [
+        OrderItem(
+          productId: 'prod-a1',
+          name: 'Tênis Runner Pro',
+          unitPriceCents: 20000,
+          quantity: 1,
+        ),
+      ],
+      subtotalCents: 20000,
+      deliveryFeeCents: 0,
+      totalCents: 20000,
+      fulfillmentType: request.fulfillmentType,
+      paymentMethod: request.paymentMethod,
+      paymentStatus: PaymentStatus.awaitingPayment,
+      operationalStatus: OrderOperationalStatus.received,
+      charge: const OrderPaymentCharge(
+        provider: 'mercadopago',
+        chargeId: 'mp-123456',
+        amountCents: 20000,
+        qrCodePayload: '00020126580014BR.GOV.BCB.PIX0136etem-pix-payload',
+      ),
+      createdAt: DateTime(2026, 12, 2, 11, 0),
+    );
+    _orders
+      ..clear()
+      ..add(order);
+    _emit();
+    return order;
+  }
+
+  void confirmLatestOrderFromWebhook() {
+    if (_orders.isEmpty) return;
+    final current = _orders.first;
+    _orders[0] = MarketplaceOrder(
+      id: current.id,
+      orderNumber: current.orderNumber,
+      customerUid: current.customerUid,
+      customerName: current.customerName,
+      customerEmail: current.customerEmail,
+      storeOwnerUid: current.storeOwnerUid,
+      storeName: current.storeName,
+      items: current.items,
+      subtotalCents: current.subtotalCents,
+      deliveryFeeCents: current.deliveryFeeCents,
+      totalCents: current.totalCents,
+      fulfillmentType: current.fulfillmentType,
+      paymentMethod: current.paymentMethod,
+      paymentStatus: PaymentStatus.confirmed,
+      operationalStatus: current.operationalStatus,
+      charge: current.charge,
+      createdAt: current.createdAt,
+    );
+    _emit();
+  }
+
+  @override
+  Stream<List<MarketplaceOrder>> watchCustomerOrders(
+    String customerUid,
+  ) async* {
+    yield List<MarketplaceOrder>.unmodifiable(_orders);
+    yield* _controller.stream;
+  }
+
+  @override
+  Stream<MarketplaceOrder?> watchOrder(String orderId) async* {
+    yield _orders.where((o) => o.id == orderId).firstOrNull;
+    await for (final list in _controller.stream) {
+      yield list.where((o) => o.id == orderId).firstOrNull;
+    }
+  }
+
+  @override
+  Stream<List<MarketplaceOrder>> watchStoreOrders(String storeOwnerUid) =>
+      Stream.value(const <MarketplaceOrder>[]);
+
+  @override
+  Future<void> updateOperationalStatus({
+    required String orderId,
+    required OrderOperationalStatus nextStatus,
+    String note = '',
+  }) async {}
+
+  @override
+  Future<MarketplaceOrder?> syncOrderPaymentStatus(String orderId) async =>
+      _orders.where((o) => o.id == orderId).firstOrNull;
 }
 
 class _FakeAdminProvisioningGateway implements AdminStoreProvisioningGateway {
@@ -5163,6 +5562,7 @@ class _FakeAuthGateway implements AuthGateway {
   final _controller = StreamController<AuthenticatedUser?>.broadcast();
   AuthenticatedUser? _user;
   AccountType? registeredAccountType;
+  String? _registeredName;
 
   @override
   Stream<AuthenticatedUser?> get authStateChanges async* {
@@ -5178,7 +5578,7 @@ class _FakeAuthGateway implements AuthGateway {
     _user = AuthenticatedUser(
       uid: 'test-user',
       email: email,
-      displayName: 'Pessoa Teste',
+      displayName: _registeredName ?? 'Pessoa Teste',
     );
     _controller.add(_user);
     return _user!;
@@ -5192,13 +5592,13 @@ class _FakeAuthGateway implements AuthGateway {
     required AccountType accountType,
   }) async {
     registeredAccountType = accountType;
-    _user = AuthenticatedUser(
+    _registeredName = name.trim();
+    // Cadastro cria a conta e direciona para o login sem autenticar automaticamente.
+    return AuthenticatedUser(
       uid: 'test-user',
       email: email,
-      displayName: name,
+      displayName: _registeredName!,
     );
-    _controller.add(_user);
-    return _user!;
   }
 
   @override

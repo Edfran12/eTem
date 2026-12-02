@@ -173,6 +173,11 @@ class _SupplierWizardSheetState extends State<SupplierWizardSheet> {
     'Eletrônicos & Acessórios',
     'Casa & Utilidades',
     'Beleza & Cosméticos',
+    'Catolicismo & Religiosos',
+    'Cultura & Moda Afro',
+    'Artesanato & Cultura',
+    'Livraria & Papelaria',
+    'Pet Shop',
     'Embalagens & Insumos',
   ];
 

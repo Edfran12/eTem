@@ -38,6 +38,7 @@ class AdminUsersStoresPage extends StatefulWidget {
 
 class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
   String _search = '';
+  bool _isProvisioningCampaignStores = false;
   late Stream<List<ManagedAccount>> _accountsStream;
   late Stream<Map<String, StoreAccountProfile>> _storesStream;
   late Stream<List<Product>> _productsStream;
@@ -168,6 +169,123 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
     );
   }
 
+  Future<void> _provisionCuratedCampaignStores(
+    List<AdminCampaignStoreSeedTemplate> pending,
+  ) async {
+    final gateway = _provisioning;
+    if (gateway == null) {
+      _showSnack('Serviço de criação indisponível sem Firebase.', isError: true);
+      return;
+    }
+    if (pending.isEmpty || _isProvisioningCampaignStores) return;
+
+    setState(() => _isProvisioningCampaignStores = true);
+    final created = <({String storeName, String email})>[];
+    final errors = <String>[];
+
+    try {
+      for (final template in pending) {
+        try {
+          final initialProducts = template.products
+              .asMap()
+              .entries
+              .map(
+                (entry) => entry.value.toProduct(
+                  ownerUid: '',
+                  store: template.profile,
+                  sortOrder: entry.key,
+                ),
+              )
+              .toList();
+          final account = await gateway.createStoreAccount(
+            accountName: template.profile.name,
+            email: template.email,
+            password: AdminStoreProvisioningGateway.defaultPassword,
+            profile: template.profile,
+            initialProducts: initialProducts,
+          );
+          created.add((storeName: template.profile.name, email: account.email));
+        } catch (e) {
+          errors.add('${template.profile.name}: $e');
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProvisioningCampaignStores = false);
+      }
+    }
+
+    if (!mounted) return;
+    if (created.isNotEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('${created.length} conta(s) de loja criada(s)'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'As lojas abaixo agora possuem conta e login reais no Firebase Auth e produtos publicados:',
+                  style: TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                ...created.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.storeName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        SelectableText(
+                          'Login: ${item.email}',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(),
+                const SelectableText(
+                  'Senha padrão: ${AdminStoreProvisioningGateway.defaultPassword}',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                if (errors.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Avisos (${errors.length}):\n${errors.join('\n')}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.orange.shade800,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Entendi'),
+            ),
+          ],
+        ),
+      );
+    } else if (errors.isNotEmpty) {
+      _showSnack(
+        'Não foi possível criar as contas: ${errors.first}',
+        isError: true,
+      );
+    }
+  }
+
   Future<void> _openStoreAccessDialog({
     required String ownerUid,
     required StoreAccountProfile store,
@@ -262,61 +380,76 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
                   style: TextStyle(fontSize: 12.5, color: tokens.muted),
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: AdminCatalogTemplates.segments.map((item) {
-                    final selected = item.id == selectedSegmentId;
-                    return ChoiceChip(
-                      label: Text(item.label),
-                      selected: selected,
-                      onSelected: busy
-                          ? null
-                          : (_) => setSheetState(() {
-                              selectedSegmentId = item.id;
-                              selectedIndices = {
-                                for (var i = 0; i < item.products.length; i++) i,
-                              };
-                            }),
-                    );
-                  }).toList(),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 150),
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: AdminCatalogTemplates.segments.map((item) {
+                        final selected = item.id == selectedSegmentId;
+                        return ChoiceChip(
+                          label: Text(item.label),
+                          selected: selected,
+                          onSelected: busy
+                              ? null
+                              : (_) => setSheetState(() {
+                                  selectedSegmentId = item.id;
+                                  selectedIndices = {
+                                    for (
+                                      var i = 0;
+                                      i < item.products.length;
+                                      i++
+                                    )
+                                      i,
+                                  };
+                                }),
+                        );
+                      }).toList(),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 260),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: segment.products.length,
-                    itemBuilder: (_, index) {
-                      final prod = segment.products[index];
-                      final checked = safeIndices.contains(index);
-                      return CheckboxListTile(
-                        dense: true,
-                        value: checked,
-                        activeColor: AppColors.primaryGreen,
-                        onChanged: busy
-                            ? null
-                            : (v) => setSheetState(() {
-                                if (v == true) {
-                                  selectedIndices.add(index);
-                                } else {
-                                  selectedIndices.remove(index);
-                                }
-                              }),
-                        title: Text(
-                          prod.name,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.title,
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: segment.products.length,
+                      itemBuilder: (_, index) {
+                        final prod = segment.products[index];
+                        final checked = safeIndices.contains(index);
+                        return CheckboxListTile(
+                          dense: true,
+                          value: checked,
+                          activeColor: AppColors.primaryGreen,
+                          onChanged: busy
+                              ? null
+                              : (v) => setSheetState(() {
+                                  if (v == true) {
+                                    selectedIndices.add(index);
+                                  } else {
+                                    selectedIndices.remove(index);
+                                  }
+                                }),
+                          title: Text(
+                            prod.name,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.title,
+                            ),
                           ),
-                        ),
-                        subtitle: Text(
-                          '${prod.category} · ${prod.price} (antes ${prod.oldPrice})',
-                          style: TextStyle(fontSize: 11.5, color: tokens.muted),
-                        ),
-                      );
-                    },
+                          subtitle: Text(
+                            '${prod.category} · ${prod.price} (antes ${prod.oldPrice})',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: tokens.muted,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -672,32 +805,129 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
                         ),
                       );
 
-                if (entries.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Nenhuma loja encontrada.',
-                          style: TextStyle(color: tokens.muted),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: _openCreateStoreWizard,
-                          icon: const Icon(Icons.add_business_rounded),
-                          label: const Text('Criar primeira loja'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
+    final existingEmails = accountsByUid.values
+        .map((a) => a.email.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    final existingStoreNames = (snapshot.data ?? const <String, StoreAccountProfile>{})
+        .values
+        .map((s) => s.name.trim().toLowerCase())
+        .where((n) => n.isNotEmpty)
+        .toSet();
+    final pendingCampaignStores = AdminCampaignStoreTemplates
+        .conscienciaNegraStores
+        .where(
+          (tpl) =>
+              !existingEmails.contains(tpl.email.toLowerCase()) &&
+              !existingStoreNames.contains(tpl.profile.name.toLowerCase()),
+        )
+        .toList();
 
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
-                  itemCount: entries.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
+    Widget? campaignStoresBanner;
+    if (pendingCampaignStores.isNotEmpty && _provisioning != null) {
+      campaignStoresBanner = Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: tokens.softGreenBg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: tokens.brandGreen.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.storefront_rounded,
+                  color: tokens.brandGreen,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Lojas da Consciência Negra sem conta (${pendingCampaignStores.length})',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: tokens.title,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Crie contas e logins reais para ${pendingCampaignStores.map((e) => e.profile.name).join(', ')} (senha padrão: ${AdminStoreProvisioningGateway.defaultPassword}).',
+              style: TextStyle(fontSize: 12, color: tokens.muted, height: 1.3),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _isProvisioningCampaignStores
+                  ? null
+                  : () => _provisionCuratedCampaignStores(pendingCampaignStores),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+              ),
+              icon: _isProvisioningCampaignStores
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.vpn_key_rounded, size: 17),
+              label: Text(
+                _isProvisioningCampaignStores
+                    ? 'Criando contas e logins...'
+                    : 'Criar contas e logins (${pendingCampaignStores.length})',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (entries.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+        children: [
+          ?campaignStoresBanner,
+          const SizedBox(height: 40),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Nenhuma loja encontrada.',
+                  style: TextStyle(color: tokens.muted),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _openCreateStoreWizard,
+                  icon: const Icon(Icons.add_business_rounded),
+                  label: const Text('Criar primeira loja'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+      itemCount: entries.length + (campaignStoresBanner != null ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        if (campaignStoresBanner != null && index == 0) {
+          return campaignStoresBanner;
+        }
+        final entry = entries[campaignStoresBanner != null ? index - 1 : index];
                     final ownerUid = entry.key;
                     final store = entry.value;
                     final account = accountsByUid[ownerUid];
@@ -796,6 +1026,18 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700,
                                           color: tokens.brandGreen,
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'Sem login vinculado — toque em "Acesso (E-mail/Senha)"',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.amber.shade700,
                                         ),
                                       ),
                                     ],

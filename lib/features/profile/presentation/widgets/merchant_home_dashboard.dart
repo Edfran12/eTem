@@ -244,7 +244,7 @@ class MerchantHomeDashboard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Adicione produtos da sua loja nas temporadas abertas',
+                      'Adicione produtos da sua loja nas coleções abertas',
                       style: TextStyle(fontSize: 11.5, color: mutedColor),
                     ),
                   ],

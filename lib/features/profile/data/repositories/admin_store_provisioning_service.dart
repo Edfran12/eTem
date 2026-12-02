@@ -474,10 +474,510 @@ abstract final class AdminCatalogTemplates {
         ),
       ],
     ),
+    AdminCatalogSegment(
+      id: 'catolicismo',
+      label: 'Catolicismo & Religiosos',
+      defaultCategoryOrder: [
+        'Artigos Católicos',
+        'Devoção & Fé',
+        'Livros Religiosos',
+      ],
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Terço de Nossa Senhora Aparecida em Contas Azuis',
+          category: 'Artigos Católicos',
+          description:
+              'Terço artesanal com contas azul-marinho, entremeio detalhado de Nossa Senhora Aparecida e crucifixo metálico dourado.',
+          oldPrice: 'R\$ 49,90',
+          price: 'R\$ 34,90',
+          discount: 30,
+          imageUrl:
+              'https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Imagem de Nossa Senhora Aparecida 20cm Resina',
+          category: 'Devoção & Fé',
+          description:
+              'Escultura em resina de alta definição com manto azul royal, detalhes dourados e coroa trabalhada.',
+          oldPrice: 'R\$ 119,90',
+          price: 'R\$ 89,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1548625149-fc4a29cf7092?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Bíblia Sagrada Edição Pastoral Capa Luxo',
+          category: 'Livros Religiosos',
+          description:
+              'Letra confortável, fitilho marcador e notas explicativas para estudo diário e celebrações.',
+          oldPrice: 'R\$ 89,90',
+          price: 'R\$ 64,90',
+          discount: 28,
+          imageUrl:
+              'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Medalha de São Bento Banhada a Ouro com Corrente',
+          category: 'Artigos Católicos',
+          description:
+              'Medalha tradicional frente e verso em alto-relevo com corrente de 50cm e caixa de presente.',
+          oldPrice: 'R\$ 79,90',
+          price: 'R\$ 59,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Kit Velas Votivas 7 Dias + Incenso Litúrgico',
+          category: 'Devoção & Fé',
+          description:
+              'Parafina pura de queima limpa acompanhada de incenso aromático suave para momentos de oração.',
+          oldPrice: 'R\$ 54,90',
+          price: 'R\$ 39,90',
+          discount: 27,
+          imageUrl:
+              'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCatalogSegment(
+      id: 'afro',
+      label: 'Cultura Afro & Consciência Negra',
+      defaultCategoryOrder: [
+        'Moda Afro',
+        'Beleza Afro',
+        'Artesanato & Cultura',
+      ],
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Camiseta Homenagem Zumbi dos Palmares',
+          category: 'Moda Afro',
+          description:
+              'Algodão 100% fio 30.1 com estampa artística em homenagem a Zumbi dos Palmares, líder símbolo da resistência negra no Brasil.',
+          oldPrice: 'R\$ 99,90',
+          price: 'R\$ 79,90',
+          discount: 20,
+          imageUrl: 'assets/campaigns/camiseta_zumbi.jpg',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Camiseta André Rebouças — Engenharia & Abolição',
+          category: 'Moda Afro',
+          description:
+              'Estampa autoral celebrando André Rebouças, primeiro engenheiro negro do Brasil e grande articulador abolicionista.',
+          oldPrice: 'R\$ 99,90',
+          price: 'R\$ 79,90',
+          discount: 20,
+          imageUrl:
+              'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Turbante Estampado Ancara 100% Algodão',
+          category: 'Moda Afro',
+          description:
+              'Tecido vibrante de toque macio, ideal para amarrações versáteis com estilo e identidade.',
+          oldPrice: 'R\$ 64,90',
+          price: 'R\$ 48,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Kit Beleza Afro Manteiga de Karité & Óleo de Rícino',
+          category: 'Beleza Afro',
+          description:
+              'Nutrição profunda para cabelos crespos, cacheados e trançados com ativos naturais.',
+          oldPrice: 'R\$ 89,90',
+          price: 'R\$ 67,90',
+          discount: 24,
+          imageUrl:
+              'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Colar Artesanal de Contas e Búzios Naturais',
+          category: 'Artesanato & Cultura',
+          description:
+              'Peça autoral confeccionada à mão valorizando a estética e a ancestralidade afro-baiana.',
+          oldPrice: 'R\$ 74,90',
+          price: 'R\$ 54,90',
+          discount: 27,
+          imageUrl:
+              'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCatalogSegment(
+      id: 'artesanato',
+      label: 'Artesanato & Cultura Local',
+      defaultCategoryOrder: ['Artesanato', 'Decoração', 'Presentes'],
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Bolsa de Palha Artesanal Forrada',
+          category: 'Artesanato',
+          description:
+              'Trançada à mão por artesãos locais com alça reforçada e forro interno em algodão cru.',
+          oldPrice: 'R\$ 129,90',
+          price: 'R\$ 94,90',
+          discount: 27,
+          imageUrl:
+              'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Vaso de Cerâmica Pintado à Mão',
+          category: 'Decoração',
+          description:
+              'Peça exclusiva em barro queimado com pintura geométrica inspirada no sertão baiano.',
+          oldPrice: 'R\$ 89,90',
+          price: 'R\$ 64,90',
+          discount: 28,
+          imageUrl:
+              'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Kit Sabonetes Artesanais Naturais (3 unid.)',
+          category: 'Presentes',
+          description:
+              'Produzidos com óleos vegetais, argila e essências suaves para presente ou cuidado diário.',
+          oldPrice: 'R\$ 59,90',
+          price: 'R\$ 42,90',
+          discount: 28,
+          imageUrl:
+              'https://images.unsplash.com/photo-1600857062241-98e5dba7f214?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCatalogSegment(
+      id: 'livraria',
+      label: 'Livraria & Papelaria',
+      defaultCategoryOrder: ['Livros', 'Papelaria', 'Presentes'],
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Caderno Inteligente Capa Dura A5 80 Folhas',
+          category: 'Papelaria',
+          description:
+              'Folhas reposicionáveis de alta gramatura com divisórias e elástico de fechamento.',
+          oldPrice: 'R\$ 79,90',
+          price: 'R\$ 59,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Kit Canetas Gel Coloridas 12 Cores',
+          category: 'Papelaria',
+          description:
+              'Ponta fina 0.5mm com escrita macia e secagem rápida para estudos e anotações.',
+          oldPrice: 'R\$ 44,90',
+          price: 'R\$ 32,90',
+          discount: 27,
+          imageUrl:
+              'https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Box Literatura Brasileira Clássicos (3 Volumes)',
+          category: 'Livros',
+          description:
+              'Edição especial em capa brochura com acabamento premium para colecionadores e estudantes.',
+          oldPrice: 'R\$ 119,90',
+          price: 'R\$ 84,90',
+          discount: 29,
+          imageUrl:
+              'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCatalogSegment(
+      id: 'pet',
+      label: 'Pet Shop & Veterinária',
+      defaultCategoryOrder: ['Pet Shop', 'Rações', 'Acessórios Pet'],
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Ração Premium Cães Adultos 10,1kg',
+          category: 'Rações',
+          description:
+              'Fórmula balanceada com ômega 3 e 6 para pelagem brilhante e digestão saudável.',
+          oldPrice: 'R\$ 169,90',
+          price: 'R\$ 139,90',
+          discount: 18,
+          imageUrl:
+              'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Cama Pet Acolchoada Lavável Tam. M',
+          category: 'Acessórios Pet',
+          description:
+              'Enchimento antialérgico com zíper removível e base impermeável antiderrapante.',
+          oldPrice: 'R\$ 119,90',
+          price: 'R\$ 89,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Kit Coleira Peitoral + Guia Reforçada',
+          category: 'Pet Shop',
+          description:
+              'Ajuste anatômico respirável com trava de segurança para passeios tranquilos.',
+          oldPrice: 'R\$ 69,90',
+          price: 'R\$ 49,90',
+          discount: 29,
+          imageUrl:
+              'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCatalogSegment(
+      id: 'infantil',
+      label: 'Infantil & Brinquedos',
+      defaultCategoryOrder: ['Infantil', 'Brinquedos', 'Moda Kids'],
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Conjunto Infantil Algodão Conforto',
+          category: 'Moda Kids',
+          description:
+              'Malha leve e respirável ideal para o dia a dia das crianças com estampa alegre.',
+          oldPrice: 'R\$ 89,90',
+          price: 'R\$ 64,90',
+          discount: 28,
+          imageUrl:
+              'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Blocos de Montar Educativos 120 Peças',
+          category: 'Brinquedos',
+          description:
+              'Estimula criatividade, coordenação motora e raciocínio lógico com caixa organizadora.',
+          oldPrice: 'R\$ 99,90',
+          price: 'R\$ 74,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1587654780291-39c9404d746b?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Mochila Escolar Infantil com Rodinhas',
+          category: 'Infantil',
+          description:
+              'Compartimento amplo, bolsos laterais para garrafa e acabamento resistente.',
+          oldPrice: 'R\$ 179,90',
+          price: 'R\$ 134,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1588072432836-e10032774350?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCatalogSegment(
+      id: 'automotivo',
+      label: 'Automotivo & Serviços',
+      defaultCategoryOrder: ['Automotivo', 'Acessórios Auto', 'Serviços'],
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Kit Limpeza Automotiva Cera + Shampoo + Microfibra',
+          category: 'Automotivo',
+          description:
+              'Brilho intenso e proteção para a pintura com pano de microfibra que não risca.',
+          oldPrice: 'R\$ 94,90',
+          price: 'R\$ 69,90',
+          discount: 26,
+          imageUrl:
+              'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Suporte Veicular Magnético Universal 360°',
+          category: 'Acessórios Auto',
+          description:
+              'Fixação firme para smartphones com rotação livre e acabamento emborrachado.',
+          oldPrice: 'R\$ 59,90',
+          price: 'R\$ 39,90',
+          discount: 33,
+          imageUrl:
+              'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Jogo de Tapetes Automotivos Borracha PVC 4 Peças',
+          category: 'Automotivo',
+          description:
+              'Base antiderrapante, fácil de lavar e recorte adaptável à maioria dos veículos.',
+          oldPrice: 'R\$ 129,90',
+          price: 'R\$ 94,90',
+          discount: 27,
+          imageUrl:
+              'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
   ];
 
   static AdminCatalogSegment byId(String id) =>
       segments.firstWhere((s) => s.id == id, orElse: () => segments.first);
+}
+
+/// Modelo pronto de loja temática com conta de login (e-mail/senha) e catálogo.
+class AdminCampaignStoreSeedTemplate {
+  const AdminCampaignStoreSeedTemplate({
+    required this.email,
+    required this.profile,
+    required this.products,
+  });
+
+  final String email;
+  final StoreAccountProfile profile;
+  final List<AdminCatalogProductTemplate> products;
+}
+
+/// Contas reais pré-configuradas para as lojas da campanha Consciência Negra,
+/// permitindo que o administrador crie login/senha e catálogo em 1 clique.
+abstract final class AdminCampaignStoreTemplates {
+  static const List<AdminCampaignStoreSeedTemplate> conscienciaNegraStores = [
+    AdminCampaignStoreSeedTemplate(
+      email: 'raizesafromoda@etem.app',
+      profile: StoreAccountProfile(
+        name: 'Raízes Afro Moda',
+        description:
+            'Moda afro-brasileira autoral com camisetas históricas em homenagem a Zumbi dos Palmares, André Rebouças e lideranças negras.',
+        phone: '(75) 99811-2026',
+        address: 'Av. Senhor dos Passos, 412',
+        postalCode: '44002-024',
+        latitude: -12.2572,
+        longitude: -38.9648,
+        neighborhood: 'Centro',
+        city: 'Feira de Santana',
+        categoryOrder: ['Moda e Estilo', 'Moda Afro', 'Acessórios'],
+        bannerTitle: 'Raízes Afro Moda',
+        bannerDescription:
+            'Vestuário autoral celebrando a história e resistência negra em Feira de Santana.',
+      ),
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Camiseta Zumbi dos Palmares',
+          category: 'Moda e Estilo',
+          description:
+              'Camiseta 100% algodão com estampa autoral em homenagem a Zumbi dos Palmares (1655–1695), líder do Quilombo dos Palmares e maior símbolo da resistência negra no Brasil.',
+          oldPrice: 'R\$ 99,90',
+          price: 'R\$ 74,90',
+          discount: 25,
+          imageUrl: 'assets/campaigns/camiseta_zumbi.jpg',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Camiseta André Rebouças',
+          category: 'Moda e Estilo',
+          description:
+              'Camiseta edição especial em homenagem a André Rebouças (1838–1898), engenheiro pioneiro do Brasil e abolicionista que lutou pela liberdade e justiça social.',
+          oldPrice: 'R\$ 99,90',
+          price: 'R\$ 79,90',
+          discount: 20,
+          imageUrl:
+              'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCampaignStoreSeedTemplate(
+      email: 'quilombourbano@etem.app',
+      profile: StoreAccountProfile(
+        name: 'Ateliê Quilombo Urbano',
+        description:
+            'Ateliê feirense de moda cultural com peças inspiradas em Dandara dos Palmares, Carolina Maria de Jesus e na literatura negra.',
+        phone: '(75) 99822-2026',
+        address: 'Rua Barão do Rio Branco, 845',
+        postalCode: '44001-205',
+        latitude: -12.2535,
+        longitude: -38.9589,
+        neighborhood: 'Kalilândia',
+        city: 'Feira de Santana',
+        categoryOrder: ['Moda e Estilo', 'Moda Afro', 'Cultura'],
+        bannerTitle: 'Ateliê Quilombo Urbano',
+        bannerDescription:
+            'Estampas autorais e peças em malha premium com identidade e memória.',
+      ),
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Camiseta Dandara dos Palmares',
+          category: 'Moda e Estilo',
+          description:
+              'Peça em malha premium homenageando Dandara dos Palmares, guerreira e estrategista fundamental na defesa do Quilombo dos Palmares.',
+          oldPrice: 'R\$ 109,90',
+          price: 'R\$ 84,90',
+          discount: 23,
+          imageUrl:
+              'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Camiseta Carolina Maria de Jesus',
+          category: 'Moda e Estilo',
+          description:
+              'Homenagem à escritora Carolina Maria de Jesus (1914–1977), autora de "Quarto de Despejo" e referência da literatura brasileira.',
+          oldPrice: 'R\$ 104,90',
+          price: 'R\$ 79,90',
+          discount: 24,
+          imageUrl:
+              'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCampaignStoreSeedTemplate(
+      email: 'belezaancestral@etem.app',
+      profile: StoreAccountProfile(
+        name: 'Beleza Ancestral Studio',
+        description:
+            'Turbantes em tecido africano, acessórios e cuidados para cabelos crespos, cacheados e trançados.',
+        phone: '(75) 99833-2026',
+        address: 'Av. Getúlio Vargas, 2110',
+        postalCode: '44077-015',
+        latitude: -12.2512,
+        longitude: -38.9435,
+        neighborhood: 'Santa Mônica',
+        city: 'Feira de Santana',
+        categoryOrder: ['Beleza Afro', 'Acessórios', 'Moda Afro'],
+        bannerTitle: 'Beleza Ancestral Studio',
+        bannerDescription:
+            'Beleza afro, turbantes e autocuidado natural em Santa Mônica.',
+      ),
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Turbante Estampa Africana Tereza',
+          category: 'Beleza Afro',
+          description:
+              'Turbante em tecido wax de alta qualidade inspirado na liderança de Tereza de Benguela, rainha do Quilombo do Quariterê.',
+          oldPrice: 'R\$ 69,90',
+          price: 'R\$ 52,90',
+          discount: 24,
+          imageUrl:
+              'https://images.unsplash.com/photo-1589156229687-496a31ad1d1f?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+    AdminCampaignStoreSeedTemplate(
+      email: 'artesanatofeirense@etem.app',
+      profile: StoreAccountProfile(
+        name: 'Artesanato Feirense',
+        description:
+            'Biojoias, colares de contas e búzios e peças feitas à mão valorizando a ancestralidade baiana.',
+        phone: '(75) 99844-2026',
+        address: 'Praça da Matriz, 118',
+        postalCode: '44001-012',
+        latitude: -12.2564,
+        longitude: -38.9661,
+        neighborhood: 'Centro',
+        city: 'Feira de Santana',
+        categoryOrder: ['Artesanato', 'Acessórios', 'Presentes'],
+        bannerTitle: 'Artesanato Feirense',
+        bannerDescription:
+            'Artesanato baiano autoral produzido no coração de Feira de Santana.',
+      ),
+      products: [
+        AdminCatalogProductTemplate(
+          name: 'Colar Artesanal Ancestralidade',
+          category: 'Artesanato',
+          description:
+              'Colar artesanal feito à mão com contas naturais e búzios, celebrando o legado cultural baiano de Mestre Bimba (1899–1974).',
+          oldPrice: 'R\$ 79,90',
+          price: 'R\$ 59,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=600&q=80',
+        ),
+      ],
+    ),
+  ];
 }
 
 /// Modelo pronto de patrocinador institucional com login e senha padrão.

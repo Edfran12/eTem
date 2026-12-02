@@ -253,6 +253,10 @@ class CampaignVisualPalette {
       accentOnSurface = isDark
           ? const Color(0xFFF6D365)
           : const Color(0xFF1E2B7A);
+    } else if (isBlackAwareness) {
+      accentOnSurface = isDark
+          ? const Color(0xFF00E699)
+          : AppColors.primaryGreen;
     } else if (isNeutralDark) {
       accentOnSurface = isDark
           ? const Color(0xFFFBBF24)
@@ -276,18 +280,24 @@ class CampaignVisualPalette {
 
     final scaffoldBg = isSacred
         ? (isDark ? const Color(0xFF090F26) : const Color(0xFFF6F7FC))
+        : isBlackAwareness && isDark
+        ? const Color(0xFF021612)
         : isDark
         ? Color.lerp(const Color(0xFF051F20), tintBase, 0.09)!
         : Color.lerp(const Color(0xFFF7FAF9), tintBase, 0.045)!;
 
     final surfaceBg = isSacred
         ? (isDark ? const Color(0xFF111A3A) : Colors.white)
+        : isBlackAwareness && isDark
+        ? const Color(0xFF072A24)
         : isDark
         ? Color.lerp(const Color(0xFF0B2A2D), tintBase, 0.10)!
         : Colors.white;
 
     final subtleBg = isSacred
         ? (isDark ? const Color(0xFF19244D) : const Color(0xFFEEF1FA))
+        : isBlackAwareness && isDark
+        ? const Color(0xFF0A362E)
         : isDark
         ? Color.lerp(const Color(0xFF103539), tintBase, 0.16)!
         : Color.lerp(const Color(0xFFF1F5F4), tintBase, 0.10)!;
@@ -296,6 +306,8 @@ class CampaignVisualPalette {
         ? (isDark
               ? const Color(0xFF2D3A6E)
               : const Color(0xFFDDE3F4))
+        : isBlackAwareness && isDark
+        ? const Color(0xFF195848)
         : isDark
         ? Color.lerp(const Color(0xFF19494E), tintBase, 0.24)!
         : Color.lerp(const Color(0xFFE2E8F0), tintBase, 0.22)!;
@@ -336,17 +348,17 @@ class CampaignVisualPalette {
       calloutSubtitleColor = goldAccent;
     } else if (isBlackAwareness) {
       calloutGradient = isDark
-          ? const [Color(0xFF1D2212), Color(0xFF2B2410)]
-          : const [Color(0xFFFFF0CD), Color(0xFFFFE3A1)];
+          ? const [Color(0xFF072B23), Color(0xFF0B3E32)]
+          : const [Color(0xFFE6FAF3), Color(0xFFD4F5E8)];
       calloutBorder = isDark
-          ? const Color(0xFFF59E0B).withValues(alpha: 0.42)
-          : const Color(0xFFF59E0B).withValues(alpha: 0.25);
+          ? const Color(0xFF00E699).withValues(alpha: 0.34)
+          : const Color(0xFF15B976).withValues(alpha: 0.30);
       calloutTitleColor = isDark
-          ? const Color(0xFFFDE68A)
+          ? const Color(0xFFEFFBF6)
           : const Color(0xFF073B2B);
       calloutSubtitleColor = isDark
-          ? const Color(0xFFFCD34D)
-          : const Color(0xFF80431C);
+          ? const Color(0xFF00E699)
+          : const Color(0xFF0F766E);
     } else {
       calloutGradient = isDark
           ? [
