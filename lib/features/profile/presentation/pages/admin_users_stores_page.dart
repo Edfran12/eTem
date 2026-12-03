@@ -200,7 +200,7 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
           final account = await gateway.createStoreAccount(
             accountName: template.profile.name,
             email: template.email,
-            password: AdminStoreProvisioningGateway.defaultPassword,
+            password: AdminCampaignStoreTemplates.campaignDefaultPassword,
             profile: template.profile,
             initialProducts: initialProducts,
           );
@@ -254,7 +254,7 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
                 ),
                 const Divider(),
                 const SelectableText(
-                  'Senha padrão: ${AdminStoreProvisioningGateway.defaultPassword}',
+                  'Senha padrão: ${AdminCampaignStoreTemplates.campaignDefaultPassword}',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                 ),
                 if (errors.isNotEmpty) ...[
@@ -858,7 +858,7 @@ class _AdminUsersStoresPageState extends State<AdminUsersStoresPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Crie contas e logins reais para ${pendingCampaignStores.map((e) => e.profile.name).join(', ')} (senha padrão: ${AdminStoreProvisioningGateway.defaultPassword}).',
+              'Crie contas e logins reais para ${pendingCampaignStores.map((e) => e.profile.name).join(', ')} (senha padrão: ${AdminCampaignStoreTemplates.campaignDefaultPassword}).',
               style: TextStyle(fontSize: 12, color: tokens.muted, height: 1.3),
             ),
             const SizedBox(height: 10),

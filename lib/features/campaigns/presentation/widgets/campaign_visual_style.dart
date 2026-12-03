@@ -67,6 +67,7 @@ class CampaignVisualPalette {
   const CampaignVisualPalette({
     required this.isDark,
     required this.isSacredTheme,
+    this.isWinterTheme = false,
     required this.brandGreen,
     required this.goldAccent,
     required this.scaffoldBg,
@@ -78,6 +79,7 @@ class CampaignVisualPalette {
     required this.accentOnSurface,
     required this.bannerGradient,
     required this.headlineAccent,
+    this.bannerTextColor = Colors.white,
     required this.badgeBg,
     required this.badgeText,
     required this.calloutGradient,
@@ -89,6 +91,7 @@ class CampaignVisualPalette {
 
   final bool isDark;
   final bool isSacredTheme;
+  final bool isWinterTheme;
   final Color brandGreen;
   final Color goldAccent;
   final Color scaffoldBg;
@@ -100,6 +103,7 @@ class CampaignVisualPalette {
   final Color accentOnSurface;
   final List<Color> bannerGradient;
   final Color headlineAccent;
+  final Color bannerTextColor;
   final Color badgeBg;
   final Color badgeText;
   final List<Color> calloutGradient;
@@ -139,26 +143,40 @@ class CampaignVisualPalette {
     final isDiaDasMaes =
         idAndTitle.contains('mães') || idAndTitle.contains('maes');
 
-    final rawAccent = campaign.accentColor;
+    final rawAccent = campaign.customBannerColor ?? campaign.accentColor;
+    final hasCustomBanner = campaign.customBannerColor != null;
+    final customTextColor = campaign.customTextColor;
     final accentHsl = HSLColor.fromColor(rawAccent);
-    final isNeutralDark = accentHsl.saturation < 0.14 && accentHsl.lightness < 0.25;
+    final isNeutralDark =
+        accentHsl.saturation < 0.14 && accentHsl.lightness < 0.25;
 
     final brandGreen = isDark
         ? const Color(0xFF00E699)
         : AppColors.primaryGreen;
 
     final Color goldAccent;
-    if (isSacred) {
+    if (isSacred && !hasCustomBanner) {
       goldAccent = isDark ? const Color(0xFFF6D365) : const Color(0xFFC8921E);
-    } else if (isNatal || isSaoJoao) {
+    } else if ((isNatal || isSaoJoao) && !hasCustomBanner) {
       goldAccent = isDark ? const Color(0xFFFDE047) : const Color(0xFFD97706);
     } else {
       goldAccent = isDark ? const Color(0xFFF5D06B) : const Color(0xFFD49A2A);
     }
 
+    final Color bannerTextColor = customTextColor ?? Colors.white;
+
     // Cor de relevância no banner/título de destaque (brilha sobre degradê escuro)
     final Color headlineAccent;
-    if (isSacred) {
+    if (customTextColor != null) {
+      headlineAccent = customTextColor;
+    } else if (hasCustomBanner) {
+      headlineAccent = isNeutralDark
+          ? const Color(0xFFFBBF24)
+          : accentHsl
+                .withSaturation((accentHsl.saturation + 0.15).clamp(0.55, 1.0))
+                .withLightness(0.70)
+                .toColor();
+    } else if (isSacred) {
       headlineAccent = const Color(0xFFF6D365);
     } else if (isBlackAwareness) {
       headlineAccent = const Color(0xFF00F090);
@@ -183,7 +201,29 @@ class CampaignVisualPalette {
 
     // Gradiente hero próprio por campanha (profundo e contrastado)
     final List<Color> bannerGradient;
-    if (isSacred) {
+    if (hasCustomBanner) {
+      if (isNeutralDark) {
+        bannerGradient = const [
+          Color(0xFF090D16),
+          Color(0xFF182030),
+          Color(0xFF2D3748),
+        ];
+      } else {
+        final start = accentHsl
+            .withLightness(isDark ? 0.16 : 0.20)
+            .withSaturation(accentHsl.saturation.clamp(0.45, 0.95))
+            .toColor();
+        final mid = accentHsl
+            .withLightness(isDark ? 0.26 : 0.32)
+            .withSaturation(accentHsl.saturation.clamp(0.50, 0.95))
+            .toColor();
+        final end = accentHsl
+            .withLightness(isDark ? 0.38 : 0.44)
+            .withSaturation(accentHsl.saturation.clamp(0.55, 0.95))
+            .toColor();
+        bannerGradient = [start, mid, end];
+      }
+    } else if (isSacred) {
       bannerGradient = const [
         Color(0xFF0B1540),
         Color(0xFF1E2B7A),
@@ -197,9 +237,9 @@ class CampaignVisualPalette {
       ];
     } else if (isInverno) {
       bannerGradient = const [
-        Color(0xFF062536),
-        Color(0xFF0A435C),
-        Color(0xFF126382),
+        Color(0xFF051A2E),
+        Color(0xFF0A3A5E),
+        Color(0xFF1A6FA3),
       ];
     } else if (isVerao) {
       bannerGradient = const [
@@ -249,10 +289,29 @@ class CampaignVisualPalette {
 
     // Cor legível sobre cards e cabeçalhos no tema ativo
     final Color accentOnSurface;
-    if (isSacred) {
+    if (hasCustomBanner) {
+      if (isNeutralDark) {
+        accentOnSurface = isDark
+            ? const Color(0xFFFBBF24)
+            : const Color(0xFF0F172A);
+      } else if (isDark) {
+        accentOnSurface = accentHsl
+            .withSaturation((accentHsl.saturation + 0.08).clamp(0.55, 1.0))
+            .withLightness(accentHsl.lightness.clamp(0.58, 0.72))
+            .toColor();
+      } else {
+        accentOnSurface = accentHsl.lightness > 0.56
+            ? accentHsl.withLightness(0.38).toColor()
+            : rawAccent;
+      }
+    } else if (isSacred) {
       accentOnSurface = isDark
           ? const Color(0xFFF6D365)
           : const Color(0xFF1E2B7A);
+    } else if (isInverno) {
+      accentOnSurface = isDark
+          ? const Color(0xFF7DD3FC)
+          : const Color(0xFF0369A1);
     } else if (isBlackAwareness) {
       accentOnSurface = isDark
           ? const Color(0xFF00E699)
@@ -272,40 +331,72 @@ class CampaignVisualPalette {
           : rawAccent;
     }
 
-    final Color tintBase = isSacred
+    final Color tintBase = hasCustomBanner
+        ? (isNeutralDark
+              ? (isDark ? const Color(0xFF334155) : const Color(0xFF0F172A))
+              : rawAccent)
+        : isSacred
         ? const Color(0xFF283593)
+        : isInverno
+        ? const Color(0xFF0284C7)
         : isNeutralDark
         ? (isDark ? const Color(0xFF10B981) : const Color(0xFF0F172A))
         : rawAccent;
 
-    final scaffoldBg = isSacred
+    final scaffoldBg = hasCustomBanner
+        ? (isDark
+              ? Color.lerp(const Color(0xFF070C12), tintBase, 0.16)!
+              : Color.lerp(const Color(0xFFF8FAFC), tintBase, 0.06)!)
+        : isSacred
         ? (isDark ? const Color(0xFF090F26) : const Color(0xFFF6F7FC))
+        : isInverno
+        ? (isDark ? const Color(0xFF051624) : const Color(0xFFF0F7FC))
         : isBlackAwareness && isDark
         ? const Color(0xFF021612)
         : isDark
         ? Color.lerp(const Color(0xFF051F20), tintBase, 0.09)!
         : Color.lerp(const Color(0xFFF7FAF9), tintBase, 0.045)!;
 
-    final surfaceBg = isSacred
+    final surfaceBg = hasCustomBanner
+        ? (isDark
+              ? Color.lerp(const Color(0xFF0E1620), tintBase, 0.18)!
+              : Colors.white)
+        : isSacred
         ? (isDark ? const Color(0xFF111A3A) : Colors.white)
+        : isInverno
+        ? (isDark ? const Color(0xFF092338) : Colors.white)
         : isBlackAwareness && isDark
         ? const Color(0xFF072A24)
         : isDark
         ? Color.lerp(const Color(0xFF0B2A2D), tintBase, 0.10)!
         : Colors.white;
 
-    final subtleBg = isSacred
+    final subtleBg = hasCustomBanner
+        ? (isDark
+              ? Color.lerp(const Color(0xFF131E2B), tintBase, 0.24)!
+              : Color.lerp(const Color(0xFFF1F5F9), tintBase, 0.12)!)
+        : isSacred
         ? (isDark ? const Color(0xFF19244D) : const Color(0xFFEEF1FA))
+        : isInverno
+        ? (isDark ? const Color(0xFF0E314D) : const Color(0xFFE2F1FA))
         : isBlackAwareness && isDark
         ? const Color(0xFF0A362E)
         : isDark
         ? Color.lerp(const Color(0xFF103539), tintBase, 0.16)!
         : Color.lerp(const Color(0xFFF1F5F4), tintBase, 0.10)!;
 
-    final borderColor = isSacred
+    final borderColor = hasCustomBanner
+        ? (isDark
+              ? Color.lerp(const Color(0xFF1F2D3D), tintBase, 0.34)!
+              : Color.lerp(const Color(0xFFE2E8F0), tintBase, 0.28)!)
+        : isSacred
         ? (isDark
               ? const Color(0xFF2D3A6E)
               : const Color(0xFFDDE3F4))
+        : isInverno
+        ? (isDark
+              ? const Color(0xFF265C82)
+              : const Color(0xFFB8D8EE))
         : isBlackAwareness && isDark
         ? const Color(0xFF195848)
         : isDark
@@ -313,19 +404,43 @@ class CampaignVisualPalette {
         : Color.lerp(const Color(0xFFE2E8F0), tintBase, 0.22)!;
 
     final titleColor = isDark
-        ? const Color(0xFFF4F7FB)
-        : (isSacred ? const Color(0xFF131D47) : AppColors.darkTeal);
+        ? (isInverno && !hasCustomBanner
+              ? const Color(0xFFF0F8FF)
+              : const Color(0xFFF4F7FB))
+        : isSacred && !hasCustomBanner
+        ? const Color(0xFF131D47)
+        : isInverno && !hasCustomBanner
+        ? const Color(0xFF0A2540)
+        : AppColors.darkTeal;
     final mutedColor = isDark
-        ? (isSacred ? const Color(0xFFA5B1D4) : const Color(0xFF9BB8B8))
-        : (isSacred ? const Color(0xFF5A658A) : const Color(0xFF64748B));
+        ? isSacred && !hasCustomBanner
+              ? const Color(0xFFA5B1D4)
+              : isInverno && !hasCustomBanner
+              ? const Color(0xFF9AC2DE)
+              : const Color(0xFF9BB8B8)
+        : isSacred && !hasCustomBanner
+        ? const Color(0xFF5A658A)
+        : isInverno && !hasCustomBanner
+        ? const Color(0xFF4D6E8A)
+        : const Color(0xFF64748B);
 
-    final badgeBg = isSacred
+    final badgeBg = hasCustomBanner
+        ? (isNeutralDark ? const Color(0xFF1E293B) : rawAccent)
+        : isSacred
         ? const Color(0xFF1D2B6E)
+        : isInverno
+        ? const Color(0xFF0E3F66)
         : isBlackAwareness
         ? const Color(0xFF086948)
         : (isNeutralDark ? const Color(0xFFD97706) : rawAccent);
-    final badgeText = isSacred
+    final badgeText = hasCustomBanner
+        ? (badgeBg.computeLuminance() > 0.55
+              ? const Color(0xFF072527)
+              : Colors.white)
+        : isSacred
         ? const Color(0xFFFCE38A)
+        : isInverno
+        ? const Color(0xFFE0F4FF)
         : badgeBg.computeLuminance() > 0.55
         ? const Color(0xFF072527)
         : Colors.white;
@@ -335,7 +450,22 @@ class CampaignVisualPalette {
     final Color calloutBorder;
     final Color calloutTitleColor;
     final Color calloutSubtitleColor;
-    if (isSacred) {
+    if (hasCustomBanner) {
+      calloutGradient = isDark
+          ? [
+              Color.lerp(const Color(0xFF0D141D), tintBase, 0.24)!,
+              Color.lerp(const Color(0xFF0A1018), tintBase, 0.16)!,
+            ]
+          : [
+              Color.lerp(Colors.white, tintBase, 0.14)!,
+              Color.lerp(Colors.white, tintBase, 0.06)!,
+            ];
+      calloutBorder = accentOnSurface.withValues(alpha: isDark ? 0.38 : 0.28);
+      calloutTitleColor = isDark
+          ? const Color(0xFFF8FAFC)
+          : const Color(0xFF0F172A);
+      calloutSubtitleColor = accentOnSurface;
+    } else if (isSacred) {
       calloutGradient = isDark
           ? const [Color(0xFF141D45), Color(0xFF23194D)]
           : const [Color(0xFFF3F4FC), Color(0xFFFCF7E8)];
@@ -346,6 +476,19 @@ class CampaignVisualPalette {
           ? const Color(0xFFF8FAFC)
           : const Color(0xFF16214E);
       calloutSubtitleColor = goldAccent;
+    } else if (isInverno) {
+      calloutGradient = isDark
+          ? const [Color(0xFF08243A), Color(0xFF0F3B5C)]
+          : const [Color(0xFFEAF5FD), Color(0xFFD9EEFB)];
+      calloutBorder = isDark
+          ? const Color(0xFF38BDF8).withValues(alpha: 0.38)
+          : const Color(0xFF0284C7).withValues(alpha: 0.30);
+      calloutTitleColor = isDark
+          ? const Color(0xFFF0F8FF)
+          : const Color(0xFF0A2540);
+      calloutSubtitleColor = isDark
+          ? const Color(0xFF7DD3FC)
+          : const Color(0xFF0369A1);
     } else if (isBlackAwareness) {
       calloutGradient = isDark
           ? const [Color(0xFF072B23), Color(0xFF0B3E32)]
@@ -385,6 +528,7 @@ class CampaignVisualPalette {
     return CampaignVisualPalette(
       isDark: isDark,
       isSacredTheme: isSacred,
+      isWinterTheme: isInverno,
       brandGreen: brandGreen,
       goldAccent: goldAccent,
       scaffoldBg: scaffoldBg,
@@ -396,6 +540,7 @@ class CampaignVisualPalette {
       accentOnSurface: accentOnSurface,
       bannerGradient: bannerGradient,
       headlineAccent: headlineAccent,
+      bannerTextColor: bannerTextColor,
       badgeBg: badgeBg,
       badgeText: badgeText,
       calloutGradient: calloutGradient,

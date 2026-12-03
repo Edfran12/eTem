@@ -439,6 +439,7 @@ class _BlackAwarenessCampaignLayoutState
                   child: CampaignStyledHeadline(
                     text: widget.campaign.title,
                     highlightColor: palette.headlineAccent,
+                    baseColor: palette.bannerTextColor,
                     baseFontSize: 17.5,
                     accentFontSize: 22.0,
                   ),
@@ -451,7 +452,7 @@ class _BlackAwarenessCampaignLayoutState
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: palette.bannerTextColor.withValues(alpha: 0.92),
                       fontSize: 11,
                       height: 1.22,
                       fontWeight: FontWeight.w600,

@@ -60,6 +60,8 @@ class _SeasonalCampaignEditorPageState
 
   late String _selectedEmoji;
   late Color _selectedColor;
+  Color? _customBannerColor;
+  Color? _customTextColor;
   late bool _useBannerImage;
   late bool _isActive;
   late bool _showInHeroCarousel;
@@ -258,7 +260,10 @@ class _SeasonalCampaignEditorPageState
     _actionLabelController.addListener(_onFormChanged);
 
     _selectedEmoji = c?.iconEmoji ?? '✨';
-    _selectedColor = c?.accentColor ?? const Color(0xFF00A86B);
+    _selectedColor =
+        c?.customBannerColor ?? c?.accentColor ?? const Color(0xFF00A86B);
+    _customBannerColor = c?.customBannerColor;
+    _customTextColor = c?.customTextColor;
     _useBannerImage = c?.useBannerImage ?? true;
     _isActive = c?.isActive ?? true;
     _showInHeroCarousel = c?.showInHeroCarousel ?? true;
@@ -537,6 +542,8 @@ class _SeasonalCampaignEditorPageState
       iconData: _resolveIconData(_selectedEmoji),
       accentColor: _selectedColor,
       backgroundColor: _selectedColor.withValues(alpha: 0.12),
+      customBannerColor: _customBannerColor,
+      customTextColor: _customTextColor,
       useBannerImage: _useBannerImage,
       bannerImageUrl: fallbackBannerUrl,
       cardImageUrl: fallbackCardUrl,
@@ -652,6 +659,8 @@ class _SeasonalCampaignEditorPageState
       iconData: _resolveIconData(_selectedEmoji),
       accentColor: _selectedColor,
       backgroundColor: _selectedColor.withValues(alpha: 0.12),
+      customBannerColor: _customBannerColor,
+      customTextColor: _customTextColor,
       useBannerImage: _useBannerImage,
       bannerImageUrl: _bannerImageUrl ?? '',
       cardImageUrl: _cardImageUrl ?? (_bannerImageUrl ?? ''),
@@ -1217,17 +1226,54 @@ class _SeasonalCampaignEditorPageState
       children: [
         WizardSectionCard(
           title: 'COR E ESTILO VISUAL',
-          subtitle: 'Adapta-se automaticamente ao modo claro e ao modo escuro.',
+          subtitle:
+              'Escolha a cor do banner/tema e a cor das letras. Adapta-se ao modo claro e escuro.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Cor do banner e tema',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: tokens.muted,
+                      ),
+                    ),
+                  ),
+                  if (_customBannerColor != null)
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _customBannerColor = null),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text(
+                        'Usar padrão',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 children: _availableColors.map((color) {
-                  final selected = _selectedColor.toARGB32() == color.toARGB32();
+                  final activeColor = _customBannerColor ?? _selectedColor;
+                  final selected =
+                      activeColor.toARGB32() == color.toARGB32();
                   return GestureDetector(
-                    onTap: () => setState(() => _selectedColor = color),
+                    onTap: () => setState(() {
+                      _selectedColor = color;
+                      _customBannerColor = color;
+                    }),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 160),
                       width: 34,
@@ -1237,16 +1283,96 @@ class _SeasonalCampaignEditorPageState
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: selected
-                              ? (tokens.isDark ? Colors.white : AppColors.darkTeal)
+                              ? (tokens.isDark
+                                    ? Colors.white
+                                    : AppColors.darkTeal)
                               : tokens.border,
                           width: selected ? 3 : 1.5,
                         ),
                       ),
                       child: selected
-                          ? const Icon(
+                          ? Icon(
                               Icons.check_rounded,
                               size: 18,
-                              color: Colors.white,
+                              color: color.computeLuminance() > 0.65
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
+                            )
+                          : null,
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Cor das letras do banner',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: tokens.muted,
+                      ),
+                    ),
+                  ),
+                  if (_customTextColor != null)
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _customTextColor = null),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text(
+                        'Automático',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: const [
+                  Color(0xFFFFFFFF), // Branco
+                  Color(0xFFF6D365), // Dourado
+                  Color(0xFFFDE047), // Amarelo
+                  Color(0xFF7DD3FC), // Azul Celeste
+                  Color(0xFF00F090), // Verde Neon
+                  Color(0xFFF9A8D4), // Rosa Claro
+                  Color(0xFFFDBA74), // Laranja Claro
+                  Color(0xFF0F172A), // Preto / Escuro
+                ].map((color) {
+                  final selected =
+                      _customTextColor?.toARGB32() == color.toARGB32();
+                  return GestureDetector(
+                    onTap: () => setState(() => _customTextColor = color),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected
+                              ? AppColors.primaryGreen
+                              : tokens.border,
+                          width: selected ? 3 : 1.5,
+                        ),
+                      ),
+                      child: selected
+                          ? Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: color.computeLuminance() > 0.55
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
                             )
                           : null,
                     ),

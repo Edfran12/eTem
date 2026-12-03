@@ -105,6 +105,8 @@ class Campaign {
     required this.iconData,
     required this.accentColor,
     required this.backgroundColor,
+    this.customBannerColor,
+    this.customTextColor,
     this.useBannerImage = true,
     required this.bannerImageUrl,
     required this.cardImageUrl,
@@ -146,6 +148,8 @@ class Campaign {
   final IconData iconData;
   final Color accentColor;
   final Color backgroundColor;
+  final Color? customBannerColor;
+  final Color? customTextColor;
   final bool useBannerImage;
   final String bannerImageUrl;
   final String cardImageUrl;
@@ -347,6 +351,8 @@ class Campaign {
     IconData? iconData,
     Color? accentColor,
     Color? backgroundColor,
+    Color? customBannerColor,
+    Color? customTextColor,
     bool? useBannerImage,
     String? bannerImageUrl,
     String? cardImageUrl,
@@ -388,6 +394,8 @@ class Campaign {
       iconData: iconData ?? this.iconData,
       accentColor: accentColor ?? this.accentColor,
       backgroundColor: backgroundColor ?? this.backgroundColor,
+      customBannerColor: customBannerColor ?? this.customBannerColor,
+      customTextColor: customTextColor ?? this.customTextColor,
       useBannerImage: useBannerImage ?? this.useBannerImage,
       bannerImageUrl: bannerImageUrl ?? this.bannerImageUrl,
       cardImageUrl: cardImageUrl ?? this.cardImageUrl,
@@ -442,6 +450,10 @@ class Campaign {
       'iconEmoji': iconEmoji,
       'accentColor': accentColor.toARGB32(),
       'backgroundColor': backgroundColor.toARGB32(),
+      if (customBannerColor != null)
+        'customBannerColor': customBannerColor!.toARGB32(),
+      if (customTextColor != null)
+        'customTextColor': customTextColor!.toARGB32(),
       'useBannerImage': useBannerImage,
       'bannerImageUrl': bannerImageUrl,
       'cardImageUrl': cardImageUrl,
@@ -488,6 +500,12 @@ class Campaign {
       iconData: _resolveIcon(emoji),
       accentColor: Color(map['accentColor'] as int? ?? 0xFF00A86B),
       backgroundColor: Color(map['backgroundColor'] as int? ?? 0xFFE8F7F0),
+      customBannerColor: map['customBannerColor'] is int
+          ? Color(map['customBannerColor'] as int)
+          : null,
+      customTextColor: map['customTextColor'] is int
+          ? Color(map['customTextColor'] as int)
+          : null,
       useBannerImage: map['useBannerImage'] as bool? ?? true,
       bannerImageUrl: map['bannerImageUrl'] as String? ?? '',
       cardImageUrl: map['cardImageUrl'] as String? ?? '',

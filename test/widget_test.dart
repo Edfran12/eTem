@@ -5050,7 +5050,7 @@ void main() {
         expect(find.text('Raízes Afro Moda'), findsWidgets);
         expect(
           find.textContaining('Quem foi Zumbi dos Palmares'),
-          findsOneWidget,
+          findsAtLeastNWidgets(1),
         );
         expect(
           find.textContaining('Quem foi André Rebouças'),

@@ -8,6 +8,7 @@ import '../../../../core/widgets/responsive_container.dart';
 import '../../../cart/presentation/widgets/cart_feedback.dart';
 import '../../../product_search/domain/entities/product.dart';
 import '../../../product_search/domain/entities/store_profile.dart';
+import '../../../product_search/presentation/pages/product_detail_page.dart';
 import '../../../product_search/presentation/pages/store_profile_page.dart';
 import '../../../product_search/presentation/widgets/product_card.dart';
 import '../../../profile/data/repositories/store_repository.dart';
@@ -57,6 +58,7 @@ class _CampaignPageState extends State<CampaignPage> {
   String? _selectedCategoryFilter;
   String? _selectedStoreFilter;
   _CampaignSortMode _sortMode = _CampaignSortMode.featured;
+  bool _winterHorizontalView = true;
   Stream<List<Product>>? _publishedProductsStream;
 
   @override
@@ -601,58 +603,66 @@ class _CampaignPageState extends State<CampaignPage> {
 
             // 6. VITRINE DE OFERTAS DA TEMPORADA
             const SizedBox(height: 24),
-            Padding(
-              key: _offersSectionKey,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          campaign.sectionTitle?.trim().isNotEmpty == true
-                              ? campaign.sectionTitle!.trim()
-                              : 'Ofertas da Temporada',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: palette.titleColor,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        if (hasActiveFilters) ...[
-                          const SizedBox(height: 2),
+            if (palette.isWinterTheme)
+              _buildWinterProductsHeader(
+                key: _offersSectionKey,
+                palette: palette,
+                offerCount: filteredProducts.length,
+                hasActiveFilters: hasActiveFilters,
+              )
+            else
+              Padding(
+                key: _offersSectionKey,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            [
-                              ?_selectedCategoryFilter,
-                              ?_selectedStoreFilter,
-                            ].join(' · '),
+                            campaign.sectionTitle?.trim().isNotEmpty == true
+                                ? campaign.sectionTitle!.trim()
+                                : 'Ofertas da Temporada',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: palette.accentOnSurface,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: palette.titleColor,
+                              letterSpacing: -0.3,
                             ),
                           ),
+                          if (hasActiveFilters) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                ?_selectedCategoryFilter,
+                                ?_selectedStoreFilter,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: palette.accentOnSurface,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _buildCountBadge(
-                    filteredProducts.length == 1
-                        ? '1 oferta'
-                        : '${filteredProducts.length} ofertas',
-                    palette: palette,
-                    highlighted: filteredProducts.isNotEmpty,
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    _buildCountBadge(
+                      filteredProducts.length == 1
+                          ? '1 oferta'
+                          : '${filteredProducts.length} ofertas',
+                      palette: palette,
+                      highlighted: filteredProducts.isNotEmpty,
+                    ),
+                  ],
+                ),
               ),
-            ),
 
             if (filteredProducts.length > 1) ...[
               const SizedBox(height: 12),
@@ -719,50 +729,341 @@ class _CampaignPageState extends State<CampaignPage> {
             ],
 
             const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: filteredProducts.isEmpty
-                  ? _buildEmptyOffersState(
-                      campaign: campaign,
-                      palette: palette,
-                      isPubliclyLaunched: isPubliclyLaunched,
-                      hasActiveFilters: hasActiveFilters,
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final columns = ResponsiveContentContainer.gridColumnsFor(
-                          constraints.maxWidth,
-                        );
-                        return GridView.builder(
-                          physics: const NeverScrollableScrollPhysics(),
-                          shrinkWrap: true,
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: columns,
-                                mainAxisExtent: 328,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                              ),
-                          itemCount: filteredProducts.length,
-                          itemBuilder: (context, index) {
-                            return ProductCard(
-                              product: filteredProducts[index],
-                              campaign: widget.campaign,
-                              surfaceColorOverride: palette.surfaceBg,
-                              borderColorOverride: palette.borderColor,
-                              subtleColorOverride: palette.subtleBg,
-                              accentColorOverride: palette.accentOnSurface,
-                              titleColorOverride: palette.titleColor,
-                              mutedColorOverride: palette.mutedColor,
-                            );
-                          },
+            if (filteredProducts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _buildEmptyOffersState(
+                  campaign: campaign,
+                  palette: palette,
+                  isPubliclyLaunched: isPubliclyLaunched,
+                  hasActiveFilters: hasActiveFilters,
+                ),
+              )
+            else if (palette.isWinterTheme && _winterHorizontalView)
+              SizedBox(
+                height: 318,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: filteredProducts.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) => _WinterEditorialProductCard(
+                    product: filteredProducts[index],
+                    campaign: widget.campaign,
+                    palette: palette,
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = ResponsiveContentContainer.gridColumnsFor(
+                      constraints.maxWidth,
+                    );
+                    return GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      shrinkWrap: true,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisExtent: 328,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                      ),
+                      itemCount: filteredProducts.length,
+                      itemBuilder: (context, index) {
+                        return ProductCard(
+                          product: filteredProducts[index],
+                          campaign: widget.campaign,
+                          surfaceColorOverride: palette.surfaceBg,
+                          borderColorOverride: palette.borderColor,
+                          subtleColorOverride: palette.subtleBg,
+                          accentColorOverride: palette.accentOnSurface,
+                          titleColorOverride: palette.titleColor,
+                          mutedColorOverride: palette.mutedColor,
                         );
                       },
-                    ),
-            ),
+                    );
+                  },
+                ),
+              ),
+            if (palette.isWinterTheme) ...[
+              const SizedBox(height: 18),
+              _buildWinterEditorialHighlights(palette),
+            ],
           ],
         ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildWinterProductsHeader({
+    required Key key,
+    required CampaignVisualPalette palette,
+    required int offerCount,
+    required bool hasActiveFilters,
+  }) {
+    final lineColor = palette.accentOnSurface.withValues(
+      alpha: palette.isDark ? 0.35 : 0.28,
+    );
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: Container(height: 1, color: lineColor)),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.checkroom_rounded,
+                size: 18,
+                color: palette.accentOnSurface,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                flex: 6,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: RichText(
+                    maxLines: 1,
+                    text: TextSpan(
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: palette.titleColor,
+                        letterSpacing: -0.3,
+                      ),
+                      children: [
+                        const TextSpan(text: 'Produtos da '),
+                        TextSpan(
+                          text: 'Campanha',
+                          style: TextStyle(
+                            color: palette.accentOnSurface,
+                            fontStyle: FontStyle.italic,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Container(height: 1, color: lineColor)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            hasActiveFilters
+                ? [
+                    ?_selectedCategoryFilter,
+                    ?_selectedStoreFilter,
+                  ].join(' · ')
+                : 'Estilo, conforto e aquecimento para o seu inverno.',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: palette.mutedColor,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _buildCountBadge(
+                  offerCount == 1 ? '1 oferta' : '$offerCount ofertas',
+                  palette: palette,
+                  highlighted: offerCount > 0,
+                ),
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: palette.borderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildWinterViewToggleChip(
+                        label: 'Lado a lado',
+                        icon: Icons.view_carousel_outlined,
+                        selected: _winterHorizontalView,
+                        palette: palette,
+                        onTap: () =>
+                            setState(() => _winterHorizontalView = true),
+                      ),
+                      const SizedBox(width: 2),
+                      _buildWinterViewToggleChip(
+                        label: 'Vertical',
+                        icon: Icons.grid_view_rounded,
+                        selected: !_winterHorizontalView,
+                        palette: palette,
+                        onTap: () =>
+                            setState(() => _winterHorizontalView = false),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWinterViewToggleChip({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required CampaignVisualPalette palette,
+    required VoidCallback onTap,
+  }) {
+    final activeBg = palette.accentOnSurface;
+    final activeFg =
+        ThemeData.estimateBrightnessForColor(activeBg) == Brightness.light
+        ? const Color(0xFF051A2E)
+        : Colors.white;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? activeBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: selected ? activeFg : palette.mutedColor,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: selected ? activeFg : palette.mutedColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWinterEditorialHighlights(CampaignVisualPalette palette) {
+    Widget buildCard({
+      required String leadWord,
+      required String accentWord,
+      required String subtitle,
+      required IconData icon,
+    }) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: palette.calloutGradient,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: palette.calloutBorder),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -6,
+              bottom: -8,
+              child: Icon(
+                icon,
+                size: 56,
+                color: palette.accentOnSurface.withValues(
+                  alpha: palette.isDark ? 0.14 : 0.12,
+                ),
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RichText(
+                  text: TextSpan(
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      height: 1.15,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: '$leadWord ',
+                        style: TextStyle(color: palette.goldAccent),
+                      ),
+                      TextSpan(
+                        text: accentWord,
+                        style: TextStyle(color: palette.accentOnSurface),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  subtitle,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.3,
+                    fontWeight: FontWeight.w600,
+                    color: palette.calloutTitleColor.withValues(alpha: 0.88),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: buildCard(
+              leadWord: 'Moda que',
+              accentWord: 'aquece',
+              subtitle: 'Estilo, conforto e qualidade em cada peça da estação.',
+              icon: Icons.ac_unit_rounded,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: buildCard(
+              leadWord: 'Inverno com',
+              accentWord: 'identidade',
+              subtitle: 'Seleção especial das lojas locais para o frio.',
+              icon: Icons.checkroom_rounded,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1575,7 +1876,7 @@ class _CampaignPageState extends State<CampaignPage> {
                   child: CampaignStyledHeadline(
                     text: rawHeadline,
                     highlightColor: palette.headlineAccent,
-                    baseColor: Colors.white,
+                    baseColor: palette.bannerTextColor,
                     baseFontSize: 23,
                     accentFontSize: 25,
                     splitTwoWordsOnNewLine: false,
@@ -1599,7 +1900,7 @@ class _CampaignPageState extends State<CampaignPage> {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.92),
+                        color: palette.bannerTextColor.withValues(alpha: 0.92),
                         fontSize: 13,
                         height: 1.38,
                         fontWeight: FontWeight.w500,
@@ -1709,4 +2010,208 @@ class _CampaignPageState extends State<CampaignPage> {
       ),
     );
   }
+}
+
+/// Card editorial vertical estreito para o carrossel "Lado a lado" da campanha
+/// Temporada de Inverno, adaptado aos modos claro e escuro.
+class _WinterEditorialProductCard extends StatelessWidget {
+  const _WinterEditorialProductCard({
+    required this.product,
+    required this.campaign,
+    required this.palette,
+  });
+
+  final Product product;
+  final Campaign campaign;
+  final CampaignVisualPalette palette;
+
+  void _openDetail(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductDetailPage(
+          product: product,
+          campaign: campaign,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl = product.imageUrl.trim();
+    return SizedBox(
+      width: 168,
+      child: Material(
+        color: palette.surfaceBg,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openDetail(context),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: palette.borderColor, width: 1.1),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (imageUrl.isNotEmpty)
+                        imageUrl.startsWith('assets/')
+                            ? Image.asset(
+                                imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _fallbackImage(),
+                              )
+                            : Image.network(
+                                imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _fallbackImage(),
+                              )
+                      else
+                        _fallbackImage(),
+                      if (product.discount > 0)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.badgeBg.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: palette.accentOnSurface.withValues(
+                                  alpha: 0.45,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              '-${product.discount}%',
+                              style: TextStyle(
+                                color: palette.badgeText,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        left: 6,
+                        right: 6,
+                        bottom: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.62),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            product.store,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                  child: Column(
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: palette.titleColor,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        product.price,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: palette.accentOnSurface,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 32,
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              addProductToCartWithFeedback(context, product),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.titleColor,
+                            backgroundColor: palette.subtleBg,
+                            side: BorderSide(
+                              color: palette.accentOnSurface.withValues(
+                                alpha: palette.isDark ? 0.55 : 0.40,
+                              ),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          icon: Icon(
+                            Icons.shopping_cart_outlined,
+                            size: 13.5,
+                            color: palette.accentOnSurface,
+                          ),
+                          label: const Text(
+                            'Comprar agora',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fallbackImage() => Container(
+    color: palette.subtleBg,
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.checkroom_rounded,
+      size: 40,
+      color: palette.accentOnSurface.withValues(alpha: 0.7),
+    ),
+  );
 }

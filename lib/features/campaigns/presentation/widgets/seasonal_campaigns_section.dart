@@ -1021,7 +1021,7 @@ class SeasonCard extends StatelessWidget {
                   fontSize: isCompact ? 18 : 22,
                   height: 1.08,
                   fontWeight: FontWeight.w900,
-                  color: Colors.white,
+                  color: palette.bannerTextColor,
                   letterSpacing: -0.3,
                   shadows: const [
                     Shadow(
@@ -1041,7 +1041,7 @@ class SeasonCard extends StatelessWidget {
                   fontSize: isCompact ? 11.5 : 13.5,
                   height: 1.20,
                   fontWeight: FontWeight.w500,
-                  color: Colors.white.withValues(alpha: 0.90),
+                  color: palette.bannerTextColor.withValues(alpha: 0.90),
                 ),
               ),
               if (!compactHomeCard && summary != null) ...[
@@ -1452,7 +1452,7 @@ class _SpecialPromoBannerCard extends StatelessWidget {
                           CampaignStyledHeadline(
                             text: campaign.title,
                             highlightColor: palette.headlineAccent,
-                            baseColor: Colors.white,
+                            baseColor: palette.bannerTextColor,
                             baseFontSize: 18,
                             accentFontSize: 19,
                             splitTwoWordsOnNewLine: false,
@@ -1466,7 +1466,9 @@ class _SpecialPromoBannerCard extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.90),
+                              color: palette.bannerTextColor.withValues(
+                                alpha: 0.90,
+                              ),
                               fontSize: 10.5,
                               height: 1.25,
                               fontWeight: FontWeight.w500,

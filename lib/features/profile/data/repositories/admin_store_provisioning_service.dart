@@ -827,9 +827,11 @@ class AdminCampaignStoreSeedTemplate {
 /// Contas reais pré-configuradas para as lojas da campanha Consciência Negra,
 /// permitindo que o administrador crie login/senha e catálogo em 1 clique.
 abstract final class AdminCampaignStoreTemplates {
+  static const String campaignDefaultPassword = 'etem1234';
+
   static const List<AdminCampaignStoreSeedTemplate> conscienciaNegraStores = [
     AdminCampaignStoreSeedTemplate(
-      email: 'raizesafromoda@etem.app',
+      email: 'raizesafromoda@gmail.com',
       profile: StoreAccountProfile(
         name: 'Raízes Afro Moda',
         description:
@@ -841,6 +843,10 @@ abstract final class AdminCampaignStoreTemplates {
         longitude: -38.9648,
         neighborhood: 'Centro',
         city: 'Feira de Santana',
+        logoUrl:
+            'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?auto=format&fit=crop&w=400&q=80',
+        coverPhotoUrl:
+            'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=900&q=80',
         categoryOrder: ['Moda e Estilo', 'Moda Afro', 'Acessórios'],
         bannerTitle: 'Raízes Afro Moda',
         bannerDescription:
@@ -868,14 +874,36 @@ abstract final class AdminCampaignStoreTemplates {
           imageUrl:
               'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=600&q=80',
         ),
+        AdminCatalogProductTemplate(
+          name: 'Moletom Palmares Resistência',
+          category: 'Moda e Estilo',
+          description:
+              'Moletom flanelado unissex com estampa inspirada na força histórica do Quilombo dos Palmares e de Zumbi.',
+          oldPrice: 'R\$ 169,90',
+          price: 'R\$ 129,90',
+          discount: 24,
+          imageUrl:
+              'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Camisa Estampa Ancara Contemporânea',
+          category: 'Moda e Estilo',
+          description:
+              'Camisa de botão em algodão leve com padronagem geométrica afro-contemporânea de acabamento artesanal.',
+          oldPrice: 'R\$ 139,90',
+          price: 'R\$ 104,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&q=80',
+        ),
       ],
     ),
     AdminCampaignStoreSeedTemplate(
-      email: 'quilombourbano@etem.app',
+      email: 'ateliequilombourbano@gmail.com',
       profile: StoreAccountProfile(
         name: 'Ateliê Quilombo Urbano',
         description:
-            'Ateliê feirense de moda cultural com peças inspiradas em Dandara dos Palmares, Carolina Maria de Jesus e na literatura negra.',
+            'Ateliê feirense de moda cultural com peças inspiradas em Dandara dos Palmares, Carolina Maria de Jesus, Luís Gama e na literatura negra.',
         phone: '(75) 99822-2026',
         address: 'Rua Barão do Rio Branco, 845',
         postalCode: '44001-205',
@@ -883,6 +911,10 @@ abstract final class AdminCampaignStoreTemplates {
         longitude: -38.9589,
         neighborhood: 'Kalilândia',
         city: 'Feira de Santana',
+        logoUrl:
+            'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=400&q=80',
+        coverPhotoUrl:
+            'https://images.unsplash.com/photo-1528698827591-e19ccd7bc23d?auto=format&fit=crop&w=900&q=80',
         categoryOrder: ['Moda e Estilo', 'Moda Afro', 'Cultura'],
         bannerTitle: 'Ateliê Quilombo Urbano',
         bannerDescription:
@@ -911,10 +943,32 @@ abstract final class AdminCampaignStoreTemplates {
           imageUrl:
               'https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=600&q=80',
         ),
+        AdminCatalogProductTemplate(
+          name: 'Camiseta Luís Gama — Voz da Liberdade',
+          category: 'Moda e Estilo',
+          description:
+              'Estampa autoral celebrando Luís Gama (1830–1882), advogado abolicionista baiano que libertou centenas de pessoas nos tribunais.',
+          oldPrice: 'R\$ 99,90',
+          price: 'R\$ 76,90',
+          discount: 23,
+          imageUrl:
+              'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Vestido Midi Estampa Africana Bahia',
+          category: 'Moda e Estilo',
+          description:
+              'Modelagem fluida com estampa vibrante inspirada na estética afro-baiana, ideal para dias quentes e celebrações.',
+          oldPrice: 'R\$ 189,90',
+          price: 'R\$ 144,90',
+          discount: 24,
+          imageUrl:
+              'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=600&q=80',
+        ),
       ],
     ),
     AdminCampaignStoreSeedTemplate(
-      email: 'belezaancestral@etem.app',
+      email: 'belezaancestralstudio@gmail.com',
       profile: StoreAccountProfile(
         name: 'Beleza Ancestral Studio',
         description:
@@ -926,6 +980,10 @@ abstract final class AdminCampaignStoreTemplates {
         longitude: -38.9435,
         neighborhood: 'Santa Mônica',
         city: 'Feira de Santana',
+        logoUrl:
+            'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=400&q=80',
+        coverPhotoUrl:
+            'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=900&q=80',
         categoryOrder: ['Beleza Afro', 'Acessórios', 'Moda Afro'],
         bannerTitle: 'Beleza Ancestral Studio',
         bannerDescription:
@@ -943,10 +1001,43 @@ abstract final class AdminCampaignStoreTemplates {
           imageUrl:
               'https://images.unsplash.com/photo-1589156229687-496a31ad1d1f?auto=format&fit=crop&w=600&q=80',
         ),
+        AdminCatalogProductTemplate(
+          name: 'Kit Manteiga de Karité & Óleo de Rícino',
+          category: 'Beleza Afro',
+          description:
+              'Nutrição profunda e brilho intenso para cabelos crespos, cacheados e trançados com ativos 100% vegetais.',
+          oldPrice: 'R\$ 89,90',
+          price: 'R\$ 67,90',
+          discount: 24,
+          imageUrl:
+              'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Creme Definidor de Cachos & Crespos 500ml',
+          category: 'Beleza Afro',
+          description:
+              'Fórmula rica em óleo de coco e babosa para definição duradoura sem pesar os fios.',
+          oldPrice: 'R\$ 59,90',
+          price: 'R\$ 44,90',
+          discount: 25,
+          imageUrl:
+              'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Touca de Cetim Dupla Face Antifrizz',
+          category: 'Beleza Afro',
+          description:
+              'Cetim macio com ajuste confortável que preserva tranças, cachos e hidratação durante o sono.',
+          oldPrice: 'R\$ 39,90',
+          price: 'R\$ 28,90',
+          discount: 28,
+          imageUrl:
+              'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=600&q=80',
+        ),
       ],
     ),
     AdminCampaignStoreSeedTemplate(
-      email: 'artesanatofeirense@etem.app',
+      email: 'artesanatofeirense@gmail.com',
       profile: StoreAccountProfile(
         name: 'Artesanato Feirense',
         description:
@@ -958,6 +1049,10 @@ abstract final class AdminCampaignStoreTemplates {
         longitude: -38.9661,
         neighborhood: 'Centro',
         city: 'Feira de Santana',
+        logoUrl:
+            'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=400&q=80',
+        coverPhotoUrl:
+            'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=900&q=80',
         categoryOrder: ['Artesanato', 'Acessórios', 'Presentes'],
         bannerTitle: 'Artesanato Feirense',
         bannerDescription:
@@ -974,6 +1069,39 @@ abstract final class AdminCampaignStoreTemplates {
           discount: 25,
           imageUrl:
               'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Brinco Artesanal de Búzios e Madeira',
+          category: 'Acessórios',
+          description:
+              'Biojoia leve confeccionada à mão em madeira de reflorestamento e búzios naturais selecionados.',
+          oldPrice: 'R\$ 54,90',
+          price: 'R\$ 39,90',
+          discount: 27,
+          imageUrl:
+              'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Bolsa Tiracolo de Palha Trançada à Mão',
+          category: 'Artesanato',
+          description:
+              'Bolsa artesanal trançada por artesãs de Feira de Santana com alça resistente e forro em algodão cru.',
+          oldPrice: 'R\$ 139,90',
+          price: 'R\$ 99,90',
+          discount: 29,
+          imageUrl:
+              'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=600&q=80',
+        ),
+        AdminCatalogProductTemplate(
+          name: 'Pulseira de Contas Naturais & Sementes',
+          category: 'Acessórios',
+          description:
+              'Kit com duas pulseiras ajustáveis feitas à mão com sementes brasileiras e acabamento artesanal.',
+          oldPrice: 'R\$ 44,90',
+          price: 'R\$ 32,90',
+          discount: 27,
+          imageUrl:
+              'https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80',
         ),
       ],
     ),
