@@ -18,12 +18,15 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const os = require('os');
 const PORT = Number(process.env.PORT || 8787);
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'etem-f60dc';
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 const ASAAS_SANDBOX_BASE = 'https://api-sandbox.asaas.com/v3';
 const ASAAS_PROD_BASE = 'https://api.asaas.com/v3';
-const ORDERS_FILE = path.join(__dirname, '.local_orders.json');
+const ORDERS_FILE = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'etem_orders.json')
+  : path.join(__dirname, '.local_orders.json');
 
 // Carrega functions/.env.local se existir
 function loadEnvFile(filePath) {
@@ -243,6 +246,18 @@ function sendJson(res, statusCode, payload) {
 }
 
 function readJsonBody(req) {
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'object') return Promise.resolve(req.body);
+    if (typeof req.body === 'string' && req.body.trim()) {
+      try {
+        return Promise.resolve(JSON.parse(req.body));
+      } catch {
+        return Promise.reject(
+          Object.assign(new Error('JSON inválido.'), { statusCode: 400 }),
+        );
+      }
+    }
+  }
   return new Promise((resolve, reject) => {
     let data = '';
     req.on('data', (chunk) => {
@@ -286,14 +301,19 @@ function extractUserFromReq(req) {
   };
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   if (req.method === 'OPTIONS') {
     sendJson(res, 204, {});
     return;
   }
 
   const url = new URL(req.url, `http://localhost:${PORT}`);
-  const pathname = url.pathname;
+  const rawPathname = url.pathname;
+  const pathname = rawPathname.startsWith('/api/')
+    ? rawPathname.slice('/api'.length)
+    : rawPathname === '/api'
+      ? '/health'
+      : rawPathname;
 
   try {
     if (req.method === 'GET' && pathname === '/health') {
@@ -609,10 +629,15 @@ const server = http.createServer(async (req, res) => {
       error: error.message || 'Erro interno no servidor de checkout.',
     });
   }
-});
+}
 
-server.listen(PORT, () => {
-  console.log(
-    `[eTem Checkout Server] Rodando em http://localhost:${PORT} (Asaas Sandbox pronto)`,
-  );
-});
+if (require.main === module) {
+  const server = http.createServer(handleRequest);
+  server.listen(PORT, () => {
+    console.log(
+      `[eTem Checkout Server] Rodando em http://localhost:${PORT} (Asaas Sandbox pronto)`,
+    );
+  });
+}
+
+module.exports = { handleRequest };

@@ -101,8 +101,16 @@ class FirebaseOrdersRepository implements OrdersDataSource {
 
   static String _resolveDefaultApiBaseUrl() {
     if (_envApiBaseUrl.trim().isNotEmpty) return _envApiBaseUrl.trim();
+    if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'http://localhost:8787';
+      }
+      // Em produção Web (ex.: Vercel), usa a Serverless Function no mesmo domínio.
+      return '${Uri.base.origin}/api';
+    }
     if (kDebugMode) {
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      if (defaultTargetPlatform == TargetPlatform.android) {
         return 'http://10.0.2.2:8787';
       }
       return 'http://localhost:8787';
